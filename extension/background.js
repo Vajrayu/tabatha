@@ -19,6 +19,7 @@ import {
   rememberTab, rememberTabs, forgetTabMeta, logClosedTab, cleanupClosedLog,
   setOverlayTab, clearOverlayTab, createLaunch, getOnboard, updateOnboard, isCovered, addCovered,
   updateNudge, getReview, getPrefs, updatePrefs, noteUpdatedFrom, setSwept,
+  clearOverlayTabIf, getStartupWait, setStartupWait, clearStartupWait, openedSinceBoot,
 } from './lib/store.js';
 import { dayOf } from './lib/review.js';
 import { t, loadLang } from './lib/i18n.js';
@@ -282,7 +283,36 @@ chrome.runtime.onStartup.addListener(async () => {
   await setup();
   // Settings → "Open Tabatha when Chrome starts": once Chrome has put the tabs back, show them all.
   const prefs = await getPrefs().catch(() => ({ startup: false }));
-  if (prefs.startup) setTimeout(() => trigger(1, null, 'startup'), LIMITS.STARTUP_OPEN_MS);
+  if (prefs.startup) setTimeout(() => startupOpen().catch(() => {}), LIMITS.STARTUP_OPEN_MS);
+});
+
+// The start-up open (1.3.6). After a cold boot Chrome often starts without focus (the user is elsewhere): a switcher
+// opened then never got focus, never closed, and answered every Alt+Q from behind other windows. So it opens only
+// when a Chrome window has focus; otherwise it waits (in storage.session, the worker may stop meanwhile) for the
+// first normal window to get focus within a minute. Not at all if the user has opened Tabatha already, or if Chrome
+// runs with no window (macOS).
+async function startupOpen() {
+  await clearStartupWait().catch(() => {});
+  if (await openedSinceBoot()) return;
+  const wins = await chrome.windows.getAll({ windowTypes: ['normal'] }).catch(() => []);
+  if (!wins.length) return;
+  const w = await chrome.windows.getLastFocused().catch(() => null);
+  if (w && w.focused && w.type === 'normal') return trigger(1, null, 'startup');
+  await setStartupWait(Date.now() + LIMITS.STARTUP_FOCUS_WAIT_MS);
+}
+// Top level, so the focus change wakes a stopped worker.
+chrome.windows.onFocusChanged.addListener(async (windowId) => {
+  if (windowId === chrome.windows.WINDOW_ID_NONE) return;
+  try {
+    const wait = await getStartupWait();
+    if (!wait) return;
+    if (Date.now() > wait.until) return void (await clearStartupWait());
+    const w = await chrome.windows.get(windowId);
+    if (w.type !== 'normal') return; // a popup (Tabatha's own, an app): keep waiting for Chrome itself
+    await clearStartupWait();
+    if (await openedSinceBoot()) return;
+    trigger(1, null, 'startup');
+  } catch {}
 });
 chrome.runtime.onInstalled.addListener(async (details) => {
   await setup({ fresh: true });
@@ -320,9 +350,14 @@ function trigger(dir, tab, via = 'key') {
 }
 
 async function openSwitcher(dir, fromTab, via = 'key') {
-  // 1. Already open anywhere? Just move its selection.
+  // 1. Already open anywhere, and in use? Just move its selection. A copy nobody is using (it opened without ever
+  //    getting focus) doesn't answer and closes itself (lib/stale.js), so a fresh one opens below. Not waited for
+  //    long: an answer that never comes must not leave Alt+Q dead.
   try {
-    const r = await chrome.runtime.sendMessage({ type: MSG.CYCLE, dir });
+    const r = await Promise.race([
+      chrome.runtime.sendMessage({ type: MSG.CYCLE, dir }),
+      new Promise((res) => setTimeout(() => res(null), LIMITS.CYCLE_ANSWER_MS)),
+    ]);
     if (r && r.ok) return;
   } catch { /* no switcher open */ }
 
@@ -694,6 +729,12 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       return;
     case MSG.CLOSED:
       if (!fromSwitcher(sender)) return;
+      // A copy nobody was using stepped aside: a fresh switcher may be opening right now, so leave its lock, its
+      // watchdog and its overlay record alone (only this copy's own overlay record goes), and restore nothing.
+      if (msg.reason === 'stale') {
+        if (sender.tab && Number.isInteger(sender.tab.id)) clearOverlayTabIf(sender.tab.id).catch(() => {});
+        return;
+      }
       disarmWatchdog();
       opening = null;
       clearOverlayTab();
