@@ -1,4 +1,4 @@
-// 1.3.5 (part D): one walkthrough, built from the current interface. An update from V shows only the steps newer
+// 1.3.5 (part D), 1.3.6: one walkthrough, built from the current interface. An update from V shows only the steps newer
 // than V, marked New / Moved / Changed, then "Also fixed since you last looked" (at most 6 lines + "and N more").
 // Several updates before Tabatha is opened keep the oldest version they came from. A step whose when() is false
 // or whose target is missing is skipped; it shows once; "How it works" replays everything with no marks; it comes
@@ -56,12 +56,12 @@ const done = async () => { await a.keyboard.press('Escape'); await a.waitForTime
 
 // 1.3.3 → now
 let steps = await walk();
-T.log('1.3.3 → 1.3.5: Group by (new), window list (changed), actions bar (moved), panel tabs (changed), then the fixes',
+T.log('1.3.3 → now: Group by (new), window list (changed), actions bar (moved), panel tabs (changed), then the fixes',
   show(steps) === 'Sort and group [New] · Your windows [Changed] · Many at once [Moved] · Groups and bookmarks [Changed] · Also fixed since you last looked', show(steps));
 const fixes = steps.length ? steps[steps.length - 1].items : [];
 const contrast = await f().evaluate(() => { const rgb = (s) => s.match(/\d+/g).slice(0, 3).map(Number); const lum = (c) => { const v = c.map((x) => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }; const li = document.querySelector('#dialog .news li'); const bg = rgb(getComputedStyle(document.getElementById('dialog')).backgroundColor); const fg = rgb(getComputedStyle(li).color); const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x); return +((a + .05) / (b + .05)).toFixed(1); });
 T.log('…and its text is readable on the card (contrast at least 4.5:1)', contrast >= 4.5, String(contrast));
-T.log('…the fixes card lists 1.3.5 then 1.3.4: six lines and "and 1 more"', fixes.length === 7 && fixes[0].startsWith('On dark-mode pages') && fixes[3].startsWith('Closing the tab') && fixes[6] === 'and 1 more', fixes.join(' | '));
+T.log('…the fixes card lists 1.3.6, then 1.3.5 (then 1.3.4): six lines and "and 4 more"', fixes.length === 7 && fixes[0].startsWith('Alt+Q and the Tabatha icon no longer go dead') && fixes[3].startsWith('On dark-mode pages') && fixes[6] === 'and 4 more', fixes.join(' | '));
 await done();
 T.log('Esc ends it, Tabatha stays open', (await T.isOpen(a)) && (await f().evaluate(() => document.getElementById('modal').hidden)));
 T.log('…and the update counts as seen', !(await ev(() => chrome.storage.local.get('wnFrom').then((o) => o.wnFrom))));
@@ -73,11 +73,20 @@ await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 // 1.3.4 → now
 await ev(() => chrome.storage.local.set({ wnFrom: '1.3.4' }));
 steps = await walk();
-T.log('1.3.4 → 1.3.5: the same minus the actions bar, and only 1.3.5\'s fixes',
-  show(steps) === 'Sort and group [New] · Your windows [Changed] · Groups and bookmarks [Changed] · Also fixed since you last looked' && steps[3].items.length === 3, show(steps) + ' / ' + (steps[3] ? steps[3].items.join(' | ') : ''));
+T.log('1.3.4 → now: the same minus the actions bar, and only the fixes of 1.3.5 and 1.3.6',
+  show(steps) === 'Sort and group [New] · Your windows [Changed] · Groups and bookmarks [Changed] · Also fixed since you last looked' && steps[3].items.length === 6, show(steps) + ' / ' + (steps[3] ? steps[3].items.join(' | ') : ''));
 // The last step's Done (Enter on the focused button) also ends it.
 await a.keyboard.press('Enter'); await a.waitForTimeout(300);
 T.log('Done on the last card ends it and marks it seen', (await f().evaluate(() => document.getElementById('modal').hidden)) && !(await ev(() => chrome.storage.local.get('wnFrom').then((o) => o.wnFrom))));
+await a.keyboard.press('Escape'); await a.waitForTimeout(400);
+
+// 1.3.5 → 1.3.6 (1.3.6): no screen changed, so the only card is the fixes card, with 1.3.6's three lines.
+await ev(() => chrome.storage.local.set({ wnFrom: '1.3.5' }));
+steps = await walk();
+T.log('1.3.5 → 1.3.6: only "Also fixed since you last looked", with the cold-boot fix, the readable list and the Pro button',
+  show(steps) === 'Also fixed since you last looked' && steps[0].items.length === 3 && steps[0].items[0].startsWith('Alt+Q and the Tabatha icon no longer go dead') && steps[0].items[1] === 'This list is easy to read now.' && steps[0].items[2].startsWith('The Pro button stays'), show(steps) + ' / ' + (steps[0] ? steps[0].items.join(' | ') : ''));
+await done();
+T.log('…shown once, then seen', !(await ev(() => chrome.storage.local.get('wnFrom').then((o) => o.wnFrom))));
 await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 
 // Replay: everything, no marks; a step whose target is gone is skipped.
