@@ -393,12 +393,14 @@ export function noteUpdatedFrom(prev) {
 export const clearWnFrom = () => L.remove(KEY.WN_FROM);
 
 // How many previews the last capture run took: the switcher that reopens afterwards says "Done: N previews." once.
+// It is read when the switcher opens and removed only once the user has seen it (that switcher had focus): a copy
+// reopened behind another app that closes unseen leaves it for the next one (1.3.6). Kept up to 10 minutes.
 export const setSwept = (n) => S.set({ [KEY.SWEPT]: { n: Math.max(0, n | 0), t: Date.now() } });
-export async function takeSwept() {
+export async function peekSwept() {
   const v = (await S.get(KEY.SWEPT))[KEY.SWEPT];
-  await S.remove(KEY.SWEPT);
-  return v && Number.isInteger(v.n) && isTime(v.t) && Date.now() - v.t < 60 * 1000 ? v.n : null;
+  return v && Number.isInteger(v.n) && isTime(v.t) && Date.now() - v.t < 10 * 60 * 1000 ? v.n : null;
 }
+export const clearSwept = () => S.remove(KEY.SWEPT);
 
 // ---------- stars (storage.local) ----------
 // Pages the user starred, keyed by normalized URL (tab ids don't survive a restart).
@@ -546,9 +548,29 @@ export function setMru(ids) {
 // not to screenshot a tab that currently has the overlay on top of it.
 export const setOverlayTab = (tabId) => S.set({ [KEY.OVERLAY]: { tabId, t: Date.now() } });
 export const clearOverlayTab = () => S.remove(KEY.OVERLAY);
+// Only if the overlay recorded is the one on `tabId` (a stale copy closing must not clear a fresh one's record).
+export async function clearOverlayTabIf(tabId) {
+  const o = (await S.get(KEY.OVERLAY))[KEY.OVERLAY];
+  if (o && o.tabId === tabId) await S.remove(KEY.OVERLAY);
+}
 export async function isOverlayTab(tabId) {
   const o = (await S.get(KEY.OVERLAY))[KEY.OVERLAY];
   return !!o && o.tabId === tabId && isTime(o.t) && Date.now() - o.t < 10 * 60 * 1000;
+}
+
+// ---------- the start-up open, waiting for Chrome to be in focus (storage.session) ----------
+// "Open Tabatha when Chrome starts" after a cold boot: if no Chrome window has focus yet, the open waits for the
+// first one that gets it (a worker stopped meanwhile reads this when the focus event wakes it). Memory only.
+export const setStartupWait = (until) => S.set({ [KEY.STARTUP_WAIT]: { until } });
+export const clearStartupWait = () => S.remove(KEY.STARTUP_WAIT);
+export async function getStartupWait() {
+  const v = (await S.get(KEY.STARTUP_WAIT))[KEY.STARTUP_WAIT];
+  return v && isTime(v.until) ? v : null;
+}
+// Did the user open Tabatha since this browser session started? (Then the start-up open has nothing to add.)
+export async function openedSinceBoot() {
+  const o = await S.get([KEY.LAST_OPEN, KEY.BOOT_AT]);
+  return (o[KEY.LAST_OPEN] || 0) > (o[KEY.BOOT_AT] || 0);
 }
 
 // ---------- launch ----------
