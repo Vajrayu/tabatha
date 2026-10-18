@@ -38,6 +38,7 @@ export const KEY = Object.freeze({
   VIEW: 'view',               // storage.local: { sort, collapsed: string[], panel, ptab, folder } how the switcher lays tabs out
   NUDGE: 'nudge',             // storage.local: { day, runs, shown, last, never } the "use Alt+Q" nudge (never sent anywhere)
   LAST_OPEN: 'lastOpen',      // storage.session: when the switcher last opened
+  STARTUP_WAIT: 'startupWait', // storage.session: { until } the start-up open is waiting for a Chrome window to get focus
   PREFS: 'prefs',             // storage.local: { lang: 'auto'|'en'|'ru'|'es', startup: boolean } Settings
   WIN_NAMES: 'winnames',      // storage.session: { windowId: name } the names you gave windows (memory only: window ids don't survive a restart)
   PEEK: 'peek',               // storage.local: the day Y-bit last peeked from behind the corner buttons
@@ -57,7 +58,7 @@ export const PREVIEW_PREFIX = 'data:image/jpeg;base64,';
 
 export const WINDOW_STATES = Object.freeze(['normal', 'maximized', 'fullscreen']);
 export const MODES = Object.freeze(['overlay', 'window']);
-export const CLOSE_REASONS = Object.freeze(['cancel', 'switch', 'restore', 'blur']);
+export const CLOSE_REASONS = Object.freeze(['cancel', 'switch', 'restore', 'blur', 'stale']); // 'stale': a copy nobody was using stepped aside (lib/stale.js)
 
 export const LIMITS = Object.freeze({
   THUMB_MAX: 560,               // px, longest side of a stored thumbnail
@@ -100,6 +101,11 @@ export const LIMITS = Object.freeze({
   FLYOUT_WINDOW_MS: 30 * 60 * 1000, // the first-run flyout is offered for this long after install
   FLYOUT_SHOW_MS: 20000,        // ...and stays on a page this long unless dismissed
   STARTUP_OPEN_MS: 3500,        // "Open Tabatha when Chrome starts" waits this long for Chrome to restore the tabs
+  STARTUP_FOCUS_WAIT_MS: 60000, // ...and, if no Chrome window has focus then, opens when one gets it within this long
+  OPEN_GRACE_MS: 3000,          // a switcher this young that hasn't had focus yet is still opening (lib/stale.js)
+  STALE_CHECK_MS: 2000,         // a switcher that never had focus checks this often whether anyone can see it...
+  STALE_HIDDEN_MS: 10000,       // ...and closes itself after being hidden this long without a break
+  CYCLE_ANSWER_MS: 1000,        // the worker waits at most this long for an open switcher to answer Alt+Q
   MAX_BOOKMARKS_SHOWN: 400,     // bookmarks drawn in the panel at once (search narrows the rest)
 });
 
