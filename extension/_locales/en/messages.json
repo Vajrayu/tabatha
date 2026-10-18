@@ -974,6 +974,15 @@
  "walkFixesMore_other": {
   "message": "and $1 more"
  },
+ "fix136ColdBoot": {
+  "message": "Alt+Q and the Tabatha icon no longer go dead after you switch your computer on."
+ },
+ "fix136ListText": {
+  "message": "This list is easy to read now."
+ },
+ "fix136ProButton": {
+  "message": "The Pro button stays after you act on selected tabs."
+ },
  "fix135Dark": {
   "message": "On dark-mode pages, Tabatha opens as a window straight away."
  },
