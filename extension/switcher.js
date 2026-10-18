@@ -19,7 +19,8 @@
 
 import { MSG, KEY, FRAME_MSG, LIMITS, COFFEE_URL, REVIEW_URL, feedbackUrl, HELP_URL, SHOW_COFFEE, SHOW_PRO, siteUrl } from './lib/constants.js';
 import { ybit } from './lib/ybit.js';
-import { getNoCapture, getMru, getPreviews, getClosedLog, getSlept, consumeLaunch, updateReview, getOnboard, updateOnboard, getCaptureNote, getStars, toggleStar, getView, updateView, setResume, takeResume, getPrefs, updatePrefs, getWnFrom, clearWnFrom, takeSwept, getWinNames, setWinName } from './lib/store.js';
+import { getNoCapture, getMru, getPreviews, getClosedLog, getSlept, consumeLaunch, updateReview, getOnboard, updateOnboard, getCaptureNote, getStars, toggleStar, getView, updateView, setResume, takeResume, getPrefs, updatePrefs, getWnFrom, clearWnFrom, peekSwept, clearSwept, getWinNames, setWinName } from './lib/store.js';
+import { cycleVerdict, hiddenTooLong } from './lib/stale.js';
 import { reviewPrompt, dayOf } from './lib/review.js';
 import { t, tn, timeAgo, localizePage, loadLang, setLang } from './lib/i18n.js';
 import * as marks from './lib/bookmarks.js';
@@ -1990,6 +1991,7 @@ const WALK = [
 ];
 // What was fixed in each version, for "Also fixed since you last looked". Delete a line when it stops being true.
 const FIXES = {
+  '1.3.6': ['fix136ColdBoot', 'fix136ListText', 'fix136ProButton'],
   '1.3.5': ['fix135Dark', 'fix135Previews', 'fix135Smooth'],
   '1.3.4': ['fix134CloseHere', 'fix134Capture', 'fix134Clicks', 'fix134Frozen'],
 };
@@ -2621,11 +2623,12 @@ function listen() {
   // Focus left the switcher (address bar, another app...): close quietly.
   // Only once we actually had focus, so a window that opens unfocused (or a
   // focus hiccup while it opens) doesn't make the switcher vanish instantly.
-  let hadFocus = document.hasFocus();
-  window.addEventListener('focus', () => { hadFocus = true; altDown = false; });
+  hadFocus = document.hasFocus();
+  window.addEventListener('focus', () => { hadFocus = true; altDown = false; onSeen(); });
   window.addEventListener('blur', () => setTimeout(() => {
     if (hadFocus && !asking && !document.hasFocus()) finish('blur');
   }, 80));
+  watchStale();
   window.addEventListener('resize', () => { if (!state.done) render(); });
   // In the overlay, a wheel over anything that can't scroll would scroll the web page underneath.
   window.addEventListener('wheel', (e) => {
@@ -2633,12 +2636,59 @@ function listen() {
   }, { passive: false });
 
   // Only the background service worker may move the selection (content
-  // scripts always have sender.tab; the worker doesn't).
+  // scripts always have sender.tab; the worker doesn't). A copy nobody is using
+  // doesn't answer (several copies may exist, and Chrome keeps the first answer),
+  // it closes, and the worker opens a fresh one (lib/stale.js).
   chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     if (state.done || sender.id !== chrome.runtime.id || sender.tab) return;
-    if (msg && msg.type === MSG.CYCLE) { qPress(msg.dir === -1 ? -1 : 1); respond({ ok: true }); }
+    if (!msg || msg.type !== MSG.CYCLE) return;
+    const dir = msg.dir === -1 ? -1 : 1;
+    const facts = { hasFocus: document.hasFocus(), hadFocus, ageMs: performance.now() - bootedAt, overlay: CTX.mode === 'overlay', visible: visibleSince > 0, asking };
+    const yes = () => { qPress(dir); respond({ ok: true }); };
+    const verdict = cycleVerdict({ ...facts, activeInFocusedWindow: false });
+    if (verdict !== 'stale') return void yes();
+    if (!facts.overlay || !facts.visible) return void finish('stale');
+    // An overlay on screen whose page took the focus: still the one to use if its tab is what the user is looking at.
+    activeInFocusedWindow().then((here) => {
+      if (state.done) return;
+      if (cycleVerdict({ ...facts, activeInFocusedWindow: here }) === 'stale') return void finish('stale');
+      window.focus(); el.search.focus({ preventScroll: true }); // take the keyboard back from the page
+      yes();
+    }, () => finish('stale'));
+    return true;
   });
   chrome.tabs.onRemoved.addListener((id) => { if (!state.done) forgetTab(id, undefined, { follow: false }); }); // closed elsewhere (or by us, first): the view stays put
+}
+
+// --------------------------------------------------- copies nobody is using (1.3.6)
+// See lib/stale.js. hadFocus is set in listen().
+let hadFocus = false;
+async function activeInFocusedWindow() {
+  const [[tab], win] = await Promise.all([
+    chrome.tabs.query({ active: true, lastFocusedWindow: true }),
+    chrome.windows.getLastFocused(),
+  ]);
+  return !!tab && !!win && win.focused && tab.id === CTX.srcTab && tab.windowId === win.id;
+}
+// The safety net: while it has never had focus, a copy nobody can see (a hidden window or tab, or an overlay Chrome
+// reports as not visible) for 10 s in a row closes itself. One that is on screen stays: the user may click it.
+function watchStale() {
+  let hiddenFrom = 0;
+  const timer = setInterval(() => {
+    if (state.done || hadFocus) return void clearInterval(timer); // once it had focus, the blur rule takes over for good
+    const hidden = document.visibilityState === 'hidden' || (CTX.mode === 'overlay' && visibleSince === 0);
+    const now = performance.now();
+    hiddenFrom = hidden ? (hiddenFrom || now) : 0;
+    if (hiddenTooLong({ hadFocus, asking, hiddenFor: hidden ? now - hiddenFrom : 0 })) { clearInterval(timer); finish('stale'); }
+  }, LIMITS.STALE_CHECK_MS);
+}
+// Notes meant for the user are marked shown only once they are seen (this copy has focus): one reopened behind another
+// app that closes unseen leaves them for the next copy. (The walkthrough already counts as seen only when it ends.)
+let sweptShown = false;
+function onSeen() {
+  if (sweptShown || state.done || !CTX || !document.hasFocus()) return;
+  sweptShown = true;
+  peekSwept().then((n) => { if (n === null || state.done) return; clearSwept().catch(() => {}); toast(tn('capDone', n)); }).catch(() => {}); // back from a capture run
 }
 
 // ------------------------------------------------------------------- boot
@@ -2698,7 +2748,6 @@ function getLaunch() {
   document.documentElement.classList.add('intro'); // cards pop in on the first draw only, not on every redraw
   setTimeout(() => document.documentElement.classList.remove('intro'), 500);
   render();
-  takeSwept().then((n) => { if (n !== null) toast(tn('capDone', n)); }).catch(() => {}); // back from a capture run
   if (CTX.mode === 'overlay') {
     parent.postMessage({ tabatha: FRAME_MSG.READY }, '*');
     // Chrome never confirmed the overlay as visible (the page filters or covers it): use a window instead.
@@ -2710,6 +2759,7 @@ function getLaunch() {
   }
   window.focus();
   el.search.focus({ preventScroll: true });
+  onSeen(); // "Done: N previews." if this copy has focus now (else when it gets it)
   // The Pro button shows on every open once the walkthrough has been seen, including a reopen after a capture run or a
   // close of the current tab (those skip firstRun).
   if (resume) getOnboard().then((o) => { el.pro.hidden = !SHOW_PRO || !o.tour; }).catch(() => {});
