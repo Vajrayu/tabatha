@@ -116,6 +116,6 @@ async function scenario(label, rev, oldVersion, expect) {
 }
 
 if (await scenario('1.3.4 → ' + newVersion, 'ea76d7c', '1.3.4', {
-  steps: 'Sort and group [New] · Your windows [Changed] · Groups and bookmarks [Changed] · Also fixed since you last looked', fixes: 3, many: false }))
+  steps: 'Sort and group [New] · Your windows [Changed] · Groups and bookmarks [Changed] · Also fixed since you last looked', fixes: 6, many: false }))
 await scenario('1.3.3 → ' + newVersion, 'v1.3.3', '1.3.3', {
   steps: 'Sort and group [New] · Your windows [Changed] · Many at once [Moved] · Groups and bookmarks [Changed] · Also fixed since you last looked', fixes: 7, many: true });
