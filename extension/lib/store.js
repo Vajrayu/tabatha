@@ -605,3 +605,32 @@ export function consumeLaunch(token) {
     });
   });
 }
+
+// ---------- the duplicate note (storage.session, memory only) ----------
+// Pages Tabatha opens itself (restore, reopen, a star or bookmark, a search) must not be met with "already open".
+export const markOwnOpen = (ms = LIMITS.OWN_OPEN_MS) => S.set({ [KEY.OWN_OPEN]: { until: Date.now() + ms } });
+export async function ownOpenNow() {
+  const v = (await S.get(KEY.OWN_OPEN))[KEY.OWN_OPEN];
+  return !!v && isTime(v.until) && Date.now() < v.until;
+}
+export function addOwnTabs(ids) {
+  return serial(async () => {
+    const cur = (await S.get(KEY.OWN_TABS))[KEY.OWN_TABS];
+    const all = [...new Set([...(Array.isArray(cur) ? cur.filter(isId) : []), ...ids.filter(isId)])].slice(-2000);
+    await S.set({ [KEY.OWN_TABS]: all });
+  });
+}
+export async function isOwnTab(id) {
+  const cur = (await S.get(KEY.OWN_TABS))[KEY.OWN_TABS];
+  return Array.isArray(cur) && cur.includes(id);
+}
+const cleanDupes = (v) => {
+  const o = v && typeof v === 'object' ? v : {};
+  const target = {};
+  if (o.target && typeof o.target === 'object') for (const [k, x] of Object.entries(o.target)) if (isId(+k) && isId(x)) target[k] = x;
+  return { shown: Array.isArray(o.shown) ? o.shown.filter(isId).slice(-1000) : [], pending: Array.isArray(o.pending) ? o.pending.filter(isId).slice(-1000) : [], target };
+};
+export async function getDupes() { return cleanDupes((await S.get(KEY.DUPES))[KEY.DUPES]); }
+export function updateDupes(fn) {
+  return serial(async () => { const next = cleanDupes(fn(await getDupes())); await S.set({ [KEY.DUPES]: next }); return next; });
+}
