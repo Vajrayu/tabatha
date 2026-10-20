@@ -1153,5 +1153,17 @@
  },
  "smCloseSure_other": {
   "message": "¿Cerrar $1 pestañas? Haz clic otra vez"
+ },
+ "webSearch": {
+  "message": "Buscar en la web «$1»"
+ },
+ "webOpen": {
+  "message": "Abrir $1"
+ },
+ "webSearchTitle": {
+  "message": "Buscar con tu buscador de Chrome"
+ },
+ "webFailed": {
+  "message": "No se pudo buscar en la web desde aquí."
  }
 }
