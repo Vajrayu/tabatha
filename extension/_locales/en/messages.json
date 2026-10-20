@@ -1312,5 +1312,17 @@
  },
  "fNoSites": {
   "message": "No sites yet"
+ },
+ "proName": {
+  "message": "Pro"
+ },
+ "proTitleFree": {
+  "message": "What Pro adds (opens the Tabatha website)"
+ },
+ "proTitlePro": {
+  "message": "Tabatha Pro · signed in as $1"
+ },
+ "advQuiet": {
+  "message": "Advanced filters: Site, Last used, Window and more →"
  }
 }
