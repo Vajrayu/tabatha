@@ -258,4 +258,9 @@ M = {
  "webSearchTitle": "Search with your Chrome search engine",
  "webFailed": "Could not search the web from here.",
  "pinnedCloseAgain": "Pinned: press again to close",
+ "dupeTitle": "Already open in another tab",
+ "dupeBody": "This page is open in $1 too.",
+ "dupeThisWindow": "this window",
+ "dupeGo": "Go to it",
+ "dupeKeep": "Keep both",
 }
