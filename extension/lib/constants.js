@@ -104,6 +104,7 @@ export const LIMITS = Object.freeze({
   SWEEP_LOAD_MS: 2500,         // ...and give up waiting for a slow page after this long
   FLYOUT_WINDOW_MS: 30 * 60 * 1000, // the first-run flyout is offered for this long after install
   FLYOUT_SHOW_MS: 20000,        // ...and stays on a page this long unless dismissed
+  STALE_DAYS: 7,                // "Not used in 7+ days"
   DUPE_SHOW_MS: 6000,           // the duplicate note stays this long (hover pauses it)
   OWN_OPEN_MS: 10000,           // after Tabatha opens pages itself, the duplicate note stays quiet this long
   STARTUP_OPEN_MS: 3500,        // "Open Tabatha when Chrome starts" waits this long for Chrome to restore the tabs
