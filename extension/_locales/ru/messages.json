@@ -1522,5 +1522,17 @@
  },
  "fNoSites": {
   "message": "Пока нет сайтов"
+ },
+ "proName": {
+  "message": "Pro"
+ },
+ "proTitleFree": {
+  "message": "Что даёт Pro (откроется сайт Tabatha)"
+ },
+ "proTitlePro": {
+  "message": "Tabatha Pro · вы вошли как $1"
+ },
+ "advQuiet": {
+  "message": "Расширенные фильтры: сайт, последнее использование, окно и другие →"
  }
 }

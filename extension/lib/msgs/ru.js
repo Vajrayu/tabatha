@@ -507,5 +507,9 @@ export default {
 "fCount_few": "$1 вкладки",
 "fCount_many": "$1 вкладок",
 "fCount_other": "$1 вкладки",
-"fNoSites": "Пока нет сайтов"
+"fNoSites": "Пока нет сайтов",
+"proName": "Pro",
+"proTitleFree": "Что даёт Pro (откроется сайт Tabatha)",
+"proTitlePro": "Tabatha Pro · вы вошли как $1",
+"advQuiet": "Расширенные фильтры: сайт, последнее использование, окно и другие →"
 };
