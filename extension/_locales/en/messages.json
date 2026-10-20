@@ -1183,5 +1183,134 @@
  },
  "dupeKeep": {
   "message": "Keep both"
+ },
+ "proTag": {
+  "message": "PRO"
+ },
+ "priceBadge": {
+  "message": "EARLY BIRD"
+ },
+ "priceSub": {
+  "message": "Pay once, keep it forever. For the first 100 people."
+ },
+ "freeNoteHead": {
+  "message": "Not ready yet? That's fine."
+ },
+ "freeNoteBody": {
+  "message": "Everything Tabatha does today stays free, forever. No limits sneak in later."
+ },
+ "getPro": {
+  "message": "Get Pro"
+ },
+ "getProLink": {
+  "message": "Get Pro →"
+ },
+ "filters": {
+  "message": "Filters"
+ },
+ "filtersTitle": {
+  "message": "Filter your tabs"
+ },
+ "filtStale": {
+  "message": "Not used in 7+ days"
+ },
+ "filtStaleSub_one": {
+  "message": "$1 tab · pinned and playing tabs left out"
+ },
+ "filtStaleSub_few": {
+  "message": "$1 tabs · pinned and playing tabs left out"
+ },
+ "filtStaleSub_many": {
+  "message": "$1 tabs · pinned and playing tabs left out"
+ },
+ "filtStaleSub_other": {
+  "message": "$1 tabs · pinned and playing tabs left out"
+ },
+ "filtStaleNone": {
+  "message": "No tab has gone unused for 7 days"
+ },
+ "staleBar_one": {
+  "message": "$1 tab not used in 7+ days"
+ },
+ "staleBar_few": {
+  "message": "$1 tabs not used in 7+ days"
+ },
+ "staleBar_many": {
+  "message": "$1 tabs not used in 7+ days"
+ },
+ "staleBar_other": {
+  "message": "$1 tabs not used in 7+ days"
+ },
+ "staleClose": {
+  "message": "Close these $1"
+ },
+ "staleSure": {
+  "message": "Press again to close $1"
+ },
+ "advTitle": {
+  "message": "Advanced filters"
+ },
+ "advDesc": {
+  "message": "Find the one tab you mean, not 400 others. Combine filters and keep the views you use."
+ },
+ "fSite": {
+  "message": "Site"
+ },
+ "fLast": {
+  "message": "Last used"
+ },
+ "fOpened": {
+  "message": "Opened on"
+ },
+ "fClosedOn": {
+  "message": "Closed on"
+ },
+ "fWindow": {
+  "message": "Window"
+ },
+ "fSaved": {
+  "message": "Saved views"
+ },
+ "fMore": {
+  "message": "and more…"
+ },
+ "fSoon": {
+  "message": "soon"
+ },
+ "fToday": {
+  "message": "Today"
+ },
+ "fWeek": {
+  "message": "This week"
+ },
+ "fOlder": {
+  "message": "Older than"
+ },
+ "fDays": {
+  "message": "days"
+ },
+ "fPill": {
+  "message": "$1: $2"
+ },
+ "fPillOlder": {
+  "message": "older than $1 days"
+ },
+ "fClear": {
+  "message": "Clear filters"
+ },
+ "fCount_one": {
+  "message": "$1 tab"
+ },
+ "fCount_few": {
+  "message": "$1 tabs"
+ },
+ "fCount_many": {
+  "message": "$1 tabs"
+ },
+ "fCount_other": {
+  "message": "$1 tabs"
+ },
+ "fNoSites": {
+  "message": "No sites yet"
  }
 }
