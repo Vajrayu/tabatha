@@ -26,6 +26,7 @@ import { t, tn, timeAgo, localizePage, loadLang, setLang } from './lib/i18n.js';
 import * as marks from './lib/bookmarks.js';
 import { hasGroupsApi, syncGroups, getSavedGroups, removeSavedGroup, reopenGroup, updateSavedGroup, recordFor, GROUP_COLORS } from './lib/groups.js';
 import { isOwnUrl, normalizeUrl, isWorthReopening, isCapturableUrl, cmpVersion } from './lib/ext.js';
+import { looksLikeAddress, addressUrl, isEmptyTab } from './lib/websearch.js';
 
 let CTX = null; // set once the launch token has been verified (see boot)
 
@@ -758,11 +759,54 @@ function render({ follow = true } = {}) {
   el.count.textContent = state.query ? t(state.starOnly ? 'countSearchStarred' : 'countSearch', n, closed.length) : tn('tabs', n);
   renderTools();
   renderActs();
+  renderWebStrip();
   setTop();
   el.scroller.scrollTop = scrolled;
   select(state.sel, { scroll: follow });
   requestAnimationFrame(tipTruncated);
 }
+
+// ------------------------------------------------------------ search the web (1.3.7)
+// With text in the search box a strip slides out from behind it: "Search the web for ..." (or "Open ..." for an
+// address). When nothing else matches it turns yellow and Enter runs it; otherwise Shift+Enter does. A click runs it.
+function webNothing() { return state.entries.length === 0; }
+function renderWebStrip() {
+  const q = state.query.trim();
+  const strip = $('webstrip');
+  if (!q) { strip.hidden = true; return; }
+  const addr = looksLikeAddress(q);
+  const none = webNothing();
+  const text = $('webstrip-text');
+  text.replaceChildren();
+  const [pre, post] = (addr ? t('webOpen', '\u0000') : t('webSearch', '\u0000')).split('\u0000');
+  text.append(pre, h('b', '', addr ? q : q), post || '');
+  $('webstrip-key').textContent = none ? 'Enter' : 'Shift+Enter';
+  strip.classList.toggle('sel', none);
+  strip.hidden = false;
+}
+// Run it: an address opens in a tab, anything else goes to the user's own Chrome search engine. Next to the
+// current tab, or in it when it is empty (a New Tab page or a blank page).
+async function runWebSearch() {
+  const q = state.query.trim();
+  if (!q || state.done) return;
+  const url = addressUrl(q);
+  try {
+    if (CTX.mode === 'window') await chrome.windows.update(CTX.srcWin, { focused: true }).catch(() => {});
+    const cur = await chrome.tabs.get(CTX.srcTab).catch(() => null);
+    if (cur && isEmptyTab(cur)) {
+      if (url) await chrome.tabs.update(cur.id, { url });
+      else await chrome.search.query({ text: q, disposition: 'CURRENT_TAB', tabId: cur.id });
+    } else {
+      const tab = await chrome.tabs.create({ url: url || 'about:blank', windowId: CTX.srcWin, active: true, ...(cur ? { index: cur.index + 1 } : {}) });
+      if (!url) await chrome.search.query({ text: q, disposition: 'CURRENT_TAB', tabId: tab.id });
+    }
+    return finish('switch');
+  } catch (e) {
+    console.warn('[Tabatha] could not search the web:', e && e.message);
+    toast(t('webFailed'), true);
+  }
+}
+$('webstrip').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); runWebSearch(); });
 
 // Text cut short with "…" gets its full wording as a tooltip.
 function tipTruncated() {
@@ -2473,7 +2517,11 @@ function onKeyDown(e) {
       else if (state.dupesView) dupesView(false);
       else finish('cancel');
       return;
-    case 'Enter': e.preventDefault(); return choose(state.sel);
+    case 'Enter':
+      e.preventDefault();
+      // Search the web: Shift+Enter always, Enter when nothing else matched.
+      if (state.query.trim() && (e.shiftKey || webNothing())) return runWebSearch();
+      return choose(state.sel);
     case 'Tab': e.preventDefault(); return cycle(e.shiftKey ? -1 : 1);
     case 'ArrowRight': if (!typing) { e.preventDefault(); moveSpatial(1, 0); } return;
     case 'ArrowLeft': if (!typing) { e.preventDefault(); moveSpatial(-1, 0); } return;
