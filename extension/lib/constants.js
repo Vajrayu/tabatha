@@ -16,6 +16,7 @@ export const MSG = Object.freeze({
   NUDGE: 'tabatha:nudge',   // "use Alt+Q" toast answered (content script -> background): { act: 'try'|'ok'|'never' }
   SLEEP: 'tabatha:sleep',   // switcher -> background, as it closes: unload these tabs ({ tabIds })
   TO_WINDOW: 'tabatha:to-window', // switcher -> background: the page hides or covers the overlay, open Tabatha as a window instead
+  DUPE: 'tabatha:dupe',     // the duplicate note answered (content script -> background): { act: 'go'|'keep' }
   CLOSE_HERE: 'tabatha:close-here', // switcher -> background: close the tab the overlay sits on, then open Tabatha over `next`
 });
 
@@ -38,6 +39,9 @@ export const KEY = Object.freeze({
   VIEW: 'view',               // storage.local: { sort, collapsed: string[], panel, ptab, folder } how the switcher lays tabs out
   NUDGE: 'nudge',             // storage.local: { day, runs, shown, last, never } the "use Alt+Q" nudge (never sent anywhere)
   LAST_OPEN: 'lastOpen',      // storage.session: when the switcher last opened
+  OWN_OPEN: 'ownOpen',        // storage.session: { until } Tabatha itself is opening pages (restore, reopen...): the duplicate note stays quiet
+  OWN_TABS: 'ownTabs',        // storage.session: number[] ids of tabs Tabatha restored (the duplicate note ignores them)
+  DUPES: 'dupes',             // storage.session: { shown: number[], pending: number[], target: { tabId: otherTabId } } the duplicate note
   STARTUP_WAIT: 'startupWait', // storage.session: { until } the start-up open is waiting for a Chrome window to get focus
   PREFS: 'prefs',             // storage.local: { lang: 'auto'|'en'|'ru'|'es', startup: boolean } Settings
   WIN_NAMES: 'winnames',      // storage.session: { windowId: name } the names you gave windows (memory only: window ids don't survive a restart)
@@ -100,6 +104,8 @@ export const LIMITS = Object.freeze({
   SWEEP_LOAD_MS: 2500,         // ...and give up waiting for a slow page after this long
   FLYOUT_WINDOW_MS: 30 * 60 * 1000, // the first-run flyout is offered for this long after install
   FLYOUT_SHOW_MS: 20000,        // ...and stays on a page this long unless dismissed
+  DUPE_SHOW_MS: 6000,           // the duplicate note stays this long (hover pauses it)
+  OWN_OPEN_MS: 10000,           // after Tabatha opens pages itself, the duplicate note stays quiet this long
   STARTUP_OPEN_MS: 3500,        // "Open Tabatha when Chrome starts" waits this long for Chrome to restore the tabs
   STARTUP_FOCUS_WAIT_MS: 60000, // ...and, if no Chrome window has focus then, opens when one gets it within this long
   OPEN_GRACE_MS: 3000,          // a switcher this young that hasn't had focus yet is still opening (lib/stale.js)
