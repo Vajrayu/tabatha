@@ -242,4 +242,8 @@ M = {
  "smClose": "Cerrar estas pestañas",
  "smCloseSure_one": "¿Cerrar $1 pestaña? Haz clic otra vez",
  "smCloseSure_other": "¿Cerrar $1 pestañas? Haz clic otra vez",
+ "webSearch": "Buscar en la web «$1»",
+ "webOpen": "Abrir $1",
+ "webSearchTitle": "Buscar con tu buscador de Chrome",
+ "webFailed": "No se pudo buscar en la web desde aquí.",
 }
