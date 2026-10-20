@@ -47,7 +47,7 @@ export const KEY = Object.freeze({
   STARTUP_WAIT: 'startupWait', // storage.session: { until } the start-up open is waiting for a Chrome window to get focus
   PREFS: 'prefs',             // storage.local: { lang: 'auto'|'en'|'ru'|'es', startup: boolean } Settings
   WIN_NAMES: 'winnames',      // storage.session: { windowId: name } the names you gave windows (memory only: window ids don't survive a restart)
-  PEEK: 'peek',               // storage.local: the day Y-bit last peeked from behind the corner buttons
+  PROMO: 'promo',             // storage.local: { day, quietUntil, stepShown, peekAt } how often Pro may be mentioned (lib/promo-rules.js)
   SHORTCUT_LATER: 'scLater',  // storage.local: when the user said "Not now" to the Alt+Q-isn't-set note
   WN_FROM: 'wnFrom',          // storage.local: the version Tabatha was updated from, until its walkthrough has been shown (the oldest, if several updates came first)
   SWEPT: 'swept',             // storage.session: { n, t } how many previews the last capture run took, for the "Done" note when Tabatha reopens
