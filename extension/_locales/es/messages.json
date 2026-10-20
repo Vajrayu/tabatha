@@ -1183,5 +1183,134 @@
  },
  "dupeKeep": {
   "message": "Mantener ambas"
+ },
+ "proTag": {
+  "message": "PRO"
+ },
+ "priceBadge": {
+  "message": "PRECIO INICIAL"
+ },
+ "priceSub": {
+  "message": "Pago único, para siempre. Para las primeras 100 personas."
+ },
+ "freeNoteHead": {
+  "message": "¿Aún no? No pasa nada."
+ },
+ "freeNoteBody": {
+  "message": "Todo lo que Tabatha hace hoy seguirá siendo gratis, para siempre. No se colarán límites más adelante."
+ },
+ "getPro": {
+  "message": "Conseguir Pro"
+ },
+ "getProLink": {
+  "message": "Conseguir Pro →"
+ },
+ "filters": {
+  "message": "Filtros"
+ },
+ "filtersTitle": {
+  "message": "Filtrar tus pestañas"
+ },
+ "filtStale": {
+  "message": "Sin usar desde hace 7+ días"
+ },
+ "filtStaleSub_one": {
+  "message": "$1 pestaña · sin contar fijadas ni con sonido"
+ },
+ "filtStaleSub_few": {
+  "message": "$1 pestañas · sin contar fijadas ni con sonido"
+ },
+ "filtStaleSub_many": {
+  "message": "$1 pestañas · sin contar fijadas ni con sonido"
+ },
+ "filtStaleSub_other": {
+  "message": "$1 pestañas · sin contar fijadas ni con sonido"
+ },
+ "filtStaleNone": {
+  "message": "Ninguna pestaña lleva 7 días sin usarse"
+ },
+ "staleBar_one": {
+  "message": "$1 pestaña sin usar desde hace 7+ días"
+ },
+ "staleBar_few": {
+  "message": "$1 pestañas sin usar desde hace 7+ días"
+ },
+ "staleBar_many": {
+  "message": "$1 pestañas sin usar desde hace 7+ días"
+ },
+ "staleBar_other": {
+  "message": "$1 pestañas sin usar desde hace 7+ días"
+ },
+ "staleClose": {
+  "message": "Cerrar estas $1"
+ },
+ "staleSure": {
+  "message": "Pulsa de nuevo para cerrar $1"
+ },
+ "advTitle": {
+  "message": "Filtros avanzados"
+ },
+ "advDesc": {
+  "message": "Encuentra la pestaña que buscas, no otras 400. Combina filtros y guarda las vistas que usas."
+ },
+ "fSite": {
+  "message": "Sitio"
+ },
+ "fLast": {
+  "message": "Último uso"
+ },
+ "fOpened": {
+  "message": "Abierta el"
+ },
+ "fClosedOn": {
+  "message": "Cerrada el"
+ },
+ "fWindow": {
+  "message": "Ventana"
+ },
+ "fSaved": {
+  "message": "Vistas guardadas"
+ },
+ "fMore": {
+  "message": "y más…"
+ },
+ "fSoon": {
+  "message": "pronto"
+ },
+ "fToday": {
+  "message": "Hoy"
+ },
+ "fWeek": {
+  "message": "Esta semana"
+ },
+ "fOlder": {
+  "message": "Más de"
+ },
+ "fDays": {
+  "message": "días"
+ },
+ "fPill": {
+  "message": "$1: $2"
+ },
+ "fPillOlder": {
+  "message": "más de $1 días"
+ },
+ "fClear": {
+  "message": "Quitar filtros"
+ },
+ "fCount_one": {
+  "message": "$1 pestaña"
+ },
+ "fCount_few": {
+  "message": "$1 pestañas"
+ },
+ "fCount_many": {
+  "message": "$1 pestañas"
+ },
+ "fCount_other": {
+  "message": "$1 pestañas"
+ },
+ "fNoSites": {
+  "message": "Aún no hay sitios"
  }
 }
