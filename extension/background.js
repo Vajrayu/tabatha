@@ -20,7 +20,7 @@ import {
   setOverlayTab, clearOverlayTab, createLaunch, getOnboard, updateOnboard, isCovered, addCovered,
   updateNudge, getReview, getPrefs, updatePrefs, noteUpdatedFrom, setSwept,
   clearOverlayTabIf, getStartupWait, setStartupWait, clearStartupWait, openedSinceBoot,
-  ownOpenNow, isOwnTab, getDupes, updateDupes, getWinNames,
+  ownOpenNow, isOwnTab, getDupes, updateDupes, getWinNames, getMru,
 } from './lib/store.js';
 import { dayOf } from './lib/review.js';
 import { t, loadLang } from './lib/i18n.js';
@@ -397,18 +397,50 @@ let opening = null;   // { t, extra } while a switcher is loading (dedupes rapid
 let watchdog = null;  // { token, timer } for an overlay that hasn't reported READY yet
 let lastTrigger = 0;
 
+// Alt+Q twice, fast (1.3.7): the first press opened the switcher, a second one within DOUBLE_TAP_MS flips to the previous
+// tab and the switcher never shows (it is closed if it already started). Only when the first press opened it: in a
+// switcher that has been open for a while, fast taps cycle as always. Slower taps cycle too.
+let tapOpen = null;   // { t, dir } while a press that opened the switcher is still young enough to be half of a double tap
+let flipUntil = 0;    // right after a flip, presses are ignored (the second tap's key-up or a third tap)
+
 function trigger(dir, tab, via = 'key') {
   // Both Chrome's shortcut and the in-page listener may see the same press;
   // this also rate-limits a misbehaving sender.
-  if (Date.now() - lastTrigger < 120) return;
-  lastTrigger = Date.now();
-  openSwitcher(dir, tab, via).catch((e) => {
+  const now = Date.now();
+  if (now - lastTrigger < 120) return;
+  lastTrigger = now;
+  if (now < flipUntil) return;
+  if (via === 'key' && dir === 1 && tapOpen && tapOpen.dir === 1 && now - tapOpen.t < LIMITS.DOUBLE_TAP_MS) {
+    flip(tapOpen.src, tab).catch((e) => console.warn('[Tabatha] could not flip:', e && e.message));
+    return;
+  }
+  // This press may be the first half of a double tap; openSwitcher withdraws that if it only cycled a switcher that was open already.
+  const mine = via === 'key' && dir === 1 ? { t: now, dir, src: tab && tab.active ? tab.id : undefined } : null;
+  tapOpen = mine;
+  openSwitcher(dir, tab, via, mine).catch((e) => {
     opening = null; // a failed open must not swallow the next presses for OPENING_LOCK_MS
     console.warn('[Tabatha] could not open the switcher:', e && e.message);
   });
 }
 
-async function openSwitcher(dir, fromTab, via = 'key') {
+async function flip(srcId, fromTab) {
+  tapOpen = null;
+  flipUntil = Date.now() + LIMITS.FLIP_QUIET_MS;
+  if (opening) opening.flipped = true; // still loading: it closes the moment it reports READY
+  chrome.runtime.sendMessage({ type: MSG.FLIP }).catch(() => {}); // already on screen: close it now
+  const curId = Number.isInteger(srcId) ? srcId : (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id; // the tab it flips away from
+  if (Number.isInteger(curId)) welcomeEvent('flipped', curId);
+  for (const id of await getMru()) {
+    if (id === curId) continue;
+    const tab = await chrome.tabs.get(id).catch(() => null);
+    if (!tab || tab.incognito || isOwnUrl(tab.url) || isOwnUrl(tab.pendingUrl)) continue;
+    await chrome.tabs.update(tab.id, { active: true });
+    await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+    return;
+  }
+}
+
+async function openSwitcher(dir, fromTab, via = 'key', mine = null) {
   // 1. Already open anywhere, and in use? Just move its selection. A copy nobody is using (it opened without ever
   //    getting focus) doesn't answer and closes itself (lib/stale.js), so a fresh one opens below. Not waited for
   //    long: an answer that never comes must not leave Alt+Q dead.
@@ -417,12 +449,13 @@ async function openSwitcher(dir, fromTab, via = 'key') {
       chrome.runtime.sendMessage({ type: MSG.CYCLE, dir }),
       new Promise((res) => setTimeout(() => res(null), LIMITS.CYCLE_ANSWER_MS)),
     ]);
-    if (r && r.ok) return;
+    if (r && r.ok) { if (tapOpen === mine) tapOpen = null; return; } // it only moved the selection of one that was open: not a first tap
   } catch { /* no switcher open */ }
 
   // 2. Still loading from a press a moment ago? Queue the move for it.
   if (opening && Date.now() - opening.t < LIMITS.OPENING_LOCK_MS) {
     opening.extra += dir;
+    if (tapOpen === mine) tapOpen = null;
     return;
   }
   opening = { t: Date.now(), extra: 0 };
@@ -432,6 +465,7 @@ async function openSwitcher(dir, fromTab, via = 'key') {
   let tab = fromTab;
   if (!tab || !tab.active) [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   if (!tab || tab.incognito) { opening = null; return; }
+  if (mine && tapOpen === mine) mine.src = tab.id; // the tab a double tap will flip away from
 
   let win = {};
   try { win = await chrome.windows.get(tab.windowId); } catch {}
@@ -447,7 +481,7 @@ async function openSwitcher(dir, fromTab, via = 'key') {
   }
 
   const ctx = {
-    src: tab.id, win: tab.windowId, dir, via,
+    src: tab.id, win: tab.windowId, dir, via, at: mine ? mine.t : 0,
     state: WINDOW_STATES.includes(win.state) ? win.state : 'normal',
   };
 
@@ -709,10 +743,14 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       // The only thing a page's content script may ask for.
       if (fromContentScript(sender)) trigger(msg.dir === -1 ? -1 : 1, sender.tab);
       return;
+    case MSG.DOUBLE_TAP:
+      // The switcher itself saw Alt+Q come again right after it opened (Chrome's shortcut was not what delivered the keys).
+      if (fromSwitcher(sender) && Date.now() >= flipUntil) flip(Number.isInteger(msg.src) ? msg.src : undefined).catch(() => {});
+      return;
     case MSG.READY:
       if (!fromSwitcher(sender)) return;
       disarmWatchdog();
-      respond({ extra: opening ? Math.max(-20, Math.min(20, opening.extra)) : 0 });
+      respond({ extra: opening ? Math.max(-20, Math.min(20, opening.extra)) : 0, close: !!(opening && opening.flipped) });
       opening = null;
       return;
     case MSG.SWEEP: {
