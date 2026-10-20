@@ -1,15 +1,15 @@
-// 1.3.5 (part K): the Pro waitlist button and the coffee icon sit in the top row, right of the search; the key hints
+// 1.3.5 (part K), 1.3.7 (part F): the Get Pro button (with the price) and the coffee icon sit in the top row, right of the search; the key hints
 // are in the footer, right. Layout only. Checked at 1100 and 1440 px and in the popup window: both buttons are in the
 // first row (above the toolbar), don't touch the search field, the search stays centred; below ~1260 px Pro shows just
 // "Pro" (full text as tooltip and accessible name); the coffee button is icon only (its words are the accessible name).
 // Pro appears only after the walkthrough; Enter and a click on Pro open /pro?from=extension-button; coffee opens its
-// link; the hints are in the footer (hidden on narrow windows); Y-bit peeks down from under Pro.
-import { launch } from './lib.mjs';
+// link; the hints are in the footer (hidden on narrow windows). 1.3.7: Y-bit peeks over the button's top edge once a week (no layout shift).
+import { launch, siteAt } from './lib.mjs';
 
 const within = (p, ms = 3000) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
 const rects = (f) => within(f.evaluate(() => {
   const r = (sel) => { const e = document.querySelector(sel); if (!e) return null; const cs = getComputedStyle(e); const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, hidden: e.hidden || cs.display === 'none' || !b.width }; };
-  return { W: innerWidth, search: r('.search'), pro: r('#pro'), coffee: r('#coffee'), tools: r('#tools'), newtab: r('#newtab'), hint: r('.foot-hint'), foot: r('.foot'), peek: r('#peek') };
+  return { W: innerWidth, search: r('.search'), pro: r('#pro'), coffee: r('#coffee'), tools: r('#tools'), newtab: r('#newtab'), hint: r('.foot-hint'), foot: r('.foot') };
 }));
 
 async function layout(T, f, label, W, { hintShown }) {
@@ -20,7 +20,7 @@ async function layout(T, f, label, W, { hintShown }) {
   T.log(`${label}: the search field stays centred`, !!g && Math.abs((g.search.l + g.search.r) / 2 - g.W / 2) <= 3, g && `centre ${(g.search.l + g.search.r) / 2} of ${g.W}`);
   const narrow = W < 1260;
   const txt = await within(f.evaluate(() => { const b = document.getElementById('pro'); const vis = (e) => getComputedStyle(e).display !== 'none'; return { full: vis(b.querySelector('.full')), short: vis(b.querySelector('.short')), aria: b.getAttribute('aria-label'), title: b.title }; }));
-  T.log(`${label}: Pro shows ${narrow ? 'just "Pro"' : 'its full text'}; the full text is its accessible name`, !!txt && txt.full === !narrow && txt.short === narrow && txt.aria === 'Tabatha Pro · Join the waitlist' && /^Tabatha stays free/.test(txt.title), JSON.stringify(txt));
+  T.log(`${label}: Pro shows ${narrow ? 'just "Pro"' : 'its full text'}; the full text is its accessible name`, !!txt && txt.full === !narrow && txt.short === narrow && txt.aria === 'Get Pro $12' && /^What Pro adds/.test(txt.title), JSON.stringify(txt));
   const cof = await within(f.evaluate(() => { const b = document.getElementById('coffee'); return { text: b.textContent.trim(), aria: b.getAttribute('aria-label'), title: b.title }; }));
   T.log(`${label}: the coffee button is an icon; "Buy me a coffee" is its accessible name`, !!cof && cof.text === '' && cof.aria === 'Buy me a coffee' && /^Tabatha is free/.test(cof.title), JSON.stringify(cof));
   T.log(`${label}: the key hints are in the footer, right side${hintShown ? '' : ' (hidden on a narrow window)'}`,
@@ -31,6 +31,7 @@ async function layout(T, f, label, W, { hintShown }) {
 // ---------- overlay: a new install first (Pro appears only after the walkthrough), then 1440 and 1100 ----------
 {
   const T = await launch(process.env.EXT, { viewport: { width: 1440, height: 800 } });
+  await siteAt(T.ctx, 'https://tabatha-vert.vercel.app'); await siteAt(T.ctx, 'https://viewtabatha.com'); await siteAt(T.ctx, 'https://www.buymeacoffee.com');
   const [a] = await T.open(['alpha', 'beta']);
   const f = () => T.frame(a);
   await T.tap(a); await a.waitForTimeout(500);
@@ -59,19 +60,28 @@ for (const W of [1440, 1100]) {
       return one === true && two === false;
     })());
     T.log('Mac variants of the hints are still in the markup', (await within(f().evaluate(() => document.querySelectorAll('.foot-hint kbd[data-mac]').length))) >= 3);
-    // Y-bit peeks down from under Pro.
-    await f().evaluate(() => document.getElementById('pro').dispatchEvent(new MouseEvent('mouseenter')));
-    await a.waitForTimeout(600);
-    const g = await rects(f());
-    const up = await within(f().evaluate(() => document.getElementById('peek').classList.contains('up')));
-    T.log('Y-bit peeks down from under the Pro button', up === true && Math.abs(g.peek.t - g.pro.b) <= 4 && g.peek.l >= g.pro.l - 4 && g.peek.l < g.pro.r, JSON.stringify(g.peek) + ' / pro ' + JSON.stringify(g.pro));
-    await f().evaluate(() => document.getElementById('pro').dispatchEvent(new MouseEvent('mouseleave')));
+    // Y-bit peeks over the top edge of Pro once a week: no layout shift, blinks, gone in 2 s.
+    await a.keyboard.press('Escape'); await a.waitForTimeout(400);
+    await T.sw.evaluate(() => chrome.storage.local.set({ promo: { day: {}, quietUntil: 0, stepShown: false, peekAt: Date.now() - 8 * 86400e3 } }));
+    await a.bringToFront(); await T.tap(a);
+    const before = await rects(f());
+    await a.waitForTimeout(1300);
+    const during = await within(f().evaluate(() => { const s = document.querySelector('#pro .yb-spot'); if (!s) return null; const b = s.getBoundingClientRect(), p = document.getElementById('pro').getBoundingClientRect(); return { top: b.top, bottom: b.bottom, proTop: p.top, svg: !!s.querySelector('svg') }; }));
+    const after = await rects(f());
+    T.log('Y-bit peeks over the Pro button\'s top edge (sitting on it, not under it)', !!during && during.svg && during.bottom <= during.proTop + 4 && during.bottom >= during.proTop - 2, JSON.stringify(during));
+    T.log('…without moving anything (no layout shift)', !!before && !!after && JSON.stringify(before.pro) === JSON.stringify(after.pro) && JSON.stringify(before.tools) === JSON.stringify(after.tools) && JSON.stringify(before.search) === JSON.stringify(after.search));
+    await a.waitForTimeout(3000);
+    T.log('…and is gone after about 2 s', (await within(f().evaluate(() => !document.querySelector('#pro .yb-spot')))) === true);
+    const peekAt = await T.sw.evaluate(async () => (await chrome.storage.local.get('promo')).promo.peekAt);
+    T.log('…weekly: the time is remembered, so the next open (same day) shows nobody', Date.now() - peekAt < 20000);
+    await a.keyboard.press('Escape'); await a.waitForTimeout(400); await T.tap(a); await a.waitForTimeout(3300);
+    T.log('…a second open straight after: no peek', (await within(f().evaluate(() => !document.querySelector('#pro .yb-spot')))) === true);
     // Keyboard: a focused Pro button answers Enter; a focused coffee button answers Space.
     const urls = () => T.sw.evaluate(async () => (await chrome.tabs.query({})).map((t) => t.url || t.pendingUrl));
     await f().evaluate(() => document.getElementById('pro').focus());
     const ring = await within(f().evaluate(() => { const b = document.getElementById('pro'); return getComputedStyle(b).boxShadow; }));
     await a.keyboard.press('Enter'); await a.waitForTimeout(900);
-    T.log('Enter on the focused Pro button opens /pro?from=extension-button', (await urls()).some((u) => /tabatha-vert\.vercel\.app\/pro\?from=extension-button/.test(u)), (await urls()).join(' '));
+    T.log('Enter on the focused Pro button opens /pro?from=extension-button', (await urls()).some((u) => /(tabatha-vert\.vercel\.app|viewtabatha\.com)\/pro\?from=extension-button/.test(u)), (await urls()).join(' '));
     T.log('a focused Pro button looks different (the pixel button shifts and its shadow grows)', typeof ring === 'string' && ring.length > 0);
     await a.bringToFront(); await T.tap(a); await a.waitForTimeout(700);
     await f().evaluate(() => document.getElementById('coffee').focus());
