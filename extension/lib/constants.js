@@ -16,6 +16,8 @@ export const MSG = Object.freeze({
   NUDGE: 'tabatha:nudge',   // "use Alt+Q" toast answered (content script -> background): { act: 'try'|'ok'|'never' }
   SLEEP: 'tabatha:sleep',   // switcher -> background, as it closes: unload these tabs ({ tabIds })
   TO_WINDOW: 'tabatha:to-window', // switcher -> background: the page hides or covers the overlay, open Tabatha as a window instead
+  DOUBLE_TAP: 'tabatha:double-tap', // switcher -> background: Alt+Q came again right after it opened it: flip to the previous tab ({ src })
+  FLIP: 'tabatha:flip',     // background -> open switcher: a double tap flipped to the previous tab, close without showing
   DUPE: 'tabatha:dupe',     // the duplicate note answered (content script -> background): { act: 'go'|'keep' }
   CLOSE_HERE: 'tabatha:close-here', // switcher -> background: close the tab the overlay sits on, then open Tabatha over `next`
 });
@@ -104,6 +106,8 @@ export const LIMITS = Object.freeze({
   SWEEP_LOAD_MS: 2500,         // ...and give up waiting for a slow page after this long
   FLYOUT_WINDOW_MS: 30 * 60 * 1000, // the first-run flyout is offered for this long after install
   FLYOUT_SHOW_MS: 20000,        // ...and stays on a page this long unless dismissed
+  DOUBLE_TAP_MS: 400,           // Alt+Q twice within this long (the first press opened the switcher) flips to the previous tab
+  FLIP_QUIET_MS: 300,           // after a flip, further presses are ignored for this long
   STALE_DAYS: 7,                // "Not used in 7+ days"
   DUPE_SHOW_MS: 6000,           // the duplicate note stays this long (hover pauses it)
   OWN_OPEN_MS: 10000,           // after Tabatha opens pages itself, the duplicate note stays quiet this long
