@@ -602,6 +602,7 @@ export function consumeLaunch(token) {
       dir: c.dir === -1 ? -1 : 1,
       mode: MODES.includes(c.mode) ? c.mode : 'window',
       via: ['key', 'icon', 'startup', 'resume'].includes(c.via) ? c.via : 'key', // how it was opened ('resume': by Tabatha itself, after a capture run)
+      at: isTime(c.at) ? c.at : 0, // when the key press that opened it was made (a second press soon after it is a double tap)
     });
   });
 }
