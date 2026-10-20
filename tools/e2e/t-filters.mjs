@@ -75,6 +75,8 @@ const bar = (f) => f.evaluate(() => { const a = document.getElementById('acts');
   await T.tap(a); await sleep(300);
   // choose the free filter
   await f().evaluate(() => document.getElementById('filters-btn').click()); await sleep(300);
+  const again = await f().evaluate(() => ({ call: !!document.querySelector('.menu.pf .pfcall'), quiet: document.querySelector('.menu.pf .pfquiet')?.textContent || '' }));
+  T.log('the showcase shows once a day: opening the menu again shows one quiet line instead (Pro rules)', !again.call && /Advanced filters: Site, Last used, Window and more →/.test(again.quiet), JSON.stringify(again));
   await f().evaluate(() => document.querySelector('.menu.pf .mrow.free').click()); await sleep(500);
   const g = await grid(f()); const c1 = await chip(f()); const b1 = await bar(f());
   T.log('choosing it shows only the tabs unused for a while (not the pinned one, not the fresh ones)', g.join() === 'beta page,delta page', g.join());
@@ -97,7 +99,8 @@ const bar = (f) => f.evaluate(() => { const a = document.getElementById('acts');
   await f().evaluate(() => [...document.querySelectorAll('#acts-btns button')].find((b) => /^Press again/.test(b.textContent)).click()); await sleep(1500);
   const left = (await T.sw.evaluate(() => chrome.tabs.query({}))).map((x) => x.url);
   T.log('…the second closes them (2 tabs gone, the filter is off)', left.length === n1 - 2 && !left.some((u) => /beta|delta/.test(u)), `${n1} → ${left.length}`);
-  // the callout's link, last (it opens a tab)
+  // the callout's link, last (it opens a tab); the once-a-day record is cleared so the showcase shows again
+  await T.sw.evaluate(() => chrome.storage.local.remove('promo'));
   await a.bringToFront(); await sleep(300); await T.tap(a); await sleep(300);
   await f().evaluate(() => document.getElementById('filters-btn').click()); await sleep(300);
   await f().evaluate(() => document.querySelector('.pfcall .lnk').click()); await sleep(1500);
