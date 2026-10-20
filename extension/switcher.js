@@ -19,7 +19,7 @@
 
 import { MSG, KEY, FRAME_MSG, LIMITS, COFFEE_URL, REVIEW_URL, feedbackUrl, HELP_URL, SHOW_COFFEE, SHOW_PRO, siteUrl } from './lib/constants.js';
 import { ybit } from './lib/ybit.js';
-import { getNoCapture, getMru, getPreviews, getClosedLog, getSlept, consumeLaunch, updateReview, getOnboard, updateOnboard, getCaptureNote, getStars, toggleStar, getView, updateView, setResume, takeResume, getPrefs, updatePrefs, getWnFrom, clearWnFrom, peekSwept, clearSwept, getWinNames, setWinName } from './lib/store.js';
+import { getNoCapture, getMru, getPreviews, getClosedLog, getSlept, consumeLaunch, updateReview, getOnboard, updateOnboard, getCaptureNote, getStars, toggleStar, getView, updateView, setResume, takeResume, getPrefs, updatePrefs, getWnFrom, clearWnFrom, peekSwept, clearSwept, getWinNames, setWinName, markOwnOpen } from './lib/store.js';
 import { cycleVerdict, hiddenTooLong } from './lib/stale.js';
 import { reviewPrompt, dayOf } from './lib/review.js';
 import { t, tn, timeAgo, localizePage, loadLang, setLang } from './lib/i18n.js';
@@ -805,6 +805,7 @@ async function runWebSearch() {
   if (!q || state.done) return;
   const url = addressUrl(q);
   try {
+    await markOwnOpen();
     if (CTX.mode === 'window') await chrome.windows.update(CTX.srcWin, { focused: true }).catch(() => {});
     const cur = await chrome.tabs.get(CTX.srcTab).catch(() => null);
     if (cur && isEmptyTab(cur)) {
@@ -1023,6 +1024,7 @@ async function choose(i) {
   try {
     if (entry.kind === 'star') { // a starred page that isn't open: open it
       if (CTX.mode === 'window') await chrome.windows.update(CTX.srcWin, { focused: true }).catch(() => {});
+      await markOwnOpen();
       await chrome.tabs.create({ url: entry.item.url, windowId: CTX.srcWin, active: true });
       return finish('switch');
     }
@@ -1038,6 +1040,7 @@ async function choose(i) {
     // Recently closed: restore into the window the user came from.
     if (CTX.mode === 'window') await chrome.windows.update(CTX.srcWin, { focused: true }).catch(() => {});
     const c = entry.item;
+    await markOwnOpen();
     if (c.session) await chrome.sessions.restore((c.session.tab || c.session.window).sessionId);
     else await chrome.tabs.create({ url: c.url, windowId: CTX.srcWin, active: true }); // from our own log: reopen the page
     return finish('restore');
@@ -1541,6 +1544,7 @@ async function reopenSaved(g) {
   reopening = true;
   try {
     if (CTX.mode === 'window') await chrome.windows.update(CTX.srcWin, { focused: true }).catch(() => {});
+    await markOwnOpen();
     await reopenGroup(g, CTX.srcWin);
   } finally { finish('restore'); }
 }
@@ -1724,6 +1728,7 @@ async function openUrlHere(url) {
       if (CTX.mode === 'window' || tab.windowId !== CTX.srcWin) await chrome.windows.update(tab.windowId, { focused: true });
     } else {
       if (CTX.mode === 'window') await chrome.windows.update(CTX.srcWin, { focused: true }).catch(() => {});
+      await markOwnOpen();
       await chrome.tabs.create({ url, windowId: CTX.srcWin, active: true });
     }
   } catch {}
@@ -1735,7 +1740,7 @@ async function openUrlHere(url) {
 async function openAndRemove(n) {
   const k = normalizeUrl(n.url);
   let tab = state.tabs.find((x) => normalizeUrl(urlOf(x)) === k);
-  try { if (!tab) tab = await chrome.tabs.create({ url: n.url, windowId: CTX.srcWin, active: false }); }
+  try { if (!tab) { await markOwnOpen(); tab = await chrome.tabs.create({ url: n.url, windowId: CTX.srcWin, active: false }); } }
   catch (err) { return toast(t('actFailed'), err); }
   await marks.remove(n.id).catch(() => {});
   try {
@@ -2235,7 +2240,7 @@ function runCapture(tabIds, { scoped = false, walk = null } = {}) {
 // ---- "How is Tabatha working for you?": two steps, at most twice (lib/review.js has the timing).
 // Same rules for everyone, and every answer still offers the store review. The answer itself stays
 // on this computer; the buttons only open pages on the site, where people send what they choose.
-const openUrl = async (url) => { try { await chrome.tabs.create({ url, windowId: CTX.srcWin, active: true }); } catch {} finish('switch'); };
+const openUrl = async (url) => { try { await markOwnOpen(); await chrome.tabs.create({ url, windowId: CTX.srcWin, active: true }); } catch {} finish('switch'); };
 const reviewDone = () => updateReview((r) => ({ ...r, done: true })).catch(() => {});
 const goReview = async () => { await reviewDone(); openUrl(REVIEW_URL); };
 const goPro = async (from) => openUrl(siteUrl('/pro', from));
