@@ -1153,5 +1153,17 @@
  },
  "smCloseSure_other": {
   "message": "Close $1 tabs? Click again"
+ },
+ "webSearch": {
+  "message": "Search the web for “$1”"
+ },
+ "webOpen": {
+  "message": "Open $1"
+ },
+ "webSearchTitle": {
+  "message": "Search with your Chrome search engine"
+ },
+ "webFailed": {
+  "message": "Could not search the web from here."
  }
 }

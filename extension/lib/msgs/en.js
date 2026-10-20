@@ -384,5 +384,9 @@ export default {
 "smBookmark": "Bookmark these tabs",
 "smClose": "Close these tabs",
 "smCloseSure_one": "Close $1 tab? Click again",
-"smCloseSure_other": "Close $1 tabs? Click again"
+"smCloseSure_other": "Close $1 tabs? Click again",
+"webSearch": "Search the web for “$1”",
+"webOpen": "Open $1",
+"webSearchTitle": "Search with your Chrome search engine",
+"webFailed": "Could not search the web from here."
 };
