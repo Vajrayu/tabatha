@@ -296,4 +296,8 @@ M = {
  "fCount_many": "$1 pestañas",
  "fCount_other": "$1 pestañas",
  "fNoSites": "Aún no hay sitios",
+ "proName": "Pro",
+ "proTitleFree": "Qué añade Pro (abre el sitio de Tabatha)",
+ "proTitlePro": "Tabatha Pro · sesión iniciada como $1",
+ "advQuiet": "Filtros avanzados: sitio, último uso, ventana y más →",
 }
