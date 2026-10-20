@@ -13,6 +13,7 @@
 import { KEY, LIMITS, previewKey, tabMetaKey, PREVIEW_PREFIX, WINDOW_STATES, MODES } from './constants.js';
 import { normalizeUrl, isWorthReopening, cmpVersion } from './ext.js';
 import { emptyReview } from './review.js';
+import { cleanPromo } from './promo-rules.js';
 
 const S = chrome.storage.session;
 const L = chrome.storage.local;
@@ -634,4 +635,10 @@ const cleanDupes = (v) => {
 export async function getDupes() { return cleanDupes((await S.get(KEY.DUPES))[KEY.DUPES]); }
 export function updateDupes(fn) {
   return serial(async () => { const next = cleanDupes(fn(await getDupes())); await S.set({ [KEY.DUPES]: next }); return next; });
+}
+
+// ---------- how often Pro may be mentioned (storage.local; see lib/promo-rules.js) ----------
+export async function getPromo() { return cleanPromo((await L.get(KEY.PROMO))[KEY.PROMO]); }
+export function updatePromo(fn) {
+  return withLock('promo', async () => { const next = cleanPromo(fn(await getPromo())); await L.set({ [KEY.PROMO]: next }); return next; });
 }
