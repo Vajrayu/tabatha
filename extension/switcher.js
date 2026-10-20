@@ -80,6 +80,7 @@ const state = {
   savedCount: 0,
   hostOk: true,   // does Tabatha have access to all sites (not withheld by Chrome's Site access setting)?
   armed: null,     // key of a saved group waiting for a second Delete / click on x
+  qSeen: false,    // Alt+Q has been pressed in this switcher already (only the first, soon after it opened, can be a double tap)
   modal: null,     // 'tour' | 'ask' while a dialog is open
   sort: 'recent',  // 'recent' | 'newest' | 'oldest' | 'name' (Alt+Q always cycles by recent use)
   group: 'groups', // sections: 'groups' (Chrome tab groups) | 'site' | 'recent' (last used) | 'none'
@@ -2657,7 +2658,18 @@ function onKeyDown(e) {
 
   // Holding the key sends repeats: close one tab per press, not one per repeat.
   if (closeKey) { e.preventDefault(); if (e.repeat) return; return closeTab(state.entries[state.sel]); }
-  if (altOnly && e.code === 'KeyQ') { e.preventDefault(); return qPress(e.shiftKey ? -1 : 1); }
+  if (altOnly && e.code === 'KeyQ') {
+    e.preventDefault();
+    // Alt+Q again within 400 ms of the press that opened this switcher (and nothing else done yet): a double tap, straight
+    // back to the previous tab. Chrome's own shortcut is handled by the background; this is for when the keys come here.
+    if (!e.repeat && !e.shiftKey && !state.qSeen && CTX.via === 'key' && CTX.at && Date.now() - CTX.at < LIMITS.DOUBLE_TAP_MS) {
+      state.qSeen = true;
+      chrome.runtime.sendMessage({ type: MSG.DOUBLE_TAP, src: CTX.srcTab }).catch(() => {});
+      return finish('switch');
+    }
+    state.qSeen = true;
+    return qPress(e.shiftKey ? -1 : 1);
+  }
   if (altOnly && e.code === 'KeyW') { e.preventDefault(); return cycleScope(e.shiftKey ? -1 : 1); }
   if (altOnly && e.code === 'KeyS') { e.preventDefault(); if (!e.repeat) star(state.entries[state.sel]); return; }
   if (altOnly && e.code === 'KeyP') { e.preventDefault(); if (!e.repeat) captureOne(state.entries[state.sel]); return; }
@@ -2845,6 +2857,7 @@ function listen() {
   // it closes, and the worker opens a fresh one (lib/stale.js).
   chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     if (state.done || sender.id !== chrome.runtime.id || sender.tab) return;
+    if (msg && msg.type === MSG.FLIP) return void finish('switch'); // a double tap went straight back to the previous tab
     if (!msg || msg.type !== MSG.CYCLE) return;
     const dir = msg.dir === -1 ? -1 : 1;
     const facts = { hasFocus: document.hasFocus(), hadFocus, ageMs: performance.now() - bootedAt, overlay: CTX.mode === 'overlay', visible: visibleSince > 0, asking };
@@ -2974,6 +2987,7 @@ function getLaunch() {
   el.feedbackBtn.hidden = false;
   try {
     const r = await chrome.runtime.sendMessage({ type: MSG.READY });
+    if (r && r.close) return finish('switch'); // a double tap flipped while this was loading
     const extra = r && Number.isInteger(r.extra) ? r.extra : 0;
     for (let i = 0; i < Math.abs(extra); i++) qPress(Math.sign(extra));
   } catch {}
