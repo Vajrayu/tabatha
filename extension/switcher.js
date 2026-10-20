@@ -27,6 +27,9 @@ import * as marks from './lib/bookmarks.js';
 import { hasGroupsApi, syncGroups, getSavedGroups, removeSavedGroup, reopenGroup, updateSavedGroup, recordFor, GROUP_COLORS } from './lib/groups.js';
 import { isOwnUrl, normalizeUrl, isWorthReopening, isCapturableUrl, cmpVersion } from './lib/ext.js';
 import { looksLikeAddress, addressUrl, isEmptyTab } from './lib/websearch.js';
+import { pro, planInfo } from './lib/plan.js';
+import { staleTabs } from './lib/filters.js';
+import { proTag, proLink, priceTag, peekIcon } from './lib/promo.js';
 
 let CTX = null; // set once the launch token has been verified (see boot)
 
@@ -34,7 +37,7 @@ const $ = (id) => document.getElementById(id);
 const el = {
   app: $('app'), bar: document.querySelector('.bar'), search: $('search'), count: $('count'),
   wins: $('wins'), tools: $('tools'), scroller: $('scroller'), newtab: $('newtab'),
-  starFilter: $('star-filter'), starN: $('star-n'), sort: $('sort'), sweepText: $('sweep-text'), closedH: $('closed-h'),
+  starFilter: $('star-filter'), starN: $('star-n'), filtersBtn: $('filters-btn'), filtersN: $('filters-n'), sort: $('sort'), sweepText: $('sweep-text'), closedH: $('closed-h'),
   openGrid: $('open-grid'), openEmpty: $('open-empty'),
   closedSection: $('closed-section'), closedGrid: $('closed-grid'),
   winHint: $('hint-win'), coffee: $('coffee'), pro: $('pro'),
@@ -81,6 +84,9 @@ const state = {
   sort: 'recent',  // 'recent' | 'newest' | 'oldest' | 'name' (Alt+Q always cycles by recent use)
   group: 'groups', // sections: 'groups' (Chrome tab groups) | 'site' | 'recent' (last used) | 'none'
   starOnly: false, // the Starred filter is on
+  stale: false,    // "Not used in 7+ days" is on (free)
+  pf: null,        // Pro's Site / Last used / Window filters (when Pro is on)
+  proOn: false,    // this Chrome has Pro and the Pro code is in this build
   stars: {},       // normalized URL -> { u, ti, t } starred pages
   collapsed: new Set(), // section keys the user collapsed (kept between opens)
   peek: new Set(),      // collapsed sections opened for this visit only (Alt+Q landed on a tab inside)
@@ -122,6 +128,7 @@ const ICON = {
   md: '<svg viewBox="0 0 16 16" width="15" height="13" aria-hidden="true"><rect x="1" y="3.5" width="14" height="9" rx="1.5" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M3.5 10V6l1.8 2 1.8-2v4M10.5 6v4M9 8.5l1.5 1.5L12 8.5" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linejoin="round"/></svg>',
   bookmark: '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M4 2.5h8v11l-4-3-4 3z" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linejoin="round"/></svg>',
   group: '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10" rx="2" stroke="currentColor" stroke-width="1.3" fill="none" stroke-dasharray="2.5 1.6"/><rect x="4" y="6" width="8" height="4" rx="1" fill="currentColor"/></svg>',
+  clock: '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="5.8" stroke="currentColor" stroke-width="1.3" fill="none"/><path d="M8 4.6V8l2.4 1.6" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>',
   pin: '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M6 2.5h4l-.6 4 2.6 2.5H4l2.6-2.5zM8 9v4.5" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg>',
   muted: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 6h2.5L8 3v10L4.5 10H2z" fill="currentColor"/><path d="M10.5 6l4 4M14.5 6l-4 4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
   folder: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M1.5 4.5a1 1 0 0 1 1-1h3.3l1.5 1.5h6.2a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round"/></svg>',
@@ -153,6 +160,10 @@ async function load() {
     getSlept().catch(() => []),
   ]);
   state.slept = new Set(slept);
+  const plan = await planInfo().catch(() => ({ pro: false, email: '' }));
+  state.proOn = !!pro && plan.pro;
+  state.email = plan.email;
+  if (state.proOn && !state.pf) state.pf = pro.filters.empty();
   state.nocap = await getNoCapture().catch(() => new Set());
   const [stars, view] = await Promise.all([getStars().catch(() => ({})), getView().catch(() => null)]);
   state.stars = stars;
@@ -383,11 +394,16 @@ function derive() {
   const q = state.query.trim().toLowerCase();
   if (state.scope !== 'all' && !state.windows.some((w) => w.id === state.scope)) state.scope = 'all';
 
+  const now = Date.now();
+  const stale = state.stale ? new Set(staleNow(now).map((x) => x.id)) : null;
+  const pf = state.proOn && state.pf && pro.filters.count(state.pf) ? state.pf : null;
   const dupeKeys = state.dupesView ? dupeUrls() : null;
   const open = state.tabs
     .filter((x) => !dupeKeys || dupeKeys.has(normalizeUrl(urlOf(x))))
     .filter((t) => state.scope === 'all' || t.windowId === state.scope)
     .filter((t) => !state.starOnly || isStarred(urlOf(t)))
+    .filter((t) => !stale || stale.has(t.id))
+    .filter((t) => !pf || pro.filters.test(pf, t, now))
     .filter((t) => !q || matches(q, t.title, urlOf(t)))
     .map((tab) => ({ kind: 'tab', key: 't' + tab.id, tab, preview: state.previews[tab.id] || null }));
   state.mruOrder = open.slice(); // what Alt+Q cycles through: always recent use, whatever the sort
@@ -737,6 +753,7 @@ function renderSection(sec, startIndex) {
 function renderTools() {
   el.starFilter.setAttribute('aria-pressed', String(state.starOnly));
   el.starN.textContent = String(Object.keys(state.stars).length);
+  renderFiltersChip();
   el.sort.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.sort === state.sort)));
   $('group-by-v').textContent = t(GROUP_LABEL[state.group]);
   // Offer tab groups to people who use them, until they turn them on.
@@ -778,6 +795,123 @@ function render({ follow = true } = {}) {
   el.scroller.scrollTop = scrolled;
   select(state.sel, { scroll: follow });
   requestAnimationFrame(tipTruncated);
+}
+
+// ------------------------------------------------------------ filters (1.3.7)
+// One "Filters" chip after Starred. Free: "Not used in 7+ days" (tabs unused for a week; pinned and playing tabs left
+// out), and a showcase of the advanced filters. Pro (the Pro code in this build + a valid licence): Site, Last used and
+// Window, combinable, with removable pills in the bar. Clicking the chip while a filter is on clears them.
+// The tab Tabatha is open over is in use, whatever Chrome says about when it was last switched to: never offered for closing.
+const staleNow = (now = Date.now()) => staleTabs(state.tabs.filter((x) => !(CTX.mode === 'overlay' && x.id === CTX.srcTab)), now);
+const pfActive = () => (state.proOn && state.pf ? pro.filters.count(state.pf) : 0);
+function renderFiltersChip() {
+  const b = el.filtersBtn, n = el.filtersN;
+  const k = pfActive();
+  const on = state.stale || k > 0;
+  b.setAttribute('aria-pressed', String(on));
+  b.querySelector('.label').textContent = state.stale ? t('filtStale') : t('filters');
+  n.hidden = !on;
+  n.textContent = state.stale ? String(staleNow().length) : String(k);
+}
+function clearFilters() {
+  state.stale = false;
+  if (state.proOn) state.pf = pro.filters.empty();
+  state.armed = null;
+  refresh({ keepKey: '-' });
+  toTop();
+}
+function setStale(on) { state.stale = on; state.armed = null; refresh({ keepKey: '-' }); toTop(); }
+function setPf(f) { state.pf = f; refresh({ keepKey: '-' }); toTop(); }
+function filtersMenu(anchor) {
+  if (closeIfOpen(anchor)) return;
+  document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
+  const m = h('div', 'menu pf');
+  m.setAttribute('role', 'menu');
+  const stale = staleNow();
+  const free = h('button', 'mi mrow free');
+  free.type = 'button';
+  free.setAttribute('role', 'menuitem');
+  const fl = h('span');
+  fl.innerHTML = ICON.clock;
+  fl.append(' ' + t('filtStale'));
+  free.append(fl, h('small', '', stale.length ? tn('filtStaleSub', stale.length) : t('filtStaleNone')));
+  free.addEventListener('click', (e) => { e.stopPropagation(); if (!pointerAllowed()) return; m.remove(); setStale(true); });
+  m.append(free);
+  if (state.proOn) {
+    const redraw = (f) => { m.remove(); setPf(f); filtersMenu(anchor); };
+    m.append(h('div', 'mhead', t('advTitle')), ...pro.filters.render({ h, tabs: state.tabs, windows: state.windows, f: state.pf, change: redraw }));
+  } else {
+    // What Pro adds, said once and kept quiet: no button here, a lime link inside the price block.
+    const call = h('div', 'pfcall');
+    const head = h('div', 'pchead');
+    const tt = h('div');
+    tt.append(h('b', '', t('advTitle')), ' ', proTag());
+    head.append(peekIcon(), tt);
+    const chips = h('div', 'pfchips');
+    for (const key of ['fSite', 'fLast', 'fOpened', 'fClosedOn', 'fWindow']) chips.append(h('span', 'pfchip', t(key)));
+    chips.append(h('span', 'pfchip more', t('fMore')));
+    call.append(head, h('p', 'pcsub', t('advDesc')), chips, priceTag({ action: proLink(t('getProLink'), () => goPro('filters')) }));
+    m.append(call);
+  }
+  m.addEventListener('click', (e) => e.stopPropagation());
+  m._anchor = anchor;
+  el.app.append(m);
+  const r = anchor.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(window.innerWidth - m.offsetWidth - 8, r.left)) + 'px';
+  const below = r.bottom + 6;
+  m.style.top = (below + m.offsetHeight > window.innerHeight - 8 ? Math.max(8, window.innerHeight - 8 - m.offsetHeight) : below) + 'px';
+  const close = (e) => { if (!m.contains(e.target) && !anchor.contains(e.target)) { m.remove(); document.removeEventListener('mousedown', close, true); } };
+  setTimeout(() => document.addEventListener('mousedown', close, true), 0);
+  free.focus({ preventScroll: true });
+}
+el.filtersBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!pointerAllowed()) return;
+  if (state.stale || pfActive()) { document.querySelectorAll('.menu.pf').forEach((x) => x.remove()); return clearFilters(); }
+  filtersMenu(el.filtersBtn);
+});
+// The bar under the toolbar while a filter is on (and nothing is ticked): what it shows, Close these N, the pills.
+function renderFilterBar() {
+  const k = pfActive();
+  el.acts.hidden = false;
+  el.acts.classList.remove('dupes');
+  el.acts.classList.add('filtered');
+  el.actsN.hidden = false;
+  el.actsN.textContent = state.stale ? tn('staleBar', state.matchCount) : tn('fCount', state.matchCount);
+  el.selAll.hidden = true;
+  el.selNone.hidden = true;
+  el.actsBtns.hidden = false;
+  const kids = [];
+  if (k) for (const p of pro.filters.pills(state.pf, { windows: state.windows })) {
+    const pill = h('button', 'pill', p.label);
+    pill.type = 'button';
+    pill.append(h('span', 'x', '×'));
+    pill.addEventListener('click', (e) => { e.stopPropagation(); setPf(p.without()); });
+    kids.push(pill);
+  }
+  if (state.stale) {
+    const key = 'act:stale';
+    const sure = state.armed === key;
+    const close = h('button', 'qa danger' + (sure ? ' armed' : ''));
+    close.type = 'button';
+    close.insertAdjacentHTML('beforeend', ICON.close);
+    close.append(h('span', '', sure ? t('staleSure', state.matchCount) : t('staleClose', state.matchCount)));
+    close.disabled = !state.matchCount;
+    close.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (!pointerAllowed() || !armed(key)) return;
+      const tabs = state.matches.map((x) => x.tab);
+      state.stale = false;
+      await closeMany(tabs);
+    });
+    kids.push(close);
+  }
+  const cancel = h('button', 'qa');
+  cancel.type = 'button';
+  cancel.append(h('span', '', t(state.stale ? 'cancel' : 'fClear')));
+  cancel.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) clearFilters(); });
+  kids.push(cancel);
+  el.actsBtns.replaceChildren(...kids);
 }
 
 // ------------------------------------------------------------ search the web (1.3.7)
@@ -1164,6 +1298,8 @@ function renderActs() {
   document.documentElement.classList.toggle('picking', state.picked.size > 0);
   // The duplicates view offers "Close N copies" until you tick some: then the usual bar acts on just those.
   if (state.dupesView && !state.picked.size) return renderDupesBar();
+  if ((state.stale || pfActive()) && !state.picked.size) return renderFilterBar();
+  el.acts.classList.remove('filtered');
   const tabs = targets();
   const n = tabs.length;
   const show = n > 0 || (!!state.query && state.matchCount > 1);
