@@ -1312,5 +1312,17 @@
  },
  "fNoSites": {
   "message": "Aún no hay sitios"
+ },
+ "proName": {
+  "message": "Pro"
+ },
+ "proTitleFree": {
+  "message": "Qué añade Pro (abre el sitio de Tabatha)"
+ },
+ "proTitlePro": {
+  "message": "Tabatha Pro · sesión iniciada como $1"
+ },
+ "advQuiet": {
+  "message": "Filtros avanzados: sitio, último uso, ventana y más →"
  }
 }
