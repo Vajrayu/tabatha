@@ -6,7 +6,7 @@
   "version": "1.3.6",
   "description": "__MSG_extDesc__",
   "homepage_url": "https://tabatha-vert.vercel.app",
-  "minimum_chrome_version": "116",
+  "minimum_chrome_version": "121",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -29,7 +29,8 @@
     "storage",
     "scripting",
     "favicon",
-    "sessions"
+    "sessions",
+    "search"
   ],
   "optional_permissions": [
     "tabGroups",
