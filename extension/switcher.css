@@ -554,3 +554,6 @@ html.window .foot { bottom: 16px; }
 .webstrip b { font-weight: 800; }
 .webstrip kbd { font-size: 11px; padding: 2px 7px; background: #FFF8E7; color: #1B2A4A; border-radius: 0; box-shadow: 0 0 0 2px #1B2A4A, 2px 2px 0 2px #1B2A4A; }
 @media (prefers-reduced-motion: reduce) { .webstrip { animation: none; } }
+
+/* ---------- pinned first (1.3.7) ---------- */
+.gsec.pinned .pinico { color: #FFD166; display: inline-flex; }
