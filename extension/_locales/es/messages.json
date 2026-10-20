@@ -1168,5 +1168,20 @@
  },
  "pinnedCloseAgain": {
   "message": "Fijada: pulsa de nuevo para cerrar"
+ },
+ "dupeTitle": {
+  "message": "Ya está abierta en otra pestaña"
+ },
+ "dupeBody": {
+  "message": "Esta página también está abierta en $1."
+ },
+ "dupeThisWindow": {
+  "message": "esta ventana"
+ },
+ "dupeGo": {
+  "message": "Ir a ella"
+ },
+ "dupeKeep": {
+  "message": "Mantener ambas"
  }
 }
