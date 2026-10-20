@@ -20,13 +20,16 @@ import {
   setOverlayTab, clearOverlayTab, createLaunch, getOnboard, updateOnboard, isCovered, addCovered,
   updateNudge, getReview, getPrefs, updatePrefs, noteUpdatedFrom, setSwept,
   clearOverlayTabIf, getStartupWait, setStartupWait, clearStartupWait, openedSinceBoot,
+  ownOpenNow, isOwnTab, getDupes, updateDupes, getWinNames,
 } from './lib/store.js';
 import { dayOf } from './lib/review.js';
 import { t, loadLang } from './lib/i18n.js';
 import { syncGroups, hasGroupsApi } from './lib/groups.js';
 import { runSweep, cancelSweep, isSweeping, sweepJobs } from './lib/sweep.js';
 import { scheduleCapture, cancelCapture, captureWindow } from './lib/capture.js';
-import { isOwnUrl } from './lib/ext.js';
+import { isOwnUrl, normalizeUrl } from './lib/ext.js';
+import { injectDupeNote } from './lib/dupenote.js';
+import { peekRows, PALETTE } from './lib/ybit.js';
 
 // With use_dynamic_url this is a per-session random origin, so pages can't
 // probe for the extension's permanent id.
@@ -109,7 +112,61 @@ chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
   touchMru(tabId);
   scheduleCapture(windowId);
   watchCycling(tab);
+  dupeOnActivate(tab).catch(() => {});
 });
+
+// ------------------------------------------------------------ duplicate note (1.3.7)
+// A tab commits a page another open tab (in a normal window) already shows, #fragment ignored: a note in the page's
+// corner offers "Go to it" or "Keep both". Not for pages Tabatha opened itself (restore, reopen, a star, a search),
+// not for pages the note can't be drawn on, not twice for one tab, not for tabs Chrome restores right after it starts.
+// A tab opened in the background gets it when it is first shown, if the other copy is still there.
+async function windowLabel(otherWin, thisWin) {
+  const names = await getWinNames().catch(() => ({}));
+  if (names[otherWin]) return names[otherWin];
+  if (otherWin === thisWin) return t('dupeThisWindow');
+  const wins = (await chrome.windows.getAll({ windowTypes: ['normal'] }).catch(() => [])).map((w) => w.id).filter((id) => id !== thisWin).sort((a, b) => a - b);
+  return t('windowN', Math.max(0, wins.indexOf(otherWin)) + 2);
+}
+async function maybeDupeNote(tab, { activated = false } = {}) {
+  if (!tab || !INJECTABLE.test(tab.url || '') || tab.incognito || isOwnUrl(tab.url)) return;
+  const st = await getDupes();
+  if (st.shown.includes(tab.id)) return;
+  if (await ownOpenNow() || await isOwnTab(tab.id)) return void updateDupes((d) => ({ ...d, shown: [...d.shown, tab.id] }));
+  const boot = (await chrome.storage.session.get(KEY.BOOT_AT))[KEY.BOOT_AT] || 0;
+  if (Date.now() - boot < LIMITS.CLEANUP_BOOT_DELAY_MS) return void updateDupes((d) => ({ ...d, shown: [...d.shown, tab.id] })); // Chrome putting the tabs back
+  const key = normalizeUrl(tab.url);
+  if (!key) return;
+  const all = await chrome.tabs.query({ windowType: 'normal' });
+  if (!all.some((x) => x.id === tab.id)) return; // a popup or an app window
+  const other = all.find((x) => x.id !== tab.id && normalizeUrl(x.url) === key);
+  if (!other) { if (activated) updateDupes((d) => ({ ...d, pending: d.pending.filter((id) => id !== tab.id) })); return; }
+  if (!tab.active && !activated) return void updateDupes((d) => (d.pending.includes(tab.id) ? d : { ...d, pending: [...d.pending, tab.id] })); // opened in the background
+  await updateDupes((d) => ({ ...d, shown: [...d.shown, tab.id], pending: d.pending.filter((id) => id !== tab.id), target: { ...d.target, [tab.id]: other.id } }));
+  await loadLang();
+  const where = await windowLabel(other.windowId, tab.windowId);
+  const text = { title: t('dupeTitle'), body: t('dupeBody', where), go: t('dupeGo'), keep: t('dupeKeep'), close: t('dismiss') };
+  await chrome.storage.session.set({ dupeLast: { tab: tab.id, other: other.id, ...text } }); // what was shown (for tests; memory only)
+  await chrome.scripting.executeScript({
+    target: { tabId: tab.id }, func: injectDupeNote,
+    args: [MSG.DUPE, LIMITS.DUPE_SHOW_MS, text, { open: peekRows(false), blink: peekRows(true) }, PALETTE],
+  });
+}
+async function dupeOnActivate(tab) {
+  const st = await getDupes();
+  if (st.pending.includes(tab.id)) await maybeDupeNote(tab, { activated: true });
+}
+async function dupeAnswer(msg, sender) {
+  const st = await getDupes();
+  const here = sender.tab.id;
+  const other = st.target[here];
+  await updateDupes((d) => { const target = { ...d.target }; delete target[here]; return { ...d, target }; });
+  if (msg.act !== 'go' || !Number.isInteger(other)) return;
+  const o = await chrome.tabs.get(other).catch(() => null);
+  if (!o) return; // the other copy is gone: nothing to go to, keep this one
+  await chrome.tabs.update(o.id, { active: true });
+  await chrome.windows.update(o.windowId, { focused: true }).catch(() => {});
+  await chrome.tabs.remove(here).catch(() => {});
+}
 
 chrome.tabs.onCreated.addListener((tab) => { rememberTab(tab).catch(() => {}); quietAt = Date.now(); updateBadge(); });
 
@@ -121,6 +178,7 @@ chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
     scheduleCapture(tab.windowId, 450);
     offerFlyout(tab);
   }
+  if ((info.status === 'complete' || (info.url && tab.status === 'complete')) && !isSweeping()) maybeDupeNote(tab).catch(() => {});
   if (info.groupId !== undefined || (tab.groupId >= 0 && (info.url || info.title))) groupsChanged();
 });
 chrome.tabs.onAttached.addListener(groupsChanged);
@@ -721,6 +779,9 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       return;
     case MSG.FLYOUT_DONE:
       if (fromContentScript(sender)) updateOnboard({ flyout: true }).catch(() => {});
+      return;
+    case MSG.DUPE:
+      if (fromContentScript(sender)) dupeAnswer(msg, sender).catch(() => {});
       return;
     case MSG.NUDGE:
       if (!fromContentScript(sender)) return;
