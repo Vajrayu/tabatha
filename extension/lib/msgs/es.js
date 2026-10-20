@@ -388,5 +388,6 @@ export default {
 "webSearch": "Buscar en la web «$1»",
 "webOpen": "Abrir $1",
 "webSearchTitle": "Buscar con tu buscador de Chrome",
-"webFailed": "No se pudo buscar en la web desde aquí."
+"webFailed": "No se pudo buscar en la web desde aquí.",
+"pinnedCloseAgain": "Fijada: pulsa de nuevo para cerrar"
 };

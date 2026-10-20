@@ -1165,5 +1165,8 @@
  },
  "webFailed": {
   "message": "No se pudo buscar en la web desde aquí."
+ },
+ "pinnedCloseAgain": {
+  "message": "Fijada: pulsa de nuevo para cerrar"
  }
 }
