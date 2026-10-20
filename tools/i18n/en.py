@@ -307,4 +307,8 @@ M = {
  "fCount_many": "$1 tabs",
  "fCount_other": "$1 tabs",
  "fNoSites": "No sites yet",
+ "proName": "Pro",
+ "proTitleFree": "What Pro adds (opens the Tabatha website)",
+ "proTitlePro": "Tabatha Pro · signed in as $1",
+ "advQuiet": "Advanced filters: Site, Last used, Window and more →",
 }
