@@ -62,3 +62,58 @@ export function withPermissions(ext, perms) {
   return dir;
 }
 export const withTabGroups = (ext) => withPermissions(ext, ['tabGroups']);
+
+// ---------- 1.3.7: Pro in tests ----------
+// A combined build (the open-source extension + the private Pro package, ~/dev/tabatha-pro) whose licence key is a
+// test key made inside the test: the real private key is never read. Returns { dir, sign(note) }.
+import { execFileSync } from 'node:child_process';
+import os from 'node:os';
+const PRO_REPO = process.env.PRO_REPO || path.join(os.homedir(), 'dev', 'tabatha-pro');
+const b64u = (buf) => Buffer.from(buf).toString('base64url');
+const canonical = (o) => JSON.stringify(Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]])));
+export async function testKey() {
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const jwk = await crypto.subtle.exportKey('jwk', kp.publicKey);
+  const sign = async (fields, extra = {}) => {
+    const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, kp.privateKey, new TextEncoder().encode(canonical(fields)));
+    return { ...fields, ...extra, sig: b64u(new Uint8Array(sig)) };
+  };
+  return { jwk: { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y }, sign };
+}
+export const note = (over = {}) => ({ v: 1, sub: 'acct_test', email: 'you@example.com', plan: 'pro', iat: 1789000000, ...over });
+function patchKey(dir, jwk) {
+  const p = path.join(dir, 'lib', 'plan.js');
+  const s = fs.readFileSync(p, 'utf8');
+  const out = s.replace(/export const PUBLIC_KEY = \{[^}]*\};/, `export const PUBLIC_KEY = ${JSON.stringify(jwk)};`);
+  if (out === s) throw new Error('PUBLIC_KEY not found in lib/plan.js');
+  fs.writeFileSync(p, out);
+}
+/** The extension with the Pro package and the test key. */
+export function proBuild(ext, jwk, name = 'ext-pro') {
+  const dir = path.join(S, name);
+  execFileSync(path.join(PRO_REPO, 'build.sh'), ['dir', dir], { env: { ...process.env, SRC: ext }, stdio: 'ignore' });
+  patchKey(dir, jwk);
+  return dir;
+}
+/** The public (stub) extension with only the test key patched in: Pro must still stay off. */
+export function stubBuild(ext, jwk, name = 'ext-stub') {
+  const dir = path.join(S, name);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.cpSync(ext, dir, { recursive: true });
+  patchKey(dir, jwk);
+  return dir;
+}
+/** A copy whose manifest lets more origins connect (to prove the worker checks the origin itself). */
+export function withExternal(ext, matches, name = 'ext-ext') {
+  const dir = path.join(S, name);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.cpSync(ext, dir, { recursive: true });
+  const mp = path.join(dir, 'manifest.json'); const m = JSON.parse(fs.readFileSync(mp, 'utf8'));
+  m.externally_connectable = { matches: [...m.externally_connectable.matches, ...matches] };
+  fs.writeFileSync(mp, JSON.stringify(m, null, 1));
+  return dir;
+}
+/** Serve a page at an https origin through the browser itself (no real network): the manifest rule applies as for the real site. */
+export async function siteAt(ctx, origin, html = '<!doctype html><meta charset=utf-8><title>site</title><body>site') {
+  await ctx.route(origin + '/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: html }));
+}
