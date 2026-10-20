@@ -1393,5 +1393,134 @@
  },
  "dupeKeep": {
   "message": "Оставить обе"
+ },
+ "proTag": {
+  "message": "PRO"
+ },
+ "priceBadge": {
+  "message": "РАННЯЯ ЦЕНА"
+ },
+ "priceSub": {
+  "message": "Один платёж, навсегда. Для первых 100 человек."
+ },
+ "freeNoteHead": {
+  "message": "Пока не готовы? Ничего страшного."
+ },
+ "freeNoteBody": {
+  "message": "Всё, что Tabatha умеет сегодня, останется бесплатным навсегда. Никаких скрытых ограничений потом."
+ },
+ "getPro": {
+  "message": "Получить Pro"
+ },
+ "getProLink": {
+  "message": "Получить Pro →"
+ },
+ "filters": {
+  "message": "Фильтры"
+ },
+ "filtersTitle": {
+  "message": "Отфильтровать вкладки"
+ },
+ "filtStale": {
+  "message": "Не использовались 7+ дней"
+ },
+ "filtStaleSub_one": {
+  "message": "$1 вкладка · закреплённые и со звуком не учитываются"
+ },
+ "filtStaleSub_few": {
+  "message": "$1 вкладки · закреплённые и со звуком не учитываются"
+ },
+ "filtStaleSub_many": {
+  "message": "$1 вкладок · закреплённые и со звуком не учитываются"
+ },
+ "filtStaleSub_other": {
+  "message": "$1 вкладки · закреплённые и со звуком не учитываются"
+ },
+ "filtStaleNone": {
+  "message": "Нет вкладок, не использовавшихся 7 дней"
+ },
+ "staleBar_one": {
+  "message": "$1 вкладка не использовалась 7+ дней"
+ },
+ "staleBar_few": {
+  "message": "$1 вкладки не использовались 7+ дней"
+ },
+ "staleBar_many": {
+  "message": "$1 вкладок не использовалось 7+ дней"
+ },
+ "staleBar_other": {
+  "message": "$1 вкладки не использовались 7+ дней"
+ },
+ "staleClose": {
+  "message": "Закрыть эти $1"
+ },
+ "staleSure": {
+  "message": "Нажмите ещё раз, чтобы закрыть $1"
+ },
+ "advTitle": {
+  "message": "Расширенные фильтры"
+ },
+ "advDesc": {
+  "message": "Найдите нужную вкладку, а не 400 других. Сочетайте фильтры и сохраняйте удобные подборки."
+ },
+ "fSite": {
+  "message": "Сайт"
+ },
+ "fLast": {
+  "message": "Последнее использование"
+ },
+ "fOpened": {
+  "message": "Дата открытия"
+ },
+ "fClosedOn": {
+  "message": "Дата закрытия"
+ },
+ "fWindow": {
+  "message": "Окно"
+ },
+ "fSaved": {
+  "message": "Сохранённые подборки"
+ },
+ "fMore": {
+  "message": "и другие…"
+ },
+ "fSoon": {
+  "message": "скоро"
+ },
+ "fToday": {
+  "message": "Сегодня"
+ },
+ "fWeek": {
+  "message": "На этой неделе"
+ },
+ "fOlder": {
+  "message": "Старше"
+ },
+ "fDays": {
+  "message": "дн."
+ },
+ "fPill": {
+  "message": "$1: $2"
+ },
+ "fPillOlder": {
+  "message": "старше $1 дн."
+ },
+ "fClear": {
+  "message": "Сбросить фильтры"
+ },
+ "fCount_one": {
+  "message": "$1 вкладка"
+ },
+ "fCount_few": {
+  "message": "$1 вкладки"
+ },
+ "fCount_many": {
+  "message": "$1 вкладок"
+ },
+ "fCount_other": {
+  "message": "$1 вкладки"
+ },
+ "fNoSites": {
+  "message": "Пока нет сайтов"
  }
 }
