@@ -1363,5 +1363,17 @@
  },
  "smCloseSure_other": {
   "message": "Закрыть $1 вкладки? Нажмите ещё раз"
+ },
+ "webSearch": {
+  "message": "Искать в интернете «$1»"
+ },
+ "webOpen": {
+  "message": "Открыть $1"
+ },
+ "webSearchTitle": {
+  "message": "Поиск через вашу поисковую систему в Chrome"
+ },
+ "webFailed": {
+  "message": "Не удалось выполнить поиск отсюда."
  }
 }
