@@ -1165,5 +1165,8 @@
  },
  "webFailed": {
   "message": "Could not search the web from here."
+ },
+ "pinnedCloseAgain": {
+  "message": "Pinned: press again to close"
  }
 }

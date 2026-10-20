@@ -388,5 +388,6 @@ export default {
 "webSearch": "Search the web for “$1”",
 "webOpen": "Open $1",
 "webSearchTitle": "Search with your Chrome search engine",
-"webFailed": "Could not search the web from here."
+"webFailed": "Could not search the web from here.",
+"pinnedCloseAgain": "Pinned: press again to close"
 };
