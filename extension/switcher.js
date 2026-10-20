@@ -326,7 +326,7 @@ function recentBucket(tab, now = Date.now()) {
 }
 
 // The sections the open tabs are shown in. Each has a stable `key` (what collapsing remembers).
-function sectionsFor(open) {
+function sectionsFor(open, noPins = false) {
   const secs = new Map();
   const add = (key, info, e) => {
     if (!secs.has(key)) secs.set(key, { key, ...info, entries: [] });
@@ -339,6 +339,16 @@ function sectionsFor(open) {
     const out = [...secs.values()];
     out.forEach((x) => x.entries.sort((a, b) => close.has(a.tab.id) - close.has(b.tab.id)));
     return out;
+  }
+  // Pinned tabs come first in every grouping (1.3.7): a "Pinned" section, or simply first when there is no grouping.
+  const pins = noPins ? [] : open.filter((e) => e.tab.pinned);
+  if (pins.length) {
+    if (state.group === 'none') open = [...pins, ...open.filter((e) => !e.tab.pinned)];
+    else {
+      for (const e of pins) add('p', { title: t('pinned'), pin: true }, e);
+      const rest = sectionsFor(open.filter((e) => !e.tab.pinned), true);
+      return [secs.get('p'), ...rest];
+    }
   }
   if (state.group === 'none') { for (const e of open) add('u', { title: t('ungrouped') }, e); return [...secs.values()]; }
   if (state.group === 'recent') { // "Last used": last hour, earlier today, this week, older (in that order, only the ones with tabs)
@@ -676,7 +686,7 @@ function renderCard(entry, index) {
 
 // A section: a header you can click to collapse it (remembered between opens), then its cards.
 function renderSection(sec, startIndex) {
-  const box = h('div', 'gsec' + (sec.group ? ' grouped' : '') + (sec.collapsed ? ' collapsed' : ''));
+  const box = h('div', 'gsec' + (sec.group ? ' grouped' : '') + (sec.pin ? ' pinned' : '') + (sec.collapsed ? ' collapsed' : ''));
   box.setAttribute('role', 'group');
   if (!sec.plain) {
     box.setAttribute('aria-label', sec.title);
@@ -687,7 +697,11 @@ function renderSection(sec, startIndex) {
     const chev = h('span', 'chev');
     chev.innerHTML = ICON.chevron;
     head.append(chev);
-    if (sec.group) {
+    if (sec.pin) {
+      const ico = h('span', 'pinico');
+      ico.innerHTML = ICON.pin;
+      head.append(ico);
+    } else if (sec.group) {
       const dot = h('span', 'dot');
       dot.style.setProperty('--gc', GROUP_HEX[sec.group.color] || GROUP_HEX.grey);
       box.style.setProperty('--gc', GROUP_HEX[sec.group.color] || GROUP_HEX.grey);
@@ -1049,6 +1063,7 @@ function armed(key) {
 async function closeTab(entry, { mouse = false } = {}) {
   if (entry && entry.kind === 'star') return star(entry); // Del on a starred, not-open page unstars it
   if (!entry || entry.kind !== 'tab' || state.done) return;
+  if (entry.tab.pinned && !armed('pin:' + entry.tab.id)) return void toast(t('pinnedCloseAgain')); // a pinned tab takes two presses
   const id = entry.tab.id;
   const i = state.entries.indexOf(entry);
   const selected = state.entries[state.sel];
@@ -1128,7 +1143,7 @@ function clearPicks() { state.picked.clear(); state.lastPick = null; refresh(); 
 function targets() { return state.tabs.filter((x) => state.picked.has(x.id)); }
 
 const ACTIONS = [
-  { id: 'close', icon: 'close', label: () => t('actClose'), title: () => t('actCloseTitle'), run: closeMany, confirm: (n) => n > 1 },
+  { id: 'close', icon: 'close', label: () => t('actClose'), title: () => t('actCloseTitle'), run: closeMany, confirm: (n, tabs) => n > 1 || tabs.some((x) => x.pinned) },
   { id: 'copy', icon: 'link', label: () => t('actCopy'), title: () => t('actCopyTitle'), run: (tabs) => copyLinks(tabs, 'plain') },
   { id: 'mark', icon: 'bookmark', label: () => t('actBookmark'), title: () => t('actBookmarkTitle'), run: (tabs) => bookmarkTabs(tabs) },
   { id: 'group', icon: 'group', label: () => t('actGroup'), title: () => t('actGroupTitle'), run: (tabs, btn) => groupPopover(tabs, btn) },
@@ -1182,7 +1197,7 @@ function renderActs() {
     b.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!pointerAllowed() || !n) return;
-      if (a.confirm && a.confirm(n) && !armed(key)) return;
+      if (a.confirm && a.confirm(n, tabs) && !armed(key)) return void (tabs.some((x) => x.pinned) && a.id === 'close' && toast(t('pinnedCloseAgain')));
       Promise.resolve(a.run(targets(), b)).catch((err) => toast(t('actFailed'), err));
     });
     return b;
@@ -1634,7 +1649,7 @@ function sectionMenu(sec, anchor) {
   menu(anchor, [
     { label: t('gmSelect'), fn: () => { tabs.forEach((x) => state.picked.add(x.id)); refresh(); } },
     { label: t('smBookmark'), fn: () => bookmarkTabs(tabs, sec.title) },
-    ...(one ? [] : [{ label: t('wmGroup'), fn: () => groupPopover(tabs, anchor, sec.site ? sec.title : '') }]),
+    ...(one || sec.pin ? [] : [{ label: t('wmGroup'), fn: () => groupPopover(tabs, anchor, sec.site ? sec.title : '') }]), // Chrome can't group pinned tabs
     { label: t('gmWindow'), fn: () => moveToWindow(tabs) },
     { label: t('gmSleep'), fn: () => sleepTabs(tabs) },
     null,
