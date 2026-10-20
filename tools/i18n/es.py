@@ -247,4 +247,9 @@ M = {
  "webSearchTitle": "Buscar con tu buscador de Chrome",
  "webFailed": "No se pudo buscar en la web desde aquí.",
  "pinnedCloseAgain": "Fijada: pulsa de nuevo para cerrar",
+ "dupeTitle": "Ya está abierta en otra pestaña",
+ "dupeBody": "Esta página también está abierta en $1.",
+ "dupeThisWindow": "esta ventana",
+ "dupeGo": "Ir a ella",
+ "dupeKeep": "Mantener ambas",
 }
