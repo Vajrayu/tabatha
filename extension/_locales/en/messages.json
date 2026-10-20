@@ -1168,5 +1168,20 @@
  },
  "pinnedCloseAgain": {
   "message": "Pinned: press again to close"
+ },
+ "dupeTitle": {
+  "message": "Already open in another tab"
+ },
+ "dupeBody": {
+  "message": "This page is open in $1 too."
+ },
+ "dupeThisWindow": {
+  "message": "this window"
+ },
+ "dupeGo": {
+  "message": "Go to it"
+ },
+ "dupeKeep": {
+  "message": "Keep both"
  }
 }
