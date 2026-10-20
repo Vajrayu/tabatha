@@ -49,7 +49,7 @@ btns = await f().$$eval('#dialog button', (x) => x.map((b) => b.textContent));
 T.log('a good answer offers the review first, and the waitlist', /Review on the Chrome Web Store/.test(btns.find((x) => x !== '') || '') && btns.some((x) => /Pro waitlist/.test(x)), btns.join('|'));
 await f().click('#dialog .pixbtn.pro'); await c.waitForTimeout(900);
 let urls = await T.sw.evaluate(async () => (await chrome.tabs.query({})).map((t) => t.url || t.pendingUrl));
-T.log('the waitlist button opens /pro with only source, version and language', urls.some((u) => /^https:\/\/tabatha-vert\.vercel\.app\/pro\?from=extension-prompt&v=[\d.]+&lang=en$/.test(u)), urls.join(' '));
+T.log('the waitlist button opens /pro with only source, version and language', urls.some((u) => /^https:\/\/(tabatha-vert\.vercel\.app|viewtabatha\.com)\/pro\?from=extension-prompt&v=[\d.]+&lang=en$/.test(u)), urls.join(' '));
 T.log('and it never asks again', (await ls('rv')).done === true);
 
 await setRv({ since: now - 5 * day, opens: 20 });
