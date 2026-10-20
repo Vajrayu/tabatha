@@ -1378,5 +1378,20 @@
  },
  "pinnedCloseAgain": {
   "message": "Закреплена: нажмите ещё раз, чтобы закрыть"
+ },
+ "dupeTitle": {
+  "message": "Уже открыта в другой вкладке"
+ },
+ "dupeBody": {
+  "message": "Эта страница открыта и в «$1»."
+ },
+ "dupeThisWindow": {
+  "message": "этом окне"
+ },
+ "dupeGo": {
+  "message": "Перейти"
+ },
+ "dupeKeep": {
+  "message": "Оставить обе"
  }
 }
