@@ -29,6 +29,7 @@ import { runSweep, cancelSweep, isSweeping, sweepJobs } from './lib/sweep.js';
 import { scheduleCapture, cancelCapture, captureWindow } from './lib/capture.js';
 import { isOwnUrl, normalizeUrl } from './lib/ext.js';
 import { injectDupeNote } from './lib/dupenote.js';
+import { planInfo, saveLicence, clearLicence } from './lib/plan.js';
 import { peekRows, PALETTE } from './lib/ybit.js';
 
 // With use_dynamic_url this is a per-session random origin, so pages can't
@@ -425,6 +426,7 @@ async function openSwitcher(dir, fromTab, via = 'key') {
     return;
   }
   opening = { t: Date.now(), extra: 0 };
+  if (fromTab && Number.isInteger(fromTab.id)) welcomeEvent('opened', fromTab.id); // the website's welcome page, if it is the page we open over
   chrome.storage.session.set({ [KEY.LAST_OPEN]: Date.now() }).catch(() => {});
 
   let tab = fromTab;
@@ -810,3 +812,42 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       return;
   }
 });
+
+// ------------------------------------------------------- the website <-> the extension (1.3.7)
+// Only viewtabatha.com (and the old address) may talk to Tabatha, and only about three things: is it installed and
+// is Pro on, here is a signed Pro note, forget it. The page starts every exchange; nothing about tabs ever goes out.
+// (manifest "externally_connectable" already limits who can connect; the origin is checked here as well.)
+const SITE_ORIGINS = ['https://viewtabatha.com', 'https://tabatha-vert.vercel.app'];
+const originOfSender = (s) => { try { return s.origin || new URL(s.url).origin; } catch { return ''; } };
+const fromSite = (s) => SITE_ORIGINS.includes(originOfSender(s));
+
+chrome.runtime.onMessageExternal.addListener((msg, sender, respond) => {
+  if (!fromSite(sender) || !msg || typeof msg !== 'object') return;
+  switch (msg.type) {
+    case 'tabatha-ping':
+      planInfo().then((p) => respond({ installed: true, version: chrome.runtime.getManifest().version, pro: p.pro, ...(p.pro ? { email: p.email } : {}) }), () => respond({ installed: true, version: chrome.runtime.getManifest().version, pro: false }));
+      return true;
+    case 'tabatha-pro':
+      saveLicence(msg.note).then(respond, () => respond({ ok: false }));
+      return true;
+    case 'tabatha-signout':
+      clearLicence().then(() => respond({ ok: true }), () => respond({ ok: false }));
+      return true;
+  }
+});
+
+// The welcome page keeps a port open so Tabatha can say "opened", "tour-done", "flipped" (events only, never tab data).
+const welcomePorts = new Set();
+chrome.runtime.onConnectExternal.addListener((port) => {
+  if (port.name !== 'welcome' || !fromSite(port.sender || {})) return port.disconnect();
+  welcomePorts.add(port);
+  port.onDisconnect.addListener(() => welcomePorts.delete(port));
+  port.onMessage.addListener(() => {}); // the page has nothing to tell us
+});
+/** Tell the welcome page (if one is connected, and, when `tabId` is given, is that tab) what just happened. */
+function welcomeEvent(type, tabId) {
+  for (const p of welcomePorts) {
+    if (tabId !== undefined && !(p.sender && p.sender.tab && p.sender.tab.id === tabId)) continue;
+    try { p.postMessage({ type }); } catch { welcomePorts.delete(p); }
+  }
+}
