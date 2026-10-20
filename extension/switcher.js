@@ -19,7 +19,7 @@
 
 import { MSG, KEY, FRAME_MSG, LIMITS, COFFEE_URL, REVIEW_URL, feedbackUrl, HELP_URL, SHOW_COFFEE, SHOW_PRO, siteUrl } from './lib/constants.js';
 import { ybit } from './lib/ybit.js';
-import { getNoCapture, getMru, getPreviews, getClosedLog, getSlept, consumeLaunch, updateReview, getOnboard, updateOnboard, getCaptureNote, getStars, toggleStar, getView, updateView, setResume, takeResume, getPrefs, updatePrefs, getWnFrom, clearWnFrom, peekSwept, clearSwept, getWinNames, setWinName, markOwnOpen } from './lib/store.js';
+import { getNoCapture, getMru, getPreviews, getClosedLog, getSlept, consumeLaunch, updateReview, getOnboard, updateOnboard, getCaptureNote, getStars, toggleStar, getView, updateView, setResume, takeResume, getPrefs, updatePrefs, getWnFrom, clearWnFrom, peekSwept, clearSwept, getWinNames, setWinName, markOwnOpen, getPromo, updatePromo } from './lib/store.js';
 import { cycleVerdict, hiddenTooLong } from './lib/stale.js';
 import { reviewPrompt, dayOf } from './lib/review.js';
 import { t, tn, timeAgo, localizePage, loadLang, setLang } from './lib/i18n.js';
@@ -30,6 +30,8 @@ import { looksLikeAddress, addressUrl, isEmptyTab } from './lib/websearch.js';
 import { pro, planInfo } from './lib/plan.js';
 import { staleTabs } from './lib/filters.js';
 import { proTag, proLink, priceTag, peekIcon } from './lib/promo.js';
+import { mentionAllowed, withMention, withPeek, peekDue } from './lib/promo-rules.js';
+import { peek as peekSprite } from './lib/ybit.js';
 
 let CTX = null; // set once the launch token has been verified (see boot)
 
@@ -47,7 +49,7 @@ const el = {
   acts: $('acts'), actsN: $('acts-n'), actsBtns: $('acts-btns'), selAll: $('sel-all'), selNone: $('sel-none'),
   body: $('body'), panel: $('panel'), panelBtn: $('panel-btn'), panelClose: $('panel-close'),
   paneGroups: $('pane-groups'), paneMarks: $('pane-marks'), ptabGroupsN: $('ptab-groups-n'),
-  toast: $('toast'), clip: $('clip'), peek: $('peek'), modal: $('modal'), dialog: $('dialog'),
+  toast: $('toast'), clip: $('clip'), modal: $('modal'), dialog: $('dialog'),
 };
 const GROUP_HEX = { grey: '#9aa0a6', blue: '#8ab4f8', red: '#f28b82', yellow: '#fdd663', green: '#81c995', pink: '#ff8bcb', purple: '#c58af9', cyan: '#78d9ec', orange: '#fcad70' };
 
@@ -790,6 +792,7 @@ function render({ follow = true } = {}) {
   const n = state.matchCount;
   el.count.textContent = state.query ? t(state.starOnly ? 'countSearchStarred' : 'countSearch', n, closed.length) : tn('tabs', n);
   renderTools();
+  renderProButton();
   renderActs();
   renderWebStrip();
   setTop();
@@ -823,8 +826,16 @@ function clearFilters() {
 }
 function setStale(on) { state.stale = on; state.armed = null; refresh({ keepKey: '-' }); toTop(); }
 function setPf(f) { state.pf = f; refresh({ keepKey: '-' }); toTop(); }
-function filtersMenu(anchor) {
+async function filtersMenu(anchor) {
   if (closeIfOpen(anchor)) return;
+  // Free: the Advanced filters showcase at most once a day (Pro rules); later the same day, one quiet line.
+  let showCall = false;
+  if (!state.proOn) {
+    const p = await getPromo().catch(() => null);
+    showCall = !p || mentionAllowed(p, 'filters');
+    if (showCall) updatePromo((x) => withMention(x, 'filters')).catch(() => {});
+  }
+  if (state.done || document.querySelector('.menu.pf')) return;
   document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
   const m = h('div', 'menu pf');
   m.setAttribute('role', 'menu');
@@ -841,6 +852,10 @@ function filtersMenu(anchor) {
   if (state.proOn) {
     const redraw = (f) => { m.remove(); setPf(f); filtersMenu(anchor); };
     m.append(h('div', 'mhead', t('advTitle')), ...pro.filters.render({ h, tabs: state.tabs, windows: state.windows, f: state.pf, change: redraw }));
+  } else if (!showCall) {
+    const quiet = h('div', 'pfquiet');
+    quiet.append(proTag(), proLink(t('advQuiet'), () => goPro('filters')));
+    m.append(quiet);
   } else {
     // What Pro adds, said once and kept quiet: no button here, a lime link inside the price block.
     const call = h('div', 'pfcall');
@@ -2485,40 +2500,42 @@ async function healthCheck() {
   updateSweepButton();
 }
 
-// Y-bit peeks out from behind the Pro / coffee buttons: once a day a few seconds after opening (never
-// during the tour or a dialog), and whenever the pointer is on one of those buttons.
-let peekTimer = null;
-let peekFace = '';
-const peekBox = () => el.peek.querySelector('.ybit-peek');
-function face(state) {
-  if (state === peekFace) return;
-  peekFace = state;
-  peekBox().replaceChildren(ybit(state, 3));
+// ---- The top-right Pro button and Y-bit (1.3.7)
+// Free: "Get Pro" with the price inside the same pixel button. Pro: a dark "Pro". Y-bit peeks over the button's top
+// edge once a week (never in the first open, a dialog, or while Pro is "quiet"): it appears, blinks once, and is gone in 2 s.
+function renderProButton() {
+  const b = el.pro;
+  const isP = state.proOn;
+  b.classList.toggle('is-pro', isP);
+  const full = b.querySelector('.full');
+  full.replaceChildren(isP ? t('proName') : t('getPro'));
+  if (!isP) { const pr = h('span', 'btnprice'); pr.append(h('b', '', '$12'), h('s', '', '$19')); full.append(pr); }
+  const tip = isP ? t('proTitlePro', state.email || '') : t('proTitleFree');
+  b.title = tip;
+  b.setAttribute('aria-label', isP ? t('proTitlePro', state.email || '') : t('getPro') + ' $12');
+  const svg = b.querySelector('svg g');
+  if (svg) svg.setAttribute('fill', isP ? '#D2FF3C' : '#1B2A4A');
 }
-function peek(ms = 2600) {
-  if (state.modal || state.done) return;
-  const target = !el.pro.hidden ? el.pro : !el.coffee.hidden ? el.coffee : null;
-  if (!target) return;
-  face('happy');
-  el.peek.style.left = (target.offsetLeft + 10) + 'px';
-  el.peek.classList.add('up');
-  el.peek.classList.toggle('wave', !!ms);
-  clearTimeout(peekTimer);
-  if (ms) peekTimer = setTimeout(() => { el.peek.classList.remove('up', 'wave'); }, ms);
+let peekTimers = [];
+function showPeek() {
+  if (state.modal || state.done || state.proOn || el.pro.hidden) return;
+  const spot = h('span', 'yb-spot pop-in');
+  spot.append(peekSprite(false, 2));
+  el.pro.querySelector('.yb-spot')?.remove();
+  el.pro.append(spot);
+  peekTimers.forEach(clearTimeout);
+  peekTimers = [
+    setTimeout(() => spot.replaceChildren(peekSprite(true, 2)), 900),
+    setTimeout(() => spot.replaceChildren(peekSprite(false, 2)), 1050),
+    setTimeout(() => { spot.classList.remove('pop-in'); spot.classList.add('pop-out'); }, 1700),
+    setTimeout(() => spot.remove(), 2000),
+  ];
 }
-// While Y-bit is out, its eyes follow the pointer; a click anywhere makes it smile.
-window.addEventListener('mousemove', (e) => {
-  if (!el.peek.classList.contains('up')) return;
-  const r = el.peek.getBoundingClientRect();
-  const dx = e.clientX - (r.left + r.width / 2);
-  face(dx < -40 ? 'lookL' : dx > 40 ? 'lookR' : 'idle');
-});
-window.addEventListener('mousedown', () => { if (el.peek.classList.contains('up')) { face('happy'); setTimeout(() => { peekFace = ''; }, 700); } });
-async function dailyPeek() {
-  const today = dayOf();
-  const o = await chrome.storage.local.get(KEY.PEEK).catch(() => ({}));
-  if (o[KEY.PEEK] === today) return;
-  setTimeout(() => { if (state.modal || state.done) return; chrome.storage.local.set({ [KEY.PEEK]: today }).catch(() => {}); peek(); }, 3500);
+async function weeklyPeek() {
+  if (state.proOn) return;
+  const p = await getPromo().catch(() => null);
+  if (!p || !peekDue(p)) return;
+  setTimeout(() => { if (state.modal || state.done) return; updatePromo((x) => withPeek(x)).catch(() => {}); showPeek(); }, 2500);
 }
 
 // ---- Settings (the gear in the footer): language, and opening Tabatha when Chrome starts.
@@ -2581,7 +2598,7 @@ async function firstRun() {
   else if (from) { // that's enough for this open: no peek, no question
     return whenTapMode(() => { if (onb.cap === VERSION || !mostlyBare() || !offerCapture({ first: true, walk: from })) startWalk(from); });
   }
-  dailyPeek();
+  weeklyPeek();
   const plan = reviewPrompt(rv, Date.now(), { firstToday });
   if (plan === 'ask') {
     updateReview((r) => ({ ...r, asks: r.asks + 1, lastAsk: Date.now() })).catch(() => {});
@@ -2818,11 +2835,7 @@ function listen() {
   on($('settings-btn'), (e) => openSettings(e.currentTarget));
   on(el.groupsBtn, enableGroups);
   on(el.dupesBtn, closeDupes);
-  on(el.pro, () => goPro('extension-button'));
-  for (const b of [el.pro, el.coffee]) {
-    b.addEventListener('mouseenter', () => peek(0));
-    b.addEventListener('mouseleave', () => { clearTimeout(peekTimer); el.peek.classList.remove('up'); });
-  }
+  on(el.pro, () => (state.proOn ? openUrl(siteUrl('/account', 'extension-button')) : goPro('extension-button'))); // Pro: the account page; Free: what Pro adds
   on(el.selAll, selectAll);
   on(el.selNone, clearPicks);
   on(el.panelBtn, () => (state.panel ? closePanel() : openPanel()));
