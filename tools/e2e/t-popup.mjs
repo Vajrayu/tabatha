@@ -34,4 +34,15 @@ await page.evaluate(() => document.querySelector('#dialog .row.cap .btn').click(
 await T.sw.evaluate(() => new Promise((r) => setTimeout(r, 6000)));
 const idx = await T.sw.evaluate(() => chrome.storage.local.get('pvidx').then((o) => Object.keys(o.pvidx || {}).map((u) => u.split('/').pop())));
 T.log('sweep from popup mode captured the background tabs', idx.includes('beta.html') && idx.includes('gamma.html'), idx.join());
+
+// 1.3.7: Tabatha over a page Chrome won't let it draw on: the tour's double-tap task points at an ordinary page and takes the lesson there.
+const chromeTab = await T.sw.evaluate(async () => { const x = await chrome.tabs.create({ url: 'chrome://version', active: true }); return { src: x.id, win: x.windowId }; });
+await T.sw.evaluate(() => chrome.storage.local.get('onb').then((o) => chrome.storage.local.set({ onb: { ...o.onb, tour: false, step: 'tap' } })));
+info.src = chromeTab.src; info.win = chromeTab.win;
+page = await openWindowMode(); await page.waitForTimeout(500);
+const tc = await page.evaluate(() => ({ at: document.getElementById('dialog').dataset.at, body: document.querySelector('#dialog p').textContent, btns: [...document.querySelectorAll('#dialog .row .btn')].map((b) => b.textContent), hl: (document.querySelector('.onb-hl .title') || {}).textContent }));
+T.log('over a Chrome page the double-tap task says so, highlights an ordinary page and offers "Take me there"', tc.at === 'tap' && /Chrome doesn’t let Tabatha draw on its own pages/.test(tc.body) && JSON.stringify(tc.btns) === '["Take me there"]' && /page/.test(tc.hl || ''), JSON.stringify(tc));
+await page.evaluate(() => [...document.querySelectorAll('#dialog .row .btn')].find((b) => b.textContent === 'Take me there').click()); await new Promise((r) => setTimeout(r, 1200)); // (Tabatha's window closes itself)
+const L = await T.sw.evaluate(async () => { const v = (await chrome.storage.session.get('tourLesson')).tourLesson || null; const [act] = await chrome.tabs.query({ active: true, windowId: (await chrome.tabs.get(v ? v.home : 0).catch(() => ({}))).windowId }); return { v, active: act && act.id, url: act && act.url }; });
+T.log('…"Take me there": that page comes to the front and the lesson starts on it', !!L.v && L.v.stage === 'tap' && L.active === L.v.home && /^http/.test(L.url || ''), JSON.stringify(L));
 await T.close();

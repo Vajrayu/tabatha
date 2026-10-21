@@ -55,6 +55,18 @@ const closeIt = async (p) => { for (let i = 0; i < 3 && (await within(p.$('ifram
   T.log('…the pointer goes by itself after about 3 seconds', !(await pointer(T, c)));
   await closeIt(c);
 
+  // The × in the corner does what "Not right now" does.
+  await T.sw.evaluate(() => chrome.storage.local.set({ promo: { day: {}, quietUntil: 0, stepShown: false, peekAt: 0 } }));
+  await toEnd();
+  await T.tap(c); await c.waitForTimeout(800);
+  await clickBtn(T, c, '#dialog .btn', 'Done'); await c.waitForTimeout(700);
+  const hasX = await within(T.frame(c).evaluate(() => { const x = document.querySelector('#dialog.prostep .psx'); return x ? x.getAttribute('aria-label') : null; }));
+  await clickBtn(T, c, '#dialog.prostep .psx'); await c.waitForTimeout(500);
+  const qx = (await ls(T, 'promo')).quietUntil - Date.now();
+  T.log('the × in the corner ("Close") does what "Not right now" does: closed, the pointer, 14 quiet days', hasX === 'Close' && !(await stepCard(T, c)) && (await T.isOpen(c)) && !!(await pointer(T, c)) && qx > 13.9 * DAY, JSON.stringify({ hasX, qx }));
+  await c.waitForTimeout(3600);
+  await closeIt(c);
+
   // Once: the next tour end (replayed from storage) closes Tabatha with no step.
   await toEnd();
   await T.tap(c); await c.waitForTimeout(800);

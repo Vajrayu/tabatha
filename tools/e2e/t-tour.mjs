@@ -49,20 +49,21 @@ k = await card(c);
 T.log('…one arrow is not enough, and its keycap is pushed in (the first only)', !!k && k.at === 'arrows' && JSON.stringify(k.down) === '[true,false]', JSON.stringify(k && k.down));
 await c.keyboard.press('ArrowRight'); await c.waitForTimeout(1000);
 
-// ---------- task 2: type a word from your own tabs
+// ---------- task 2: search, with suggested words (any search that finds a tab does it)
 k = await card(c);
-const word = k && /“(.+)”/.exec(k.body || '') ? /“(.+)”/.exec(k.body)[1] : '';
-T.log('two arrows: task 2, a word from another of your tabs (not the one Tabatha is over), its first 4 letters as keycaps', !!k && k.at === 'type' && ['alpha', 'delta', 'beta'].includes(word) && word !== 'gamma' && k.keys.join('') === word.slice(0, 4).toUpperCase() && k.dots === 'done,on,,,' && k.hl.some((x) => /search/.test(x)), JSON.stringify(k));
+const words = await T.frame(c).evaluate(() => [...document.querySelectorAll('#dialog .onbwords .btn')].map((b) => b.textContent));
+T.log('two arrows: task 2, "just type part of a tab’s name", up to three words from your own tabs (not the one Tabatha is over), no letter keycaps', !!k && k.at === 'type' && words.length >= 1 && words.length <= 3 && !words.includes('gamma') && words.every((w) => ['alpha', 'delta', 'beta'].includes(w)) && k.keys.length === 0 && k.dots === 'done,on,,,' && k.hl.some((x) => /search/.test(x)), JSON.stringify({ k, words }));
 T.log('…the card sits beside the search box, not on it', await T.frame(c).evaluate(() => { const a = document.getElementById('dialog').getBoundingClientRect(), b = document.querySelector('.search').getBoundingClientRect(); return a.top >= b.bottom || a.bottom <= b.top || a.left >= b.right || a.right <= b.left; }));
-await c.keyboard.type(word.slice(0, 3), { delay: 40 }); await c.waitForTimeout(500);
-k = await card(c);
-T.log('…three letters are not enough; their three keycaps are pushed in', !!k && k.at === 'type' && JSON.stringify(k.down) === '[true,true,true,false]', JSON.stringify(k && k.down));
-await c.keyboard.type(word.slice(3, 4), { delay: 40 }); await c.waitForTimeout(500);
+await c.keyboard.type('zqx', { delay: 40 }); await c.waitForTimeout(1100);
+T.log('…a search that finds no tab doesn’t count', (await card(c)).at === 'type');
+await c.keyboard.press('Escape'); await c.waitForTimeout(200); // clears the search
+await c.keyboard.type('t', { delay: 40 }); await c.waitForTimeout(1100);
+T.log('…nor does a single letter', (await card(c)).at === 'type');
+await c.keyboard.type('1', { delay: 40 }); await c.waitForTimeout(1000); // "t1": not a suggested word, but it finds a tab
 k = await card(c);
 const found = await T.frame(c).evaluate(() => { const hl = document.querySelector('.onb-hl'); return hl && hl.classList.contains('card') ? hl.querySelector('.title').textContent : null; });
-T.log('the fourth letter: all four in, "Found it…", the matching tab highlighted, still on this task for a moment', !!k && k.at === 'type' && k.down.every(Boolean) && k.say === 'Found it. Only the tabs with that word are left.' && !!found && found.toLowerCase().includes(word), JSON.stringify({ say: k && k.say, found }));
+T.log('any search that finds a tab ("t1", not a suggestion): "Found it…", the tab highlighted, still on this task for a moment', !!k && k.at === 'type' && k.say === 'Found it. Only the tabs that match are left.' && !!found && /t1/.test(found), JSON.stringify({ say: k && k.say, found }));
 await c.waitForTimeout(2000);
-
 // ---------- task 3: a window
 k = await card(c);
 const hlWin = await T.frame(c).evaluate(() => { const x = document.querySelector('.onb-hl'); return x ? { win: x.classList.contains('win'), text: x.textContent } : null; });
@@ -74,9 +75,9 @@ k = await card(c);
 T.log('a window clicked: task 4, the missing previews, "Your call.", Capture them · Later', !!k && k.at === 'capture' && k.say === 'Your call.' && JSON.stringify(k.buttons) === '["Capture them","Later"]', JSON.stringify(k));
 await click(c, 'Later'); await c.waitForTimeout(800);
 
-// ---------- task 5: the double tap
+// ---------- task 5: the double tap, taught on the page itself
 k = await card(c);
-T.log('Later: task 5, "One more trick", keycaps Alt + Q Q, none pressed', !!k && k.at === 'tap' && k.title === 'One more trick: back in a blink.' && k.keys.length === 3 && ALT.test(k.keys[0]) && k.keys[1] === 'Q' && k.down.every((x) => !x) && k.dots === 'done,done,done,done,on', JSON.stringify(k));
+T.log('Later: task 5, "One more trick": it is done on the page, so "Show me" (no keycaps here)', !!k && k.at === 'tap' && k.title === 'One more trick: back in a blink.' && /on any page/.test(k.body) && JSON.stringify(k.buttons) === '["Show me"]' && k.keys.length === 0 && k.dots === 'done,done,done,done,on', JSON.stringify(k));
 onb = await ls('onb');
 T.log('…the task is kept (onb.step = tap), the tour is not done yet', onb.step === 'tap' && !onb.tour, JSON.stringify(onb));
 await closeIt(c);
@@ -85,30 +86,25 @@ await T.tap(c); await c.waitForTimeout(700);
 k = await card(c);
 T.log('…the next Alt+Q picks up at the same task', !!k && k.at === 'tap', JSON.stringify(k));
 
-// The round trip. The tab it jumps to is the most recently used one other than this.
 const src = await ev(async () => (await chrome.tabs.query({ title: 'gamma page' }))[0].id);
 const prev = await ev(async (src) => { const { mru } = await chrome.storage.session.get('mru'); for (const id of mru || []) { if (id === src) continue; const x = await chrome.tabs.get(id).catch(() => null); if (x && /^http/.test(x.url)) return { id, url: x.url }; } return null; }, src);
 const prevPage = T.ctx.pages().find((p) => prev && p.url() === prev.url);
-await c.keyboard.down('Alt'); await c.keyboard.press('KeyQ'); await c.waitForTimeout(80);
-k = await card(c);
-T.log('Alt+Q once: the first Q pushes in, "And again, quickly!"', !!k && k.down[1] && !k.down[2] && k.say === 'And again, quickly!', JSON.stringify(k));
-await c.keyboard.press('KeyQ'); await c.waitForTimeout(150); await c.keyboard.up('Alt');
-k = await card(c);
-T.log('…Q again, fast: both Qs in, "That’s it!"', !!k && k.down[1] && k.down[2] && k.say === 'That’s it!', JSON.stringify(k));
-const box = await within(T.frame(c).evaluate(() => { const r = document.getElementById('dialog').getBoundingClientRect(); return { h: Math.round(r.height), w: Math.round(r.width) }; }));
-T.log('…and the card keeps its shape while it says so (it used to collapse into one row)', !!box && box.h > 200 && box.w > 300, JSON.stringify(box));
-let active = null, kb = null;
-for (let i = 0; i < 30 && !(kb && kb.at); i++) { await c.waitForTimeout(150); active = await ev(async (ids) => { for (const id of ids) { const x = await chrome.tabs.get(id).catch(() => null); if (x && x.active) return id; } return null; }, [src, prev && prev.id]); kb = prevPage && (await T.isOpen(prevPage)) && T.frame(prevPage) ? await card(prevPage) : null; }
-T.log('…it really jumps to the previous tab', !!prev && active === prev.id, JSON.stringify({ prev, active }));
-// (beta and gamma share a window, so only one of them is active)
-T.log('…and Tabatha opens itself again there: "Now do it again to come straight back."', !!kb && kb.at === 'tapback' && kb.title === 'Now do it again to come straight back.' && kb.down.every((x) => !x), JSON.stringify(kb));
-T.log('…while the tab it left has no Tabatha on it', !(await T.isOpen(c)));
-T.log('…and the task is kept as tapback', (await ls('onb')).step === 'tapback');
-await doubleTap(prevPage);
-let ke = null;
-for (let i = 0; i < 30 && !(ke && ke.at); i++) { await c.waitForTimeout(150); active = await ev(async (ids) => { for (const id of ids) { const x = await chrome.tabs.get(id).catch(() => null); if (x && x.active) return id; } return null; }, [src, prev && prev.id]); ke = (await T.isOpen(c)) && T.frame(c) ? await card(c) : null; }
-T.log('the second double tap jumps back to where the tour started', active === src, JSON.stringify({ src, active }));
-T.log('…and the last card: "That’s the double tap.", Done, no Skip, no progress marks', !!ke && ke.at === 'end' && ke.title === 'That’s the double tap.' && ke.say === 'You’re set.' && JSON.stringify(ke.buttons) === '["Done"]' && !ke.skip && ke.dots === '', JSON.stringify(ke));
+const lesson = () => ev(() => chrome.storage.session.get('tourLesson').then((o) => o.tourLesson || null));
+const cardOn = (p) => within(p.evaluate(() => [...document.body.children].some((n) => n.tagName === 'DIV' && /2147483646/.test(n.getAttribute('style') || ''))).catch(() => false));
+const activeOf = () => ev(async (ids) => { for (const id of ids) { const x = await chrome.tabs.get(id).catch(() => null); if (x && x.active) return id; } return null; }, [src, prev && prev.id]);
+await click(c, 'Show me'); await c.waitForTimeout(900);
+let L = await lesson();
+T.log('"Show me": Tabatha steps aside and a card on this page says what to press', !(await T.isOpen(c)) && !!L && L.stage === 'tap' && L.home === src && (await cardOn(c)), JSON.stringify(L));
+await doubleTap(c); await c.waitForTimeout(1200);
+L = await lesson();
+T.log('a real Alt+Q Q on the page jumps to the previous tab, and the card follows ("again")', (await activeOf()) === prev.id && !!L && L.stage === 'back' && !!prevPage && (await cardOn(prevPage)) && !(await cardOn(c)) && !(await T.isOpen(prevPage)), JSON.stringify(L));
+await doubleTap(prevPage); await c.waitForTimeout(1200);
+L = await lesson();
+T.log('…Alt+Q Q again jumps back, where the card now says "press Alt+Q once to carry on"', (await activeOf()) === src && !!L && L.stage === 'open' && (await cardOn(c)) && !(await cardOn(prevPage)) && (await ls('onb')).step === 'end', JSON.stringify(L));
+await T.tap(c); await c.waitForTimeout(1100);
+let ke = await card(c);
+T.log('Alt+Q once: Tabatha opens on the last card: "That’s the double tap.", Done, no Skip, no progress marks', !!ke && ke.at === 'end' && ke.title === 'That’s the double tap.' && ke.say === 'You’re set.' && JSON.stringify(ke.buttons) === '["Done"]' && !ke.skip && ke.dots === '', JSON.stringify(ke));
+T.log('…the page card is gone and the lesson is over', !(await cardOn(c)) && (await lesson()) === null);
 onb = await ls('onb');
 T.log('…the tour is done (onb.tour), nothing left to pick up', onb.tour === true && onb.step === '', JSON.stringify(onb));
 await c.bringToFront(); await c.waitForTimeout(300);
@@ -118,6 +114,21 @@ T.log('Done closes Tabatha: back on the page the tour started on', !(await T.isO
 await T.tap(c); await c.waitForTimeout(700);
 T.log('the next open has no tour', (await card(c)) === null);
 T.log('…and the Pro button is back', await T.frame(c).evaluate(() => !document.getElementById('pro').hidden));
+await closeIt(c);
+
+// The card's × leaves the lesson; the tour picks up at the double-tap task next time.
+await ev(() => chrome.storage.local.get('onb').then((o) => chrome.storage.local.set({ onb: { ...o.onb, tour: false, step: 'tap' } })));
+await T.tap(c); await c.waitForTimeout(700);
+await click(c, 'Show me'); await c.waitForTimeout(900);
+const closed = await c.evaluate(() => { const host = [...document.body.children].find((n) => /2147483646/.test(n.getAttribute('style') || '')); if (!host) return false; const r = host.getBoundingClientRect(); return { x: r.right - 16, y: r.top + 16 }; });
+if (closed) await c.mouse.click(closed.x, closed.y);
+await c.waitForTimeout(600);
+T.log('the card’s × closes it and ends the lesson', !!closed && !(await cardOn(c)) && (await lesson()) === null, JSON.stringify(closed));
+await T.tap(c); await c.waitForTimeout(800);
+T.log('…and the next Alt+Q picks up at the double-tap task', (await card(c) || {}).at === 'tap');
+await ev(() => chrome.storage.local.get('onb').then((o) => chrome.storage.local.set({ onb: { ...o.onb, tour: true, step: '' } })));
+await closeIt(c);
+await T.tap(c); await c.waitForTimeout(700);
 
 // ---------- "How it works": a replay, nothing stored
 await ev(() => chrome.storage.local.set({ promo: { day: {}, quietUntil: 0, stepShown: false, peekAt: 0 } })); // (the Pro step is due again, and a replay must not show it)
@@ -142,7 +153,7 @@ T.log('"Skip the tour" on a first run: done for good, Tabatha stays open, and th
 await c.keyboard.press('Escape'); await c.waitForTimeout(400);
 await closeIt(c);
 
-// ---------- Nothing to jump to: the double tap plays in place
+// ---------- Nothing to jump to (one tab): the double tap plays in Tabatha instead
 await ev(async () => {
   const keep = (await chrome.tabs.query({ title: 'gamma page' }))[0];
   for (const x of await chrome.tabs.query({})) if (x.id !== keep.id && x.windowId !== keep.windowId) await chrome.windows.remove(x.windowId).catch(() => {});
@@ -153,7 +164,7 @@ await ev(async () => {
 await c.bringToFront(); await c.waitForTimeout(500);
 await T.tap(c); await c.waitForTimeout(700);
 k = await card(c);
-T.log('one tab left, at task 5', !!k && k.at === 'tap', JSON.stringify(k));
+T.log('one tab left: task 5 is played in Tabatha (keycaps Alt + Q Q)', !!k && k.at === 'tap' && k.keys.length === 3, JSON.stringify(k));
 await doubleTap(c);
 ke = null;
 for (let i = 0; i < 20 && !(ke && ke.at === 'end'); i++) { await c.waitForTimeout(150); ke = (await T.isOpen(c)) && T.frame(c) ? await card(c) : null; }
