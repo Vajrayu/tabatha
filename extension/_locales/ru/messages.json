@@ -1579,5 +1579,104 @@
  },
  "pcComing": {
   "message": "Что будет дальше"
+ },
+ "rsWelcome": {
+  "message": "С возвращением."
+ },
+ "rsHad": {
+  "message": "Когда Chrome закрылся, у вас было: $1, $2."
+ },
+ "rsWins_one": {
+  "message": "$1 окно"
+ },
+ "rsWins_few": {
+  "message": "$1 окна"
+ },
+ "rsWins_many": {
+  "message": "$1 окон"
+ },
+ "rsWins_other": {
+  "message": "$1 окна"
+ },
+ "rsPickPro": {
+  "message": "Выберите, что вернуть:"
+ },
+ "rsRow": {
+  "message": "$1 · $2"
+ },
+ "rsChoose": {
+  "message": "Выбирать, какие окна и вкладки вернуть"
+ },
+ "rsUpgrade": {
+  "message": "Перейти на Pro →"
+ },
+ "rsAsleep": {
+  "message": "Вкладки вернутся спящими, чтобы Chrome не тормозил."
+ },
+ "rsRestore_one": {
+  "message": "Вернуть $1 окно"
+ },
+ "rsRestore_few": {
+  "message": "Вернуть $1 окна"
+ },
+ "rsRestore_many": {
+  "message": "Вернуть $1 окон"
+ },
+ "rsRestore_other": {
+  "message": "Вернуть $1 окна"
+ },
+ "rsLater": {
+  "message": "Не сейчас"
+ },
+ "rsEarlier": {
+  "message": "Прошлые сеансы"
+ },
+ "rsFurther": {
+  "message": "Вернуться дальше в прошлое с Pro →"
+ },
+ "rsDone_one": {
+  "message": "Возвращено $1 окно (вкладки спят)."
+ },
+ "rsDone_few": {
+  "message": "Возвращено $1 окна (вкладки спят)."
+ },
+ "rsDone_many": {
+  "message": "Возвращено $1 окон (вкладки спят)."
+ },
+ "rsDone_other": {
+  "message": "Возвращено $1 окна (вкладки спят)."
+ },
+ "rsFailed": {
+  "message": "Не удалось вернуть эти окна."
+ },
+ "rsTabsTip": {
+  "message": "Выбрать вкладки"
+ },
+ "rsMoreTabs": {
+  "message": "+ ещё вкладок: $1"
+ },
+ "cwHead": {
+  "message": "Закрытые окна"
+ },
+ "cwTip": {
+  "message": "$1. Нажмите, чтобы вернуть их спящими."
+ },
+ "cwMore_one": {
+  "message": "Ещё $1 закрытое окно"
+ },
+ "cwMore_few": {
+  "message": "Ещё $1 закрытых окна"
+ },
+ "cwMore_many": {
+  "message": "Ещё $1 закрытых окон"
+ },
+ "cwMore_other": {
+  "message": "Ещё $1 закрытого окна"
+ },
+ "cwPro": {
+  "message": "Возвращайте любое закрытое окно с Pro →"
+ },
+ "cwRestoring": {
+  "message": "Возвращаем $1: $2 (спят)"
  }
 }
