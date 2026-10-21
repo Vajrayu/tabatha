@@ -22,6 +22,8 @@ export const MSG = Object.freeze({
   CLOSE_HERE: 'tabatha:close-here', // switcher -> background: close the tab the overlay sits on, then open Tabatha over `next`
   RESTORE: 'tabatha:restore', // switcher -> background: bring back these windows, asleep ({ wins })
   RESTORE_PROGRESS: 'tabatha:restore-progress', // background -> switcher: { done, total } tabs opened so far
+  TOUR_FLIP: 'tabatha:tour-flip', // switcher -> background: the tour's double tap: jump to the previous tab and open Tabatha there ({ src, step, replay })
+  TOUR_DONE: 'tabatha:tour-done', // switcher -> background: the first-run tour ended (tell the welcome page): { tapped }
 });
 
 // Messages between the overlay iframe and the content-script code that hosts it.
@@ -35,7 +37,7 @@ export const KEY = Object.freeze({
   CLOSED_LOG: 'closedlog',    // storage.local: [{ url, title, favIconUrl, closedAt }] tabs closed in the last 7 days
   PREVIEW_INDEX: 'pvidx',     // storage.local: { [normalizedUrl]: { t, n, s } } captured-at, size, and when an open tab last had this URL
   GROUPS: 'groups',           // storage.local: saved tab groups [{ id, title, color, tabs:[{u,ti}], t, cid, open }]
-  ONBOARD: 'onb',             // storage.local: { at, flyout, tour } first-run flags
+  ONBOARD: 'onb',             // storage.local: { at, flyout, tour, cap, step, wel } first-run flags (step: the tour task to resume at; wel: the welcome page answered)
   REVIEW: 'rv',               // storage.local: { since, opens, soft, lastSoft, asks, lastAsk, done } review-prompt counters (never sent anywhere)
   CAPDIAG: 'capdiag',         // storage.session: { t, stage, msg, host } outcome of the last preview attempt
   SWEEP: 'sweep',             // storage.session: { running, done, total } progress of "Capture all previews"
@@ -117,6 +119,7 @@ export const LIMITS = Object.freeze({
   SWEEP_LOAD_MS: 2500,         // ...and give up waiting for a slow page after this long
   FLYOUT_WINDOW_MS: 30 * 60 * 1000, // the first-run flyout is offered for this long after install
   FLYOUT_SHOW_MS: 20000,        // ...and stays on a page this long unless dismissed
+  WELCOME_WAIT_MS: 15000,       // a new install's welcome page that hasn't answered by then (offline) gets the flyout instead
   DOUBLE_TAP_MS: 400,           // Alt+Q twice within this long (the first press opened the switcher) flips to the previous tab
   FLIP_QUIET_MS: 300,           // after a flip, further presses are ignored for this long
   STALE_DAYS: 7,                // "Not used in 7+ days"
@@ -172,6 +175,8 @@ export const REVIEW = Object.freeze({
 export const REVIEW_URL = 'https://chromewebstore.google.com/detail/edjglhlabdmgacehahfdjjffapbkaekk/reviews?utm_source=extension';
 // The website (tabatha-vert.vercel.app). Links only: the extension never sends anything there itself.
 export const SITE_URL = 'https://tabatha-vert.vercel.app';
+// The page a new install opens (1.3.7). It talks to Tabatha by the id in its URL (an unpacked copy has its own id).
+export const welcomeUrl = () => `https://viewtabatha.com/welcome?v=${chrome.runtime.getManifest().version}&lang=${uiLang()}&id=${chrome.runtime.id}`;
 export const HELP_URL = SITE_URL + '/manual';
 const VERSION = chrome.runtime.getManifest().version;
 // Pages on the site that Tabatha opens. Only where the click came from, the version and the

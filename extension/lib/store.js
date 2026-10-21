@@ -352,10 +352,16 @@ export function updateReview(change) {
 }
 
 // ---------- first-run flags (storage.local) ----------
+// The first-run tour's tasks, in order (switcher.js shows them; 'tapback' and 'end' are the double tap's round trip).
+export const TOUR_STEPS = Object.freeze(['arrows', 'type', 'window', 'capture', 'tap', 'tapback', 'end']);
 export async function getOnboard() {
   const v = (await L.get(KEY.ONBOARD))[KEY.ONBOARD];
   // cap: the Tabatha version in which the "capture previews" card was answered ('' = not yet)
-  return { at: v && isTime(v.at) ? v.at : 0, flyout: !!(v && v.flyout), tour: !!(v && v.tour), cap: v && typeof v.cap === 'string' ? v.cap.slice(0, 20) : '' };
+  // step: the first-run tour's task to pick up at ('' = the first); wel: the welcome page a new install opens has answered
+  return {
+    at: v && isTime(v.at) ? v.at : 0, flyout: !!(v && v.flyout), tour: !!(v && v.tour), cap: v && typeof v.cap === 'string' ? v.cap.slice(0, 20) : '',
+    step: v && TOUR_STEPS.includes(v.step) ? v.step : '', wel: !!(v && v.wel),
+  };
 }
 export function updateOnboard(patch) {
   return withLock('onboard', async () => {
@@ -614,8 +620,9 @@ export function consumeLaunch(token) {
       srcState: WINDOW_STATES.includes(c.state) ? c.state : 'normal',
       dir: c.dir === -1 ? -1 : 1,
       mode: MODES.includes(c.mode) ? c.mode : 'window',
-      via: ['key', 'icon', 'startup', 'resume', 'restore'].includes(c.via) ? c.via : 'key', // how it was opened ('resume': by Tabatha itself, after a capture run; 'restore': the restore card at start-up)
+      via: ['key', 'icon', 'startup', 'resume', 'restore', 'tour'].includes(c.via) ? c.via : 'key', // how it was opened ('resume': by Tabatha itself, after a capture run; 'restore': the restore card at start-up; 'tour': the tour's double tap, over the tab it jumped to)
       at: isTime(c.at) ? c.at : 0, // when the key press that opened it was made (a second press soon after it is a double tap)
+      tour: c.via === 'tour' && c.tour && TOUR_STEPS.includes(c.tour.step) ? Object.freeze({ step: c.tour.step, replay: c.tour.replay === true }) : null,
     });
   });
 }
