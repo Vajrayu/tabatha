@@ -11,16 +11,21 @@ const { chromium } = await import(process.env.PW || new URL('../../../portfolio/
 export const S = process.env.S || '/tmp/tabatha-e2e';
 fs.mkdirSync(S, { recursive: true });
 
-export async function launch(ext, { profile, args = [], viewport = { width: 1280, height: 800 } } = {}) {
+export async function launch(ext, { profile, args = [], viewport = { width: 1280, height: 800 }, welcome = false } = {}) {
   const srv = http.createServer((q, r) => {
     try { r.end(fs.readFileSync(path.join(here, 'site', q.url.split('?')[0].split('#')[0]))); } catch { r.statusCode = 404; r.end(); }
   }).listen(0);
   const port = srv.address().port;
   const ctx = await chromium.launchPersistentContext(profile || path.join(S, 'prof' + Date.now() + Math.floor(Math.random() * 1e4)), {
     channel: 'chromium', headless: true, viewport,
-    args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, ...args],
+    // The real site is never reached from a test (pages there are stand-ins served by the browser: siteAt).
+    args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--host-resolver-rules=MAP viewtabatha.com ~NOTFOUND', ...args],
   });
+  // A new install opens the website's welcome page (1.3.7). Never the real network: a blank stand-in, and the tab is closed
+  // so tests start as before. A test that wants the page passes `welcome: true` and serves its own (siteAt).
+  if (!welcome) await ctx.route('https://viewtabatha.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>welcome</title>' }));
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
+  if (!welcome) await closeWelcome(ctx, sw);
   const url = (n) => `http://localhost:${port}/${n}.html`;
   const open = async (names) => {
     const ps = [];
@@ -46,6 +51,35 @@ export async function launch(ext, { profile, args = [], viewport = { width: 1280
   }, label);
   const close = async () => { await ctx.close(); srv.close(); };
   return { ctx, sw, url, open, frame, isOpen, tap, log, skipFirstRun, capCard, capPress, close, port };
+}
+
+// Fresh install (onb.at just written): wait for the welcome tab and close it. A profile that already had Tabatha opens none.
+async function closeWelcome(ctx, sw) {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = Date.now() + 5000;
+  let o = null;
+  while (Date.now() < until && !(o = await sw.evaluate(() => chrome.storage.local.get('onb').then((x) => x.onb || null)).catch(() => null))) await wait(100);
+  if (!o || !o.at || Date.now() - o.at > 30000) return;
+  while (Date.now() < until) {
+    const p = ctx.pages().find((x) => x.url().startsWith('https://viewtabatha.com/welcome'));
+    // Blank first, so the closed tab isn't a page anything lists as recently closed (about:blank never is).
+    if (p) {
+      await p.goto('about:blank').catch(() => {}); await p.close().catch(() => {});
+      // …and out of Tabatha's own closed-tab log, which may have noted it before the blank page (so tests start with nothing closed).
+      for (let i = 0; i < 10; i++) {
+        const gone = await sw.evaluate(async () => {
+          const log = (await chrome.storage.local.get('closedlog')).closedlog || [];
+          const keep = log.filter((x) => !String(x.url).startsWith('https://viewtabatha.com/'));
+          if (keep.length !== log.length) { await chrome.storage.local.set({ closedlog: keep }); return true; }
+          return false;
+        }).catch(() => false);
+        if (gone) break;
+        await wait(100);
+      }
+      return;
+    }
+    await wait(100);
+  }
 }
 
 // A copy of the extension with optional permissions made normal ones (Playwright can't click Chrome's permission prompt).
