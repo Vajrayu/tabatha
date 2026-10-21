@@ -46,8 +46,8 @@ await c.keyboard.press('ArrowRight'); await c.waitForTimeout(150);
 const s1 = await selTitle();
 T.log('…an arrow moves the selection as always', s0 !== s1, `${s0} → ${s1}`);
 k = await card(c);
-T.log('…one arrow is not enough', !!k && k.at === 'arrows');
-await c.keyboard.press('ArrowRight'); await c.waitForTimeout(800);
+T.log('…one arrow is not enough, and its keycap is pushed in (the first only)', !!k && k.at === 'arrows' && JSON.stringify(k.down) === '[true,false]', JSON.stringify(k && k.down));
+await c.keyboard.press('ArrowRight'); await c.waitForTimeout(1000);
 
 // ---------- task 2: type a word from your own tabs
 k = await card(c);
@@ -55,12 +55,18 @@ const word = k && /“(.+)”/.exec(k.body || '') ? /“(.+)”/.exec(k.body)[1]
 T.log('two arrows: task 2, a word from another of your tabs (not the one Tabatha is over), its first 4 letters as keycaps', !!k && k.at === 'type' && ['alpha', 'delta', 'beta'].includes(word) && word !== 'gamma' && k.keys.join('') === word.slice(0, 4).toUpperCase() && k.dots === 'done,on,,,' && k.hl.some((x) => /search/.test(x)), JSON.stringify(k));
 T.log('…the card sits beside the search box, not on it', await T.frame(c).evaluate(() => { const a = document.getElementById('dialog').getBoundingClientRect(), b = document.querySelector('.search').getBoundingClientRect(); return a.top >= b.bottom || a.bottom <= b.top || a.left >= b.right || a.right <= b.left; }));
 await c.keyboard.type(word.slice(0, 3), { delay: 40 }); await c.waitForTimeout(500);
-T.log('…three letters are not enough', (await card(c)).at === 'type');
-await c.keyboard.type(word.slice(3, 4), { delay: 40 }); await c.waitForTimeout(800);
+k = await card(c);
+T.log('…three letters are not enough; their three keycaps are pushed in', !!k && k.at === 'type' && JSON.stringify(k.down) === '[true,true,true,false]', JSON.stringify(k && k.down));
+await c.keyboard.type(word.slice(3, 4), { delay: 40 }); await c.waitForTimeout(500);
+k = await card(c);
+const found = await T.frame(c).evaluate(() => { const hl = document.querySelector('.onb-hl'); return hl && hl.classList.contains('card') ? hl.querySelector('.title').textContent : null; });
+T.log('the fourth letter: all four in, "Found it…", the matching tab highlighted, still on this task for a moment', !!k && k.at === 'type' && k.down.every(Boolean) && k.say === 'Found it. Only the tabs with that word are left.' && !!found && found.toLowerCase().includes(word), JSON.stringify({ say: k && k.say, found }));
+await c.waitForTimeout(2000);
 
 // ---------- task 3: a window
 k = await card(c);
-T.log('four letters: task 3, click a window, the window list highlighted, the search cleared', !!k && k.at === 'window' && k.hl.includes('wins') && (await T.frame(c).evaluate(() => document.getElementById('search').value)) === '', JSON.stringify(k));
+const hlWin = await T.frame(c).evaluate(() => { const x = document.querySelector('.onb-hl'); return x ? { win: x.classList.contains('win'), text: x.textContent } : null; });
+T.log('…then task 3, click a window: a real window row is highlighted (not the list, not "All windows"), the search cleared', !!k && k.at === 'window' && !!hlWin && hlWin.win && !/All windows/.test(hlWin.text) && (await T.frame(c).evaluate(() => document.getElementById('search').value)) === '', JSON.stringify(k));
 await T.frame(c).evaluate(() => { const ws = [...document.querySelectorAll('#wins .win')]; ws[ws.length - 1].click(); }); await c.waitForTimeout(800);
 
 // ---------- task 4: capture
@@ -89,6 +95,8 @@ T.log('Alt+Q once: the first Q pushes in, "And again, quickly!"', !!k && k.down[
 await c.keyboard.press('KeyQ'); await c.waitForTimeout(150); await c.keyboard.up('Alt');
 k = await card(c);
 T.log('…Q again, fast: both Qs in, "That’s it!"', !!k && k.down[1] && k.down[2] && k.say === 'That’s it!', JSON.stringify(k));
+const box = await within(T.frame(c).evaluate(() => { const r = document.getElementById('dialog').getBoundingClientRect(); return { h: Math.round(r.height), w: Math.round(r.width) }; }));
+T.log('…and the card keeps its shape while it says so (it used to collapse into one row)', !!box && box.h > 200 && box.w > 300, JSON.stringify(box));
 let active = null, kb = null;
 for (let i = 0; i < 30 && !(kb && kb.at); i++) { await c.waitForTimeout(150); active = await ev(async (ids) => { for (const id of ids) { const x = await chrome.tabs.get(id).catch(() => null); if (x && x.active) return id; } return null; }, [src, prev && prev.id]); kb = prevPage && (await T.isOpen(prevPage)) && T.frame(prevPage) ? await card(prevPage) : null; }
 T.log('…it really jumps to the previous tab', !!prev && active === prev.id, JSON.stringify({ prev, active }));

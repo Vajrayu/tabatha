@@ -21,7 +21,8 @@ const stepCard = (T, p) => !T.frame(p) ? null : within(T.frame(p).evaluate(() =>
 }).catch(() => null));
 const clickBtn = (T, p, sel, label) => !T.frame(p) ? Promise.resolve(false) : within(T.frame(p).evaluate(([sel, label]) => { const b = [...document.querySelectorAll(sel)].find((x) => !label || x.textContent.includes(label)); if (b) b.click(); return !!b; }, [sel, label]), 1500); // (a click that closes Tabatha can leave evaluate() waiting)
 const pointer = (T, p) => within(T.frame(p).evaluate(() => { const x = document.querySelector('.pointer'); return x ? { text: x.textContent, ring: document.getElementById('pro').classList.contains('ring') } : null; }));
-const closeIt = async (p) => { for (let i = 0; i < 3 && (await p.$('iframe[aria-label="Tabatha tab switcher"]')); i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(350); } await p.waitForTimeout(600); };
+// (every wait on the page is bounded: a frame closing mid-call can otherwise leave a call waiting for ever)
+const closeIt = async (p) => { for (let i = 0; i < 3 && (await within(p.$('iframe[aria-label="Tabatha tab switcher"]'), 1500)); i++) { await within(p.keyboard.press('Escape'), 1500); await p.waitForTimeout(350); } await p.waitForTimeout(600); };
 
 // ---------- Free: the end of the first-run tour
 {
