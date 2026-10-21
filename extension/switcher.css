@@ -545,6 +545,10 @@ html.window .foot { bottom: 16px; }
 .dialog.manual.prostep { width: min(560px, calc(100% - 24px)); padding: 26px 26px 18px; overflow: visible; }
 .prostep .psyb { position: absolute; top: 0; right: 40px; transform: translateY(-100%); line-height: 0; }
 .prostep .psyb svg { image-rendering: pixelated; }
+.prostep .psx { position: absolute; top: 8px; right: 10px; width: 30px; height: 30px; border: 0; background: none; color: #1B2A4A; font-size: 24px; line-height: 1; cursor: pointer; }
+.prostep .psx:hover, .prostep .psx:focus-visible { background: rgba(27,42,74,.1); outline: none; }
+.onbwords { display: flex; flex-wrap: wrap; gap: 12px; margin: 10px 0 16px; }
+.dialog.manual .onbwords .btn.word { font: 700 14px ui-monospace, "SF Mono", Menlo, monospace; padding: 5px 11px 8px; }
 .prostep .kicker { margin: 0 0 4px; font: 800 12px ui-monospace, Menlo, monospace; letter-spacing: .12em; opacity: .7; }
 .prostep h3 { font-size: 34px; line-height: 1.05; }
 .prostep .lead { font-size: 16px; }

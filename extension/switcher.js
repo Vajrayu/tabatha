@@ -1259,6 +1259,8 @@ async function finish(reason) {
 async function choose(i) {
   const entry = state.entries[i];
   if (state.done || !entry) return;
+  // The tour's double-tap task, on a page Tabatha can't draw on: opening an ordinary page takes the lesson there.
+  if (onbTour && onbTour.step === 'tap' && onbTour.lesson !== false && entry.kind === 'tab' && entry.tab.id !== CTX.srcTab && lessonable(entry.tab) && lessonPlan() && !lessonPlan().here) return lessonGo(entry.tab.id);
   try {
     if (entry.kind === 'star') { // a starred page that isn't open: open it
       if (CTX.mode === 'window') await chrome.windows.update(CTX.srcWin, { focused: true }).catch(() => {});
@@ -2441,7 +2443,11 @@ async function maybeProStep() {
   const later = button(t('psLater'), '', proLater);
   const title = h('h3', '', t('psTitle'));
   title.id = 'dlg-title';
-  showDialog('prostep', [yb, h('p', 'kicker', t('psKicker')), title, h('p', 'lead', t('psLead')), grid, price, freeNote(later)]);
+  const x = h('button', 'psx', '\u00d7');
+  x.type = 'button';
+  x.setAttribute('aria-label', t('psClose'));
+  x.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) proLater(); });
+  showDialog('prostep', [x, yb, h('p', 'kicker', t('psKicker')), title, h('p', 'lead', t('psLead')), grid, price, freeNote(later)]);
   el.modal.classList.add('tour');
   el.dialog.classList.add('manual', 'prostep');
   return true;
@@ -2514,15 +2520,19 @@ function tapPress() {
 }
 const tapAlt = (down) => { if (tapCard && tapCard.keys.alt.isConnected) tapCard.keys.alt.classList.toggle('down', down); };
 
-// A word from one of the user's own tab titles (5+ letters, any alphabet), not from the tab Tabatha is open over or the first card.
-function pickWord() {
-  const first = state.entries[0];
-  const skip = new Set([CTX.srcTab, first && first.kind === 'tab' ? first.tab.id : -1]);
-  const words = new Set();
-  for (const x of state.tabs) if (!skip.has(x.id)) for (const w of (x.title || '').match(/\p{L}{5,}/gu) || []) words.add(w.toLocaleLowerCase());
-  const pool = [...words];
-  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+// Up to three words to suggest for the search task: from the user's own tab titles (5+ letters, any alphabet), one per tab,
+// not from the tab Tabatha is open over. Only suggestions: any search that finds a tab does the task.
+function pickWords(n = 3) {
+  const out = [];
+  for (const x of state.tabs) {
+    if (x.id === CTX.srcTab || out.length >= n) continue;
+    const w = ((x.title || '').match(/\p{L}{5,}/gu) || []).map((v) => v.toLocaleLowerCase()).find((v) => !out.includes(v));
+    if (w) out.push(w);
+  }
+  return out;
 }
+// A tab the page lesson can run on: an ordinary web page (Chrome lets no extension draw on its own pages or the Web Store).
+const lessonable = (x) => !!x && !x.discarded && (/^file:/.test(x.url || '') || isCapturableUrl(x.url || ''));
 
 function startTour(step = 'arrows', { replay = false } = {}) {
   if (state.done) return;
@@ -2537,13 +2547,14 @@ function onbGo(step) {
   if (!T || state.done) return;
   for (let i = Math.max(0, TOUR_STEPS.indexOf(step)); i < TOUR_STEPS.length; i++) {
     const s = TOUR_STEPS[i];
-    if (s === 'type' && !(T.word || (T.word = pickWord()))) continue;
+    if (s === 'type' && state.tabs.length < 2) continue;
+    if (s === 'type' && !T.words) T.words = pickWords();
     if (s === 'window' && state.windows.length < 2) continue;
     if (s === 'capture' && !(capPlan(false) || { todo: [] }).todo.length) continue;
     T.step = s;
     break;
   }
-  if (T.step === 'window' && state.query) { el.search.value = state.query = ''; refresh({ keepKey: '-' }); } // the word from task 2 would hide the window's tabs
+  if (T.step === 'window' && state.query) { el.search.value = state.query = ''; refresh({ keepKey: '-' }); } // task 2's search would hide the window's tabs
   if (T.step === 'end') { if (!T.replay && !T.marked) tourMarked(T, true); }
   else if (!T.replay) updateOnboard({ step: T.step }).catch(() => {});
   onbShow();
@@ -2576,7 +2587,13 @@ function onbShow() {
   }
   let title, body, keys = null, row = null, bubble = t('onbYourTurn'), mood = 'idle', target = null;
   if (s === 'arrows') { title = t('onbArrowsTitle'); body = t('onbArrowsBody'); keys = keycaps(['→', '→']); mood = 'happy'; target = el.openGrid; }
-  else if (s === 'type') { title = t('onbTypeTitle'); body = t('onbTypeBody', T.word); keys = keycaps([...T.word.slice(0, 4).toLocaleUpperCase()]); target = el.search.closest('.search'); }
+  else if (s === 'type') { // suggestions only: clicking one types it
+    title = t('onbTypeTitle'); body = t('onbTypeTry'); target = el.search.closest('.search');
+    if (T.words.length) {
+      keys = h('div', 'onbwords');
+      for (const w of T.words) keys.append(button(w, 'word', () => { el.search.value = w; state.query = w; state.sel = 0; refresh({ keepKey: '-' }); toTop(); el.search.focus({ preventScroll: true }); onbTyped(); }));
+    }
+  }
   else if (s === 'window') { // point at a real window (the second row; the first is "All windows"), not the middle of the list
     title = t('onbWinTitle'); body = t('onbWinBody');
     const rows = el.wins.querySelectorAll('.winrow .win');
@@ -2589,6 +2606,17 @@ function onbShow() {
     row = h('div', 'row');
     capChoices(plan).forEach(([label, tabs], i) => row.append(button(label, i ? '' : 'primary', () => onbCapture(tabs))));
     row.append(h('span', 'grow'), button(t('later'), 'quiet', () => { if (!T.replay) updateOnboard({ cap: VERSION }).catch(() => {}); onbNext(); }));
+  } else if (s === 'tap' && T.lesson !== false && lessonPlan()) { // taught on a page (lessonGo); played in here only when no tab can show it
+    const plan = lessonPlan();
+    title = t('onbTapTitle');
+    if (plan.here) body = t('onbTapPage');
+    else {
+      body = plan.welcome ? t('onbTapChrome', plan.tab.title || '') : t('onbTapChromeAny');
+      const e = state.entries.find((x) => x.kind === 'tab' && x.tab.id === plan.tab.id);
+      if (e) { selectKey(e.key); target = document.getElementById('opt-' + e.key); }
+    }
+    row = h('div', 'row');
+    row.append(h('span', 'grow'), button(t(plan.here ? 'onbTapGo' : 'onbTapTakeMe'), 'primary', () => lessonGo(plan.tab.id)));
   } else if (s === 'tap' || s === 'tapback') {
     title = t(s === 'tap' ? 'onbTapTitle' : 'onbBackTitle'); body = t(s === 'tap' ? 'onbTapBody' : 'onbBackBody', altName()); keys = tapKeys();
   } else { // end
@@ -2629,6 +2657,26 @@ async function onbCapture(tabs) {
   T.step = 'tap';
   if (!T.replay) await updateOnboard({ cap: VERSION, step: 'tap' }).catch(() => {});
   runCapture(tabs.map((x) => x.id), { tour: { step: 'tap', replay: T.replay } });
+}
+// The double-tap task, taught on a page (1.3.7 round 3): on the page Tabatha was opened over when it is an ordinary web page,
+// else on the welcome page (if open) or another ordinary page the user goes to. null: no tab can show it (it is played in here).
+function lessonPlan() {
+  if (state.tabs.length < 2) return null; // no other tab to jump to: played in here
+  const here = state.tabs.find((x) => x.id === CTX.srcTab);
+  if (lessonable(here)) return { tab: here, here: true };
+  const welcome = state.tabs.find((x) => /^https:\/\/viewtabatha\.com\/welcome/.test(x.url || '') && lessonable(x));
+  const any = welcome || state.tabs.find((x) => x.id !== CTX.srcTab && lessonable(x));
+  return any ? { tab: any, here: false, welcome: !!welcome } : null;
+}
+async function lessonGo(tabId) {
+  const T = onbTour;
+  if (!T || state.done) return;
+  asking = true; // the page takes the focus: not the user leaving
+  const r = await chrome.runtime.sendMessage({ type: MSG.TOUR_LESSON, tabId, replay: T.replay }).catch(() => null);
+  asking = false;
+  if (r && r.ok) return finish(tabId === CTX.srcTab ? 'cancel' : 'switch'); // the card on the page leads from here
+  T.lesson = false; // that page refused: play it in here instead
+  onbShow();
 }
 // The double tap was done: really jump to the previous tab; the background opens Tabatha there at `next`. With no other
 // tab to go to, the tour carries on here.
@@ -2673,15 +2721,18 @@ function onbWatchKey(e) {
   if (T.keys[T.arrows - 1]) T.keys[T.arrows - 1].classList.add('down');
   if (T.arrows >= 2) setTimeout(onbNext, 250); // a moment to see the second key go in
 }
+// Any search that finds an open tab does the task (2+ letters, checked once the user pauses for a moment).
 function onbTyped() {
   const T = onbTour;
-  if (!T || T.step !== 'type' || !T.word || T.found) return;
-  const q = state.query.toLocaleLowerCase();
-  let k = 0; // how many of the word's first 4 letters are typed (in order, anywhere in the search)
-  while (k < 4 && q.includes(T.word.slice(0, k + 1))) k++;
-  T.keys.forEach((x, i) => x.classList.toggle('down', i < k));
-  if (k < Math.min(4, T.word.length)) return;
-  // Found: show what happened (the matching tab, highlighted) before the next task.
+  if (!T || T.step !== 'type' || T.found) return;
+  clearTimeout(T.typeTimer);
+  T.typeTimer = setTimeout(() => {
+    if (onbTour !== T || T.step !== 'type' || T.found || state.query.trim().length < 2 || !state.entries.some((e) => e.kind === 'tab')) return;
+    onbFound(T);
+  }, 600);
+}
+// Found: show what happened (the matching tab, highlighted) before the next task.
+function onbFound(T) {
   T.found = true;
   if (T.say) T.say.textContent = t('onbTypeFound');
   const card = el.openGrid.querySelector('.card');
@@ -3548,6 +3599,7 @@ function getLaunch() {
   try {
     const r = await chrome.runtime.sendMessage({ type: MSG.READY });
     if (r && r.close) return finish('switch'); // a double tap flipped while this was loading
+    if (r && r.lesson && r.lesson.replay && r.lesson.step === 'end') whenTapMode(() => startTour('end', { replay: true })); // (a first run picks up from onb.step)
     const extra = r && Number.isInteger(r.extra) ? r.extra : 0;
     for (let i = 0; i < Math.abs(extra); i++) qPress(Math.sign(extra));
   } catch {}
