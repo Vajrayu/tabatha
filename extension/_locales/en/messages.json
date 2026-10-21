@@ -1369,5 +1369,80 @@
  },
  "pcComing": {
   "message": "What’s coming"
+ },
+ "rsWelcome": {
+  "message": "Welcome back."
+ },
+ "rsHad": {
+  "message": "When Chrome closed you had $1 and $2."
+ },
+ "rsWins_one": {
+  "message": "$1 window"
+ },
+ "rsWins_other": {
+  "message": "$1 windows"
+ },
+ "rsPickPro": {
+  "message": "Pick what comes back:"
+ },
+ "rsRow": {
+  "message": "$1 · $2"
+ },
+ "rsChoose": {
+  "message": "Choose which windows and tabs come back"
+ },
+ "rsUpgrade": {
+  "message": "Upgrade →"
+ },
+ "rsAsleep": {
+  "message": "Tabs come back asleep, so Chrome stays fast."
+ },
+ "rsRestore_one": {
+  "message": "Restore $1 window"
+ },
+ "rsRestore_other": {
+  "message": "Restore $1 windows"
+ },
+ "rsLater": {
+  "message": "Not now"
+ },
+ "rsEarlier": {
+  "message": "Earlier sessions"
+ },
+ "rsFurther": {
+  "message": "Go back further with Pro →"
+ },
+ "rsDone_one": {
+  "message": "Restored $1 window (asleep)."
+ },
+ "rsDone_other": {
+  "message": "Restored $1 windows (asleep)."
+ },
+ "rsFailed": {
+  "message": "Those windows couldn’t be brought back."
+ },
+ "rsTabsTip": {
+  "message": "Choose tabs"
+ },
+ "rsMoreTabs": {
+  "message": "+ $1 more tabs"
+ },
+ "cwHead": {
+  "message": "Closed windows"
+ },
+ "cwTip": {
+  "message": "$1. Click to bring them back asleep."
+ },
+ "cwMore_one": {
+  "message": "$1 more closed window"
+ },
+ "cwMore_other": {
+  "message": "$1 more closed windows"
+ },
+ "cwPro": {
+  "message": "Bring back any closed window with Pro →"
+ },
+ "cwRestoring": {
+  "message": "Bringing back $1: $2 (asleep)"
  }
 }
