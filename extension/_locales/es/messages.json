@@ -881,9 +881,6 @@
  "setStartupNote": {
   "message": "Muestra todas tus pestañas, donde lo dejaste, unos segundos después de abrir Chrome."
  },
- "setShortcut": {
-  "message": "Cambiar el atajo Alt+Q"
- },
  "shortcutMissing": {
   "message": "Chrome no ha asignado $1 a Tabatha (puede que otra extensión lo use). En las páginas web funciona igualmente; asígnalo en Chrome para usarlo en todas partes, también en pestañas nuevas."
  },
@@ -1324,5 +1321,53 @@
  },
  "advQuiet": {
   "message": "Filtros avanzados: sitio, último uso, ventana y más →"
+ },
+ "setRestore": {
+  "message": "Ofrecer recuperar las ventanas tras reiniciar"
+ },
+ "setKeys": {
+  "message": "Atajo de teclado"
+ },
+ "setKeysNone": {
+  "message": "Sin asignar"
+ },
+ "pcName": {
+  "message": "Tabatha Pro"
+ },
+ "pcFreeSub": {
+  "message": "No vuelvas a perder una pestaña."
+ },
+ "pcFree1": {
+  "message": "Encuentra cualquier pestaña que cerraste en los últimos 90 días"
+ },
+ "pcFree2": {
+  "message": "Recupera cualquier ventana, incluso semanas después"
+ },
+ "pcFree3": {
+  "message": "Elige exactamente qué pestañas vuelven"
+ },
+ "pcMore": {
+  "message": "…y más en camino: papelera, espacios de trabajo, búsqueda en páginas →"
+ },
+ "pcFine": {
+  "message": "¿Aún no? Todo lo gratis seguirá siendo gratis, para siempre."
+ },
+ "pcProSub": {
+  "message": "Sesión iniciada como $1. Pro está activo en este Chrome."
+ },
+ "pcPro1": {
+  "message": "Pestañas y sesiones cerradas guardadas 90 días"
+ },
+ "pcPro2": {
+  "message": "Cualquier ventana cerrada, cuando quieras"
+ },
+ "pcPro3": {
+  "message": "Las nuevas funciones Pro llegan con las actualizaciones"
+ },
+ "pcAccount": {
+  "message": "Tu cuenta"
+ },
+ "pcComing": {
+  "message": "Lo que viene"
  }
 }
