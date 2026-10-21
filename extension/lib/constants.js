@@ -60,6 +60,7 @@ export const KEY = Object.freeze({
   LAST_SESSION: 'lastSession', // storage.local: [{ wid, t, b, k, tabs: [{ u, ti, pin?, g? }], active, gs? }] the open windows (lib/session.js)
   PREV_SESSION: 'prevSession', // storage.local: the same, for the browser session before this one (moved at start-up)
   CLOSED_WINS: 'closedwins',  // storage.local: windows that closed, as in lastSession plus { closedAt } (7 days Free, 90 Pro)
+  SESSIONS: 'sessions',       // storage.local, Pro only (pro/sessions.js): [{ b, t, name?, wins }] past sessions, newest first
   SNAP_HOLD: 'snapHold',      // storage.session: { until, settled } no snapshot while Chrome is still putting the last session back
   LAUNCH: 'launch',           // { token, t, ctx } one-time launch for the next switcher
 });
@@ -125,6 +126,8 @@ export const LIMITS = Object.freeze({
   RESTORE_WAIT_MS: 20000,       // at start-up, how long Chrome gets to put its own windows back before Tabatha offers
   SNAP_HOLD_MS: 120000,         // the snapshot waits at most this long for the start-up check (focus wait + RESTORE_WAIT_MS + room)
   CLOSED_WINS_MAX: 60,          // closed windows kept (and SESSION_MAX_BYTES)
+  SESSIONS_MAX_BYTES: 1500000,  // Pro's past sessions together stay under this (storage.local holds 10 MB in all: previews 6, groups 2)
+  CLOSED_LOG_MAX_BYTES: 1000000, // the closed-tab log stays under this, whatever its entry limit
   RESTORE_OWN_MS: 60000,        // while Tabatha brings windows back, the duplicate note stays quiet this long
   STARTUP_OPEN_MS: 3500,        // "Open Tabatha when Chrome starts" waits this long for Chrome to restore the tabs
   STARTUP_FOCUS_WAIT_MS: 60000, // ...and, if no Chrome window has focus then, opens when one gets it within this long

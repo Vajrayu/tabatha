@@ -10,8 +10,10 @@ import { pro } from '../pro/index.js';
 // The public half of the licence key. The private half is a secret of the website and is not in any repository.
 export const PUBLIC_KEY = { kty: 'EC', crv: 'P-256', x: 'HnSv0xHSEqp1gq9DlD1wk_2OUDY_whGsnspfdAm4u3g', y: 'GIgV3mZRwZV3mDUmAtNkQrZg05xVBiDDVaJa1g00vkE' };
 
-export const LIMITS_FREE = Object.freeze({ closedDays: 7, sessions: 1, sessionDays: 0 });
-export const LIMITS_PRO = Object.freeze({ closedDays: 90, sessions: 60, sessionDays: 90 });
+// closedDays / closedMax: how far back and how many entries the closed-tab log keeps (and closedDays the closed windows);
+// sessions / sessionDays: how many past sessions Pro keeps, and for how long (Free keeps only the previous one, prevSession).
+export const LIMITS_FREE = Object.freeze({ closedDays: 7, closedMax: 200, sessions: 1, sessionDays: 0 });
+export const LIMITS_PRO = Object.freeze({ closedDays: 90, closedMax: 2000, sessions: 60, sessionDays: 90 });
 
 const LICENCE_KEY = 'licence'; // storage.local: the note
 const b64u = (s) => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
