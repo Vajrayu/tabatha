@@ -1494,7 +1494,7 @@
   "message": "No need to click the box: just type. Try “$1”, from one of your tabs."
  },
  "onbTypeFound": {
-  "message": "Found it. Only the tabs with that word are left."
+  "message": "Found it. Only the tabs that match are left."
  },
  "onbWinTitle": {
   "message": "Every window, on the left."
@@ -1609,5 +1609,47 @@
  },
  "psPointer": {
   "message": "Whenever you’re ready, Pro lives here."
+ },
+ "onbTypeTry": {
+  "message": "No need to click the box: just type part of a tab’s name. Try one of these:"
+ },
+ "onbTapPage": {
+  "message": "It works on any page, so let’s try it on this one. Tabatha steps aside; a small card on the page shows you what to press."
+ },
+ "onbTapGo": {
+  "message": "Show me"
+ },
+ "onbTapChrome": {
+  "message": "Chrome doesn’t let Tabatha draw on its own pages, like this one. Open “$1” (highlighted) and try it there."
+ },
+ "onbTapChromeAny": {
+  "message": "Chrome doesn’t let Tabatha draw on its own pages, like this one. Open any web page (one is highlighted) and try it there."
+ },
+ "onbTapTakeMe": {
+  "message": "Take me there"
+ },
+ "lsnTitle1": {
+  "message": "Hold $1 and tap Q twice, fast."
+ },
+ "lsnBody1": {
+  "message": "You jump to the tab you were on before. Then do it again to come back here."
+ },
+ "lsnTitle2": {
+  "message": "Now again: $1 + Q Q."
+ },
+ "lsnBody2": {
+  "message": "Back to where you started."
+ },
+ "lsnTitle3": {
+  "message": "That’s the double tap."
+ },
+ "lsnBody3": {
+  "message": "Now press $1+Q once to carry on with the tour."
+ },
+ "lsnClose": {
+  "message": "Close"
+ },
+ "psClose": {
+  "message": "Close"
  }
 }
