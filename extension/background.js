@@ -33,6 +33,7 @@ import { planInfo, saveLicence, clearLicence, limits } from './lib/plan.js';
 import { snapshotOf, getLastSession, setLastSession, getPrevSession, rotateSession, holdSnapshots, releaseSnapshots, snapshotState,
   missingWindows, openKeysOf, getClosedWins, addClosedWins, removeClosedWins, winKey, archivePast, prunePast, getPastSessions } from './lib/session.js';
 import { restoreWindows } from './lib/restore.js';
+import { hostOf, track, bump, flushWeek } from './lib/week.js';
 import { peekRows, PALETTE } from './lib/ybit.js';
 
 // With use_dynamic_url this is a per-session random origin, so pages can't
@@ -254,6 +255,28 @@ chrome.tabs.onUpdated.addListener((tabId, info) => { if (info.url || info.title 
 chrome.tabs.onRemoved.addListener((tabId, info) => queueSnapshot(info && info.isWindowClosing ? LIMITS.SNAPSHOT_CLOSE_MS : LIMITS.SNAPSHOT_MS));
 for (const ev of [chrome.tabs.onMoved, chrome.tabs.onAttached, chrome.tabs.onDetached, chrome.tabs.onActivated, chrome.windows.onCreated]) ev.addListener(() => queueSnapshot());
 
+// ------------------------------------------------------------ "Your week" (1.3.7): counting only
+// Tabs opened and closed, and the seconds on each site while it is the active tab of the focused normal window (lib/week.js).
+// Hosts only, on this computer only, and nothing shows it yet. Tabs Tabatha opens itself (restoring windows) and tabs Chrome
+// puts back while Tabatha waits at start-up are not "opened".
+async function weekWorld() {
+  const w = await chrome.windows.getLastFocused({ populate: true, windowTypes: ['normal'] }).catch(() => null);
+  if (!w || !w.focused || w.incognito) return { focused: false, host: '' };
+  const tab = (w.tabs || []).find((x) => x.active);
+  return { focused: true, host: tab ? hostOf(tab.url || tab.pendingUrl || '') : '' };
+}
+const weekLook = () => weekWorld().then((world) => track(world)).catch(() => {});
+chrome.tabs.onActivated.addListener(() => { if (!isSweeping()) weekLook(); });
+chrome.tabs.onUpdated.addListener((tabId, info, tab) => { if (info.url && tab.active) weekLook(); });
+chrome.windows.onFocusChanged.addListener((id) => (id === chrome.windows.WINDOW_ID_NONE ? track({ focused: false, host: '' }).catch(() => {}) : weekLook()));
+chrome.tabs.onCreated.addListener(async (tab) => {
+  if (tab.incognito || (await ownOpenNow().catch(() => false)) || (await isOwnTab(tab.id).catch(() => false))) return;
+  if ((await snapshotState().catch(() => 'free')) === 'held') return; // Chrome is still putting the last session back
+  bump({ o: 1 }).catch(() => {});
+});
+chrome.tabs.onRemoved.addListener(() => { bump({ c: 1 }).catch(() => {}); weekLook(); });
+chrome.runtime.onSuspend.addListener(() => { flushWeek().catch(() => {}); }); // the worker is about to stop: write what waits
+
 // Bring back windows the switcher asked for: from the last session (the restore card) or the closed-windows list. Only
 // keys come from the switcher (and, with Pro, which tabs); the windows themselves are read here. Brought-back windows
 // leave the closed-windows list.
@@ -399,6 +422,7 @@ async function setup({ fresh = false } = {}) {
   if (fresh) cleanupPreviews().catch(() => {});
   limits().then((lim) => cleanupClosedLog(lim)).catch(() => {}); // ...and the closed-tab log (the plan's days and size)
   prunePast().catch(() => {}); // Pro's past sessions (none without Pro)
+  flushWeek().catch(() => {}); weekLook(); // "Your week": write what waits (this also drops days past 56) and start timing
   chrome.tabs.query({ windowType: 'normal' }).then(rememberTabs).catch(() => {}); // what each open tab is, for the log
   groupsChanged(); // saved tab groups (if switched on)
   const active = await chrome.tabs.query({ active: true, windowType: 'normal' });
