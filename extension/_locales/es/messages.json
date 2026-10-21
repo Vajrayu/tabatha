@@ -1369,5 +1369,80 @@
  },
  "pcComing": {
   "message": "Lo que viene"
+ },
+ "rsWelcome": {
+  "message": "Bienvenido de nuevo."
+ },
+ "rsHad": {
+  "message": "Cuando Chrome se cerró tenías $1 y $2."
+ },
+ "rsWins_one": {
+  "message": "$1 ventana"
+ },
+ "rsWins_other": {
+  "message": "$1 ventanas"
+ },
+ "rsPickPro": {
+  "message": "Elige qué vuelve:"
+ },
+ "rsRow": {
+  "message": "$1 · $2"
+ },
+ "rsChoose": {
+  "message": "Elegir qué ventanas y pestañas vuelven"
+ },
+ "rsUpgrade": {
+  "message": "Mejorar a Pro →"
+ },
+ "rsAsleep": {
+  "message": "Las pestañas vuelven dormidas, así Chrome sigue rápido."
+ },
+ "rsRestore_one": {
+  "message": "Recuperar $1 ventana"
+ },
+ "rsRestore_other": {
+  "message": "Recuperar $1 ventanas"
+ },
+ "rsLater": {
+  "message": "Ahora no"
+ },
+ "rsEarlier": {
+  "message": "Sesiones anteriores"
+ },
+ "rsFurther": {
+  "message": "Retrocede más con Pro →"
+ },
+ "rsDone_one": {
+  "message": "Se recuperó $1 ventana (dormida)."
+ },
+ "rsDone_other": {
+  "message": "Se recuperaron $1 ventanas (dormidas)."
+ },
+ "rsFailed": {
+  "message": "No se pudieron recuperar esas ventanas."
+ },
+ "rsTabsTip": {
+  "message": "Elegir pestañas"
+ },
+ "rsMoreTabs": {
+  "message": "+ $1 pestañas más"
+ },
+ "cwHead": {
+  "message": "Ventanas cerradas"
+ },
+ "cwTip": {
+  "message": "$1. Haz clic para recuperarlas dormidas."
+ },
+ "cwMore_one": {
+  "message": "$1 ventana cerrada más"
+ },
+ "cwMore_other": {
+  "message": "$1 ventanas cerradas más"
+ },
+ "cwPro": {
+  "message": "Recupera cualquier ventana cerrada con Pro →"
+ },
+ "cwRestoring": {
+  "message": "Recuperando $1: $2 (dormidas)"
  }
 }
