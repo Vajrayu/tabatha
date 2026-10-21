@@ -1471,5 +1471,95 @@
  },
  "cwRestoring": {
   "message": "Recuperando $1: $2 (dormidas)"
+ },
+ "onbSkip": {
+  "message": "Saltar el recorrido"
+ },
+ "onbYourTurn": {
+  "message": "Te toca."
+ },
+ "onbYourCall": {
+  "message": "Tú decides."
+ },
+ "onbArrowsTitle": {
+  "message": "Todas tus pestañas, cada una con su imagen."
+ },
+ "onbArrowsBody": {
+  "message": "Muévete con las flechas; Enter abre la pestaña elegida. Pulsa → dos veces."
+ },
+ "onbTypeTitle": {
+  "message": "Encuentra cualquier pestaña escribiendo."
+ },
+ "onbTypeBody": {
+  "message": "No hace falta hacer clic en el cuadro: solo escribe. Prueba «$1», de una de tus pestañas."
+ },
+ "onbWinTitle": {
+  "message": "Todas las ventanas, a la izquierda."
+ },
+ "onbWinBody": {
+  "message": "Haz clic en una ventana para ver solo sus pestañas."
+ },
+ "onbCapTitle": {
+  "message": "Algunas pestañas aún no tienen imagen."
+ },
+ "onbCapBody": {
+  "message": "Chrome solo deja a Tabatha fotografiar una pestaña mientras está en pantalla. ¿Las hago ahora? Tarda alrededor de $1."
+ },
+ "onbTapTitle": {
+  "message": "Un truco más: de vuelta en un parpadeo."
+ },
+ "onbTapBody": {
+  "message": "Mantén $1 y pulsa Q dos veces, rápido. Saltas a la pestaña en la que estabas antes."
+ },
+ "onbTapAgain": {
+  "message": "¡Otra vez, rápido!"
+ },
+ "onbTapFaster": {
+  "message": "Un poco más rápido: mantén $1 y luego Q Q."
+ },
+ "onbTapGot": {
+  "message": "¡Eso es!"
+ },
+ "onbBackTitle": {
+  "message": "Ahora otra vez, para volver enseguida."
+ },
+ "onbBackBody": {
+  "message": "Las mismas teclas: mantén $1 y pulsa Q dos veces."
+ },
+ "onbEndTitle": {
+  "message": "Eso es el doble toque."
+ },
+ "onbEndBody": {
+  "message": "Desde cualquier página, mantén $1 y pulsa Q dos veces: vuelves a la pestaña que acabas de dejar, y Tabatha ni se muestra. Fin del recorrido."
+ },
+ "onbEndSay": {
+  "message": "Listo."
+ },
+ "walkTapTitle": {
+  "message": "De vuelta en un parpadeo."
+ },
+ "walkTapBody": {
+  "message": "Mantén $1 y pulsa Q dos veces, rápido: vuelves a la pestaña que acabas de dejar. Si pulsas Q despacio, Tabatha recorre las pestañas, como siempre."
+ },
+ "walkTapGot": {
+  "message": "Eso es. Desde cualquier página, te lleva de vuelta al instante."
+ },
+ "walkWebTitle": {
+  "message": "Busca en la web desde aquí."
+ },
+ "walkWebBody": {
+  "message": "Escribe lo que sea. Si ninguna pestaña coincide, Enter busca en la web con el buscador de Chrome; Shift+Enter lo hace en cualquier momento. Una dirección se abre directamente."
+ },
+ "walkFiltTitle": {
+  "message": "Los filtros, en un solo sitio."
+ },
+ "walkFiltBody": {
+  "message": "«Sin usar desde hace 7+ días» encuentra las pestañas olvidadas. Márcalas y ciérralas juntas."
+ },
+ "walkRestoreTitle": {
+  "message": "¿Se cerró Chrome? Recupera tus ventanas."
+ },
+ "walkRestoreBody": {
+  "message": "Si Chrome arranca sin tus ventanas, Tabatha ofrece traerlas de vuelta, dormidas, para que nada cargue a la vez. Las ventanas que cierras están a la izquierda, en «Ventanas cerradas». Puedes desactivar la oferta en Ajustes."
  }
 }

@@ -1471,5 +1471,95 @@
  },
  "cwRestoring": {
   "message": "Bringing back $1: $2 (asleep)"
+ },
+ "onbSkip": {
+  "message": "Skip the tour"
+ },
+ "onbYourTurn": {
+  "message": "Your turn."
+ },
+ "onbYourCall": {
+  "message": "Your call."
+ },
+ "onbArrowsTitle": {
+  "message": "All your tabs, with a picture of each."
+ },
+ "onbArrowsBody": {
+  "message": "Move with the arrow keys; Enter opens the tab you picked. Press → twice."
+ },
+ "onbTypeTitle": {
+  "message": "Find any tab by typing."
+ },
+ "onbTypeBody": {
+  "message": "No need to click the box: just type. Try “$1”, from one of your tabs."
+ },
+ "onbWinTitle": {
+  "message": "Every window, on the left."
+ },
+ "onbWinBody": {
+  "message": "Click a window to see only its tabs."
+ },
+ "onbCapTitle": {
+  "message": "Some tabs have no picture yet."
+ },
+ "onbCapBody": {
+  "message": "Chrome only lets Tabatha photograph a tab while it’s on screen. Shall I take them now? It takes about $1."
+ },
+ "onbTapTitle": {
+  "message": "One more trick: back in a blink."
+ },
+ "onbTapBody": {
+  "message": "Hold $1 and tap Q twice, fast. You jump to the tab you were on before."
+ },
+ "onbTapAgain": {
+  "message": "And again, quickly!"
+ },
+ "onbTapFaster": {
+  "message": "A bit faster: hold $1, then Q Q."
+ },
+ "onbTapGot": {
+  "message": "That’s it!"
+ },
+ "onbBackTitle": {
+  "message": "Now do it again to come straight back."
+ },
+ "onbBackBody": {
+  "message": "Same keys: hold $1 and tap Q twice."
+ },
+ "onbEndTitle": {
+  "message": "That’s the double tap."
+ },
+ "onbEndBody": {
+  "message": "From any page, hold $1 and tap Q twice: you’re back on the tab you just left, and Tabatha doesn’t even show. That’s the tour."
+ },
+ "onbEndSay": {
+  "message": "You’re set."
+ },
+ "walkTapTitle": {
+  "message": "Jump back in a blink."
+ },
+ "walkTapBody": {
+  "message": "Hold $1 and tap Q twice, fast: you’re back on the tab you just left. Tap Q slowly and Tabatha cycles, as always."
+ },
+ "walkTapGot": {
+  "message": "That’s it. From any page, it takes you straight back."
+ },
+ "walkWebTitle": {
+  "message": "Search the web from here."
+ },
+ "walkWebBody": {
+  "message": "Type anything. When no tab matches, Enter searches the web with your Chrome search engine; Shift+Enter does it any time. An address opens straight away."
+ },
+ "walkFiltTitle": {
+  "message": "Filters, in one place."
+ },
+ "walkFiltBody": {
+  "message": "“Not used in 7+ days” finds the tabs you forgot about. Tick them and close them together."
+ },
+ "walkRestoreTitle": {
+  "message": "Chrome closed? Get your windows back."
+ },
+ "walkRestoreBody": {
+  "message": "When Chrome starts without your windows, Tabatha offers to bring them back, asleep, so nothing loads at once. Windows you close are on the left, under “Closed windows”. Settings can turn the offer off."
  }
 }
