@@ -18,7 +18,7 @@
 //   - all page-provided text (titles, URLs) is rendered with textContent.
 
 import { MSG, KEY, FRAME_MSG, LIMITS, COFFEE_URL, REVIEW_URL, feedbackUrl, HELP_URL, SHOW_COFFEE, SHOW_PRO, siteUrl } from './lib/constants.js';
-import { ybit } from './lib/ybit.js';
+import { ybit, icon as offerIcon } from './lib/ybit.js';
 import { getNoCapture, getMru, getPreviews, getClosedLog, getSlept, consumeLaunch, updateReview, getOnboard, updateOnboard, getCaptureNote, getStars, toggleStar, getView, updateView, setResume, takeResume, getPrefs, updatePrefs, getWnFrom, clearWnFrom, peekSwept, clearSwept, getWinNames, setWinName, markOwnOpen, getPromo, updatePromo, TOUR_STEPS } from './lib/store.js';
 import { cycleVerdict, hiddenTooLong } from './lib/stale.js';
 import { reviewPrompt, dayOf } from './lib/review.js';
@@ -30,8 +30,8 @@ import { looksLikeAddress, addressUrl, isEmptyTab } from './lib/websearch.js';
 import { pro, planInfo, limits } from './lib/plan.js';
 import { getPrevSession, getClosedWins, missingWindows, openKeysOf, isBack, tabCount, winKey, getPastSessions } from './lib/session.js';
 import { staleTabs } from './lib/filters.js';
-import { proTag, proLink, priceTag, peekIcon, upgradeBtn } from './lib/promo.js';
-import { mentionAllowed, withMention, withPeek, peekDue } from './lib/promo-rules.js';
+import { proTag, proLink, priceTag, peekIcon, upgradeBtn, freeNote } from './lib/promo.js';
+import { mentionAllowed, withMention, withPeek, peekDue, stepDue, withStepShown, withQuiet } from './lib/promo-rules.js';
 import { peek as peekSprite } from './lib/ybit.js';
 
 let CTX = null; // set once the launch token has been verified (see boot)
@@ -2359,7 +2359,7 @@ function tourStep(i) {
     row.append(button(t('tellMe'), '', async () => { await updateOnboard({ tour: true, flyout: true }).catch(() => {}); clearWnFrom().catch(() => {}); openUrl(feedbackUrl()); }));
   if (tourAt > 0) row.append(button(t('back'), 'quiet', () => tourStep(tourAt - 1)));
   if (!last) row.append(button(t('skip'), 'quiet', endTour));
-  row.append(button(t(last ? 'done' : 'next'), step.play ? 'quiet' : 'primary', () => (last ? endTour() : tourStep(tourAt + 1))));
+  row.append(button(t(last ? 'done' : 'next'), step.play ? 'quiet' : 'primary', () => (last ? endTour({ pro: true }) : tourStep(tourAt + 1))));
   const title = h('h3', '', step.title());
   title.id = 'dlg-title';
   if (step.mark) title.append(h('span', 'mark', t(step.mark)));
@@ -2373,7 +2373,7 @@ function tourStep(i) {
     const at = tourAt;
     Object.assign(tapCard, { say: bubble, onDone: () => {
       bubble.textContent = t('walkTapGot');
-      setTimeout(() => { if (state.modal === 'tour' && tourAt === at) (at === TOUR.length - 1 ? endTour() : tourStep(at + 1)); }, 1500);
+      setTimeout(() => { if (state.modal === 'tour' && tourAt === at) (at === TOUR.length - 1 ? endTour({ pro: true }) : tourStep(at + 1)); }, 1500);
     } });
   }
   showDialog('tour', [num, title, ...body, says, row]);
@@ -2406,11 +2406,64 @@ function placeTour(target) {
   d.style.setProperty('--ax', clamp(r.left + r.width / 2 - parseFloat(d.style.left), 48, w - 18) + 'px');
   d.style.setProperty('--ay', clamp(r.top + r.height / 2 - parseFloat(d.style.top), 48, h - 18) + 'px'); // below the step number in the corner
 }
-function endTour() {
+// `pro`: the walkthrough was gone through to its end (Done), so a Free user meets the Pro step now, once.
+function endTour({ pro = false } = {}) {
   updateOnboard({ tour: true, flyout: true }).catch(() => {});
   clearWnFrom().catch(() => {}); // seen: the walkthrough for this update is done
   closeDialog();
   el.pro.hidden = !SHOW_PRO;
+  if (pro) maybeProStep();
+}
+
+// ---- The Pro step (1.3.7 part L): once in a user's life, Free only, at the end of the first-run tour or of an update
+// walkthrough gone through to its end (Done). What Pro adds, the early-bird price, and a promise that what is free stays free.
+// "Not right now" (or Esc) closes it, points at the Pro button, and keeps Pro quiet for 14 days. Every Get Pro opens the site.
+const PRO_OFFERS = [['memory', 'psMemT', 'psMemS'], ['windows', 'psWinT', 'psWinS'], ['bin', 'psBinT', 'psBinS'], ['spaces', 'psSpaceT', 'psSpaceS']];
+// True when the step is on screen (the first-run tour then leaves Tabatha open behind it: the pointer needs the Pro button).
+async function maybeProStep() {
+  const p = await getPromo().catch(() => null);
+  if (state.done || state.proOn || !p || !stepDue(p) || state.modal) return false;
+  updatePromo((x) => withStepShown(x)).catch(() => {}); // shown: never again, whatever the answer
+  const yb = h('span', 'psyb');
+  yb.append(peekSprite(false, 3));
+  const grid = h('div', 'offers');
+  PRO_OFFERS.forEach(([ic, tt, ss], i) => {
+    const o = h('div', 'offer'); o.style.setProperty('--i', i);
+    const io = h('span', 'oic'); io.append(offerIcon(ic, 3));
+    const tx = h('div'); tx.append(h('b', '', t(tt)), h('span', '', t(ss)));
+    o.append(io, tx); grid.append(o);
+  });
+  const more = h('button', 'offer more'); more.type = 'button'; more.style.setProperty('--i', 4);
+  more.append(h('b', '', t('psMoreT')), h('span', '', t('psMoreS')));
+  more.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) goPro('pro-step'); });
+  grid.append(more);
+  const price = priceTag({ big: true, action: upgradeBtn(t('getPro'), () => goPro('pro-step')) });
+  const later = button(t('psLater'), '', proLater);
+  const title = h('h3', '', t('psTitle'));
+  title.id = 'dlg-title';
+  showDialog('prostep', [yb, h('p', 'kicker', t('psKicker')), title, h('p', 'lead', t('psLead')), grid, price, freeNote(later)]);
+  el.modal.classList.add('tour');
+  el.dialog.classList.add('manual', 'prostep');
+  return true;
+}
+function proLater() {
+  closeDialog();
+  updatePromo((x) => withQuiet(x)).catch(() => {});
+  pointAtPro();
+}
+// A pointer under the top Pro button, for three seconds: where Pro lives from now on.
+function pointAtPro() {
+  const b = el.pro;
+  if (b.hidden) return;
+  const r = b.getBoundingClientRect();
+  const tip = h('div', 'pointer');
+  tip.append(h('span', 'arr', '↑'), h('span', '', t('psPointer')));
+  tip.style.left = (r.left + r.width / 2) + 'px';
+  tip.style.top = (r.bottom + 10) + 'px';
+  document.body.append(tip);
+  b.classList.add('ring');
+  setTimeout(() => { tip.classList.add('out'); b.classList.remove('ring'); }, 3200);
+  setTimeout(() => tip.remove(), 3600);
 }
 
 // ---- The first-run tour (1.3.7 part K). Five small tasks, each done by doing it, on a card that leaves the switcher
@@ -2600,7 +2653,9 @@ function tourOver({ skipped = false } = {}) {
   el.dialog.classList.remove('onbstep', 'placed');
   closeDialog();
   el.pro.hidden = !SHOW_PRO;
-  if (!skipped) finish('cancel');
+  if (skipped) return;
+  // Done: a Free user meets the Pro step first (once) and Tabatha stays open behind it; with none to show, Tabatha closes.
+  maybeProStep().then((shown) => { if (!shown) finish('cancel'); }).catch(() => finish('cancel'));
 }
 // What the user does in the switcher that a task waits for.
 function onbWatchKey(e) {
@@ -3065,7 +3120,7 @@ async function firstRun() {
 // While a dialog is open it takes the keyboard: Esc closes it, the tour has arrow keys,
 // everything else (Tab, Enter, typing in the feedback box) works on the dialog itself.
 function dialogKey(e) {
-  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return state.modal === 'tour' ? endTour() : state.modal === 'cap' ? state.capLater() : state.modal === 'restore' ? finish('cancel') : askLater(); }
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return state.modal === 'tour' ? endTour() : state.modal === 'prostep' ? proLater() : state.modal === 'cap' ? state.capLater() : state.modal === 'restore' ? finish('cancel') : askLater(); }
   if (tapCard && e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyQ') { e.preventDefault(); if (!e.repeat) tapPress(); return; } // the played step
   if (state.modal === 'tour' && !e.altKey && !e.ctrlKey && !e.metaKey) {
     if (e.key === 'ArrowRight') { e.preventDefault(); tourAt < TOUR.length - 1 ? tourStep(tourAt + 1) : endTour(); }
