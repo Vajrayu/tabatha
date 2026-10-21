@@ -29,7 +29,10 @@ import { runSweep, cancelSweep, isSweeping, sweepJobs } from './lib/sweep.js';
 import { scheduleCapture, cancelCapture, captureWindow } from './lib/capture.js';
 import { isOwnUrl, normalizeUrl } from './lib/ext.js';
 import { injectDupeNote } from './lib/dupenote.js';
-import { planInfo, saveLicence, clearLicence } from './lib/plan.js';
+import { planInfo, saveLicence, clearLicence, limits } from './lib/plan.js';
+import { snapshotOf, getLastSession, setLastSession, getPrevSession, rotateSession, holdSnapshots, releaseSnapshots, snapshotState,
+  missingWindows, openKeysOf, getClosedWins, addClosedWins, removeClosedWins, winKey } from './lib/session.js';
+import { restoreWindows } from './lib/restore.js';
 import { peekRows, PALETTE } from './lib/ybit.js';
 
 // With use_dynamic_url this is a per-session random origin, so pages can't
@@ -184,7 +187,7 @@ chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
 });
 chrome.tabs.onAttached.addListener(groupsChanged);
 chrome.tabs.onDetached.addListener(groupsChanged);
-chrome.windows.onRemoved.addListener((windowId) => { updateBadge(); steps.delete(windowId); });
+chrome.windows.onRemoved.addListener((windowId) => { updateBadge(); steps.delete(windowId); windowClosed(windowId).catch(() => {}); });
 chrome.tabs.onMoved.addListener(groupsChanged);
 
 // Previews are keyed by URL, so a closed or replaced tab keeps its preview
@@ -207,6 +210,70 @@ chrome.tabs.onReplaced.addListener((addedId, removedId) => {
   moveDiscarded(removedId, addedId).catch(() => {});
   chrome.tabs.get(addedId).then((t) => rememberTab(t)).catch(() => {});
 });
+
+// ------------------------------------------------------------- bringing windows back (1.3.7)
+// The open windows are written down (lastSession) at most every 3 s after a change, so after a restart Tabatha knows
+// what Chrome had. After a window closes the next write waits 10 s: when Chrome quits, its windows close one by one and
+// the worker stops before that write, so the session on disk is the one Chrome had open. A write that finds no window
+// at all keeps the old one (Chrome closing, or running without windows on a Mac).
+const bootId = async () => { await ensureBoot().catch(() => {}); return (await chrome.storage.session.get(KEY.BOOT_AT))[KEY.BOOT_AT] || 1; };
+let snapTimer = null;
+let snapDue = 0;
+function queueSnapshot(ms = LIMITS.SNAPSHOT_MS) {
+  const due = Date.now() + ms;
+  if (snapTimer && snapDue >= due) return; // one is coming anyway (a later one, after a window closed, stays later)
+  clearTimeout(snapTimer);
+  snapDue = due;
+  snapTimer = setTimeout(() => { snapTimer = null; writeSnapshot().catch(() => {}); }, ms);
+}
+async function writeSnapshot() {
+  const st = await snapshotState();
+  if (st === 'held') return queueSnapshot(LIMITS.SNAPSHOT_MS * 2); // Chrome is still putting the last session back
+  if (st === 'due') { // the start-up check never ran (Chrome had no focus): note what didn't come back, then write
+    const tabs = await chrome.tabs.query({ windowType: 'normal' }).catch(() => []);
+    await settleStartup(missingWindows(await getPrevSession().catch(() => []), openKeysOf(tabs)));
+    return;
+  }
+  const wins = await chrome.windows.getAll({ populate: true, windowTypes: ['normal'] });
+  if (!wins.some((w) => !w.incognito)) return;
+  const groups = new Map();
+  if (hasGroupsApi()) for (const g of await chrome.tabGroups.query({}).catch(() => [])) groups.set(g.id, g);
+  const focused = await chrome.windows.getLastFocused().then((w) => w.id).catch(() => null);
+  await setLastSession(snapshotOf(wins, { boot: await bootId(), groups, focused }));
+}
+// A window closed: keep it (as last written down) in the closed-windows list. Not while the start-up check holds
+// snapshots: then lastSession is not this session's yet.
+async function windowClosed(id) {
+  if ((await snapshotState()) !== 'free') return;
+  const w = (await getLastSession()).find((x) => x.wid === id);
+  if (w) await addClosedWins([w], (await limits()).closedDays);
+  queueSnapshot(LIMITS.SNAPSHOT_CLOSE_MS);
+}
+chrome.tabs.onCreated.addListener(() => queueSnapshot());
+chrome.tabs.onUpdated.addListener((tabId, info) => { if (info.url || info.title || info.pinned !== undefined || info.groupId !== undefined) queueSnapshot(); });
+chrome.tabs.onRemoved.addListener((tabId, info) => queueSnapshot(info && info.isWindowClosing ? LIMITS.SNAPSHOT_CLOSE_MS : LIMITS.SNAPSHOT_MS));
+for (const ev of [chrome.tabs.onMoved, chrome.tabs.onAttached, chrome.tabs.onDetached, chrome.tabs.onActivated, chrome.windows.onCreated]) ev.addListener(() => queueSnapshot());
+
+// Bring back windows the switcher asked for: from the last session (the restore card) or the closed-windows list. Only
+// keys come from the switcher (and, with Pro, which tabs); the windows themselves are read here. Brought-back windows
+// leave the closed-windows list.
+async function restoreAsked(asks) {
+  const days = (await limits()).closedDays;
+  const pool = new Map([...(await getPrevSession()), ...(await getClosedWins(days))].map((w) => [winKey(w), w]));
+  const proOn = (await planInfo()).pro;
+  const wins = [];
+  for (const a of asks.slice(0, 100)) {
+    const w = a && typeof a.key === 'string' && pool.get(a.key);
+    if (!w) continue;
+    const pick = proOn && Array.isArray(a.pick) ? [...new Set(a.pick.filter((i) => Number.isInteger(i) && i >= 0 && i < w.tabs.length))] : null;
+    wins.push(pick ? { ...w, pick } : w);
+  }
+  const say = (done, total) => chrome.runtime.sendMessage({ type: MSG.RESTORE_PROGRESS, done, total }).catch(() => {});
+  const r = await restoreWindows(wins, { onProgress: say });
+  await removeClosedWins(wins.map(winKey), days).catch(() => {});
+  queueSnapshot();
+  return r;
+}
 
 // ------------------------------------------------------------- the "use Alt+Q" nudge
 // Chrome never tells extensions about Ctrl+Tab / Ctrl+PgDn. What it looks like from here: several
@@ -335,14 +402,19 @@ async function setup({ fresh = false } = {}) {
   await seedMru(active.map((t) => t.id));
   const [focused] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   if (focused) scheduleCapture(focused.windowId, 200);
+  queueSnapshot(); // held at start-up until Chrome has put the last session back
 }
 
 chrome.runtime.onStartup.addListener(async () => {
   await markBoot().catch(() => {}); // start of a browser session: tab ids and the "slept" list are new
+  // The windows written down last time become prevSession before anything of this session is written. Until the
+  // start-up check below has seen what Chrome put back, no snapshot is written (a half-restored Chrome would overwrite
+  // the real last session if Chrome quit again now).
+  await holdSnapshots(Date.now() + LIMITS.SNAP_HOLD_MS).catch(() => {});
+  await rotateSession(await bootId()).catch(() => {});
   await setup();
-  // Settings → "Open Tabatha when Chrome starts": once Chrome has put the tabs back, show them all.
-  const prefs = await getPrefs().catch(() => ({ startup: false }));
-  if (prefs.startup) setTimeout(() => startupOpen().catch(() => {}), LIMITS.STARTUP_OPEN_MS);
+  // Once Chrome has put the tabs back: offer the windows it didn't, or (Settings) show them all.
+  setTimeout(() => startupOpen().catch(() => {}), LIMITS.STARTUP_OPEN_MS);
 });
 
 // The start-up open (1.3.6). After a cold boot Chrome often starts without focus (the user is elsewhere): a switcher
@@ -352,12 +424,53 @@ chrome.runtime.onStartup.addListener(async () => {
 // runs with no window (macOS).
 async function startupOpen() {
   await clearStartupWait().catch(() => {});
-  if (await openedSinceBoot()) return;
   const wins = await chrome.windows.getAll({ windowTypes: ['normal'] }).catch(() => []);
-  if (!wins.length) return;
+  if (!wins.length) return; // no window (macOS): the snapshot hold runs out and the next snapshot settles (writeSnapshot)
   const w = await chrome.windows.getLastFocused().catch(() => null);
-  if (w && w.focused && w.type === 'normal') return trigger(1, null, 'startup');
+  if (w && w.focused && w.type === 'normal') return startupGo();
   await setStartupWait(Date.now() + LIMITS.STARTUP_FOCUS_WAIT_MS);
+}
+
+// Chrome has focus. Give it up to 20 s to put its own windows back (a window counts as back at 60% of its pages), then:
+// windows missing → the restore card, alone over the page (Settings → "Offer to bring back windows after a restart");
+// nothing missing → the start-up switcher (Settings → "Open Tabatha when Chrome starts"). Not if the user opened
+// Tabatha meanwhile. Either way the missing windows go into the closed-windows list, and snapshots start again.
+let startupGoing = false;
+async function startupGo() {
+  if (startupGoing) return; // a second focus change while this one waits
+  startupGoing = true;
+  try { await startupDecide(); } finally { startupGoing = false; }
+}
+async function startupDecide() {
+  const prefs = await getPrefs().catch(() => ({ startup: false, restoreOffer: true }));
+  const prev = await getPrevSession().catch(() => []);
+  const now = prefs.startup && (!prefs.restoreOffer || !prev.length) && !(await openedSinceBoot()); // no card can come: don't wait
+  if (now) trigger(1, null, 'startup');
+  const missing = await waitForChrome(prev);
+  await settleStartup(missing);
+  if (now || await openedSinceBoot()) return;
+  if (missing.length && prefs.restoreOffer) return trigger(1, null, 'restore');
+  if (prefs.startup) trigger(1, null, 'startup');
+}
+// The windows of `prev` that are still not back after Chrome has had RESTORE_WAIT_MS (or [] as soon as all are).
+async function waitForChrome(prev) {
+  const until = Date.now() + LIMITS.RESTORE_WAIT_MS;
+  let missing = prev;
+  while (prev.length) {
+    const tabs = await chrome.tabs.query({ windowType: 'normal' }).catch(() => []);
+    missing = missingWindows(prev, openKeysOf(tabs));
+    if (!missing.length || Date.now() >= until) break;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return missing;
+}
+// Note the windows that didn't come back (they closed when Chrome did) and let snapshots be written again.
+async function settleStartup(missing) {
+  if (missing.length) await addClosedWins(missing.map((w) => ({ ...w, closedAt: w.t })), (await limits()).closedDays).catch(() => {});
+  await releaseSnapshots().catch(() => {});
+  clearTimeout(snapTimer); // the retry a held snapshot left behind: write now instead
+  snapTimer = null;
+  queueSnapshot(0);
 }
 // Top level, so the focus change wakes a stopped worker.
 chrome.windows.onFocusChanged.addListener(async (windowId) => {
@@ -369,8 +482,7 @@ chrome.windows.onFocusChanged.addListener(async (windowId) => {
     const w = await chrome.windows.get(windowId);
     if (w.type !== 'normal') return; // a popup (Tabatha's own, an app): keep waiting for Chrome itself
     await clearStartupWait();
-    if (await openedSinceBoot()) return;
-    trigger(1, null, 'startup');
+    startupGo().catch(() => {});
   } catch {}
 });
 chrome.runtime.onInstalled.addListener(async (details) => {
@@ -786,13 +898,17 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       opening = null;
       clearOverlayTab();
       if (sender.tab && sender.tab.url) addCovered(originOf(sender.tab.url)).catch(() => {});
-      const ctx = { src: msg.src, win: msg.win, dir: msg.dir === -1 ? -1 : 1, via: 'key', state: WINDOW_STATES.includes(msg.state) ? msg.state : 'normal' };
+      const ctx = { src: msg.src, win: msg.win, dir: msg.dir === -1 ? -1 : 1, via: msg.via === 'restore' ? 'restore' : 'key', state: WINDOW_STATES.includes(msg.state) ? msg.state : 'normal' };
       (async () => {
         const w = await chrome.windows.get(msg.win).catch(() => ({}));
         await openPopupWindow(w, await createLaunch({ ...ctx, mode: 'window' }));
       })().catch(() => {});
       return;
     }
+    case MSG.RESTORE:
+      if (!fromSwitcher(sender) || !Array.isArray(msg.wins)) return;
+      restoreAsked(msg.wins).then((r) => respond({ ok: true, windows: r.windows, tabs: r.tabs }), () => respond({ ok: false }));
+      return true;
     case MSG.CLOSE_HERE: {
       // The switcher's own tab is being closed: close the tabs, show the tab next to it, open Tabatha there.
       if (!fromSwitcher(sender) || !Array.isArray(msg.tabIds)) return;
