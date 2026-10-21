@@ -520,5 +520,20 @@ export default {
 "walkFiltTitle": "Filters, in one place.",
 "walkFiltBody": "“Not used in 7+ days” finds the tabs you forgot about. Tick them and close them together.",
 "walkRestoreTitle": "Chrome closed? Get your windows back.",
-"walkRestoreBody": "When Chrome starts without your windows, Tabatha offers to bring them back, asleep, so nothing loads at once. Windows you close are on the left, under “Closed windows”. Settings can turn the offer off."
+"walkRestoreBody": "When Chrome starts without your windows, Tabatha offers to bring them back, asleep, so nothing loads at once. Windows you close are on the left, under “Closed windows”. Settings can turn the offer off.",
+"psKicker": "TABATHA PRO",
+"psTitle": "Never lose a tab again.",
+"psLead": "Chrome forgets what you closed. Pro remembers it for 90 days, and keeps getting better.",
+"psMemT": "Find that tab from last month",
+"psMemS": "Everything you closed stays searchable for 90 days. Free keeps a week.",
+"psWinT": "Close Chrome without fear",
+"psWinS": "Every window you closed comes back, tab for tab, even weeks later.",
+"psBinT": "Tidy up, guilt-free",
+"psBinS": "Park tabs you might need. They clear themselves away when you don’t. Coming in November.",
+"psSpaceT": "One browser per project",
+"psSpaceS": "Work, research, the weekend trip: swap your whole set of tabs in a moment. Coming soon.",
+"psMoreT": "And it keeps growing →",
+"psMoreS": "Search inside pages, tidy-up rules, focus mode and more. See everything on viewtabatha.com",
+"psLater": "Not right now",
+"psPointer": "Whenever you’re ready, Pro lives here."
 };

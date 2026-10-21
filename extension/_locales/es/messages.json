@@ -1561,5 +1561,50 @@
  },
  "walkRestoreBody": {
   "message": "Si Chrome arranca sin tus ventanas, Tabatha ofrece traerlas de vuelta, dormidas, para que nada cargue a la vez. Las ventanas que cierras están a la izquierda, en «Ventanas cerradas». Puedes desactivar la oferta en Ajustes."
+ },
+ "psKicker": {
+  "message": "TABATHA PRO"
+ },
+ "psTitle": {
+  "message": "Nunca más pierdas una pestaña."
+ },
+ "psLead": {
+  "message": "Chrome olvida lo que cerraste. Pro lo recuerda 90 días, y sigue mejorando."
+ },
+ "psMemT": {
+  "message": "Encuentra esa pestaña del mes pasado"
+ },
+ "psMemS": {
+  "message": "Todo lo que cerraste se puede buscar durante 90 días. Free guarda una semana."
+ },
+ "psWinT": {
+  "message": "Cierra Chrome sin miedo"
+ },
+ "psWinS": {
+  "message": "Cada ventana que cerraste vuelve, pestaña por pestaña, incluso semanas después."
+ },
+ "psBinT": {
+  "message": "Ordena sin remordimientos"
+ },
+ "psBinS": {
+  "message": "Aparta las pestañas que quizá necesites. Si no, se van solas. Llega en noviembre."
+ },
+ "psSpaceT": {
+  "message": "Un navegador por proyecto"
+ },
+ "psSpaceS": {
+  "message": "Trabajo, investigación, el viaje del fin de semana: cambia todo tu conjunto de pestañas en un momento. Pronto."
+ },
+ "psMoreT": {
+  "message": "Y sigue creciendo →"
+ },
+ "psMoreS": {
+  "message": "Búsqueda dentro de las páginas, reglas de limpieza, modo concentración y más. Míralo todo en viewtabatha.com"
+ },
+ "psLater": {
+  "message": "Ahora no"
+ },
+ "psPointer": {
+  "message": "Cuando quieras, Pro vive aquí."
  }
 }

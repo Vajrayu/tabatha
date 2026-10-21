@@ -520,5 +520,20 @@ export default {
 "walkFiltTitle": "Los filtros, en un solo sitio.",
 "walkFiltBody": "«Sin usar desde hace 7+ días» encuentra las pestañas olvidadas. Márcalas y ciérralas juntas.",
 "walkRestoreTitle": "¿Se cerró Chrome? Recupera tus ventanas.",
-"walkRestoreBody": "Si Chrome arranca sin tus ventanas, Tabatha ofrece traerlas de vuelta, dormidas, para que nada cargue a la vez. Las ventanas que cierras están a la izquierda, en «Ventanas cerradas». Puedes desactivar la oferta en Ajustes."
+"walkRestoreBody": "Si Chrome arranca sin tus ventanas, Tabatha ofrece traerlas de vuelta, dormidas, para que nada cargue a la vez. Las ventanas que cierras están a la izquierda, en «Ventanas cerradas». Puedes desactivar la oferta en Ajustes.",
+"psKicker": "TABATHA PRO",
+"psTitle": "Nunca más pierdas una pestaña.",
+"psLead": "Chrome olvida lo que cerraste. Pro lo recuerda 90 días, y sigue mejorando.",
+"psMemT": "Encuentra esa pestaña del mes pasado",
+"psMemS": "Todo lo que cerraste se puede buscar durante 90 días. Free guarda una semana.",
+"psWinT": "Cierra Chrome sin miedo",
+"psWinS": "Cada ventana que cerraste vuelve, pestaña por pestaña, incluso semanas después.",
+"psBinT": "Ordena sin remordimientos",
+"psBinS": "Aparta las pestañas que quizá necesites. Si no, se van solas. Llega en noviembre.",
+"psSpaceT": "Un navegador por proyecto",
+"psSpaceS": "Trabajo, investigación, el viaje del fin de semana: cambia todo tu conjunto de pestañas en un momento. Pronto.",
+"psMoreT": "Y sigue creciendo →",
+"psMoreS": "Búsqueda dentro de las páginas, reglas de limpieza, modo concentración y más. Míralo todo en viewtabatha.com",
+"psLater": "Ahora no",
+"psPointer": "Cuando quieras, Pro vive aquí."
 };

@@ -1561,5 +1561,50 @@
  },
  "walkRestoreBody": {
   "message": "When Chrome starts without your windows, Tabatha offers to bring them back, asleep, so nothing loads at once. Windows you close are on the left, under “Closed windows”. Settings can turn the offer off."
+ },
+ "psKicker": {
+  "message": "TABATHA PRO"
+ },
+ "psTitle": {
+  "message": "Never lose a tab again."
+ },
+ "psLead": {
+  "message": "Chrome forgets what you closed. Pro remembers it for 90 days, and keeps getting better."
+ },
+ "psMemT": {
+  "message": "Find that tab from last month"
+ },
+ "psMemS": {
+  "message": "Everything you closed stays searchable for 90 days. Free keeps a week."
+ },
+ "psWinT": {
+  "message": "Close Chrome without fear"
+ },
+ "psWinS": {
+  "message": "Every window you closed comes back, tab for tab, even weeks later."
+ },
+ "psBinT": {
+  "message": "Tidy up, guilt-free"
+ },
+ "psBinS": {
+  "message": "Park tabs you might need. They clear themselves away when you don’t. Coming in November."
+ },
+ "psSpaceT": {
+  "message": "One browser per project"
+ },
+ "psSpaceS": {
+  "message": "Work, research, the weekend trip: swap your whole set of tabs in a moment. Coming soon."
+ },
+ "psMoreT": {
+  "message": "And it keeps growing →"
+ },
+ "psMoreS": {
+  "message": "Search inside pages, tidy-up rules, focus mode and more. See everything on viewtabatha.com"
+ },
+ "psLater": {
+  "message": "Not right now"
+ },
+ "psPointer": {
+  "message": "Whenever you’re ready, Pro lives here."
  }
 }
