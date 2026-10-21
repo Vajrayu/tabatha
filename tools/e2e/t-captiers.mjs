@@ -1,4 +1,4 @@
-// 1.3.5 (part C): the capture card changes with the tab count (the table in the plan), with real tabs: 5, 20 in one
+// 1.3.5 (part C): the capture card changes with the tab count (1.3.7: shown to updaters; new installs get it as a tour task) (the table in the plan), with real tabs: 5, 20 in one
 // window, 30, 80, 180 and 500 (in two windows). The time is about 0.6 s a tab, rounded to something human. Above
 // 100 tabs the default is "Your 50 most recent", which runs only those 50; Stop ends early and Tabatha says how
 // many it got. The card also reads right in Russian and Spanish. The heading counts ALL open tabs and windows (read live
@@ -21,12 +21,12 @@ const add = (n, win) => ev(async ({ n, win, port }) => {
 const fresh = () => ev(async () => {
   const all = await chrome.storage.local.get(null);
   await chrome.storage.local.remove(Object.keys(all).filter((k) => k.startsWith('pv:') || k === 'pvidx'));
-  await chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: false, cap: '' } });
+  await chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: true, cap: '' }, wnFrom: '1.3.6' }); // an updater with most previews missing (a new install meets this card as a tour task: t-tour)
 });
 const lang = (l) => ev((l) => chrome.storage.local.get('prefs').then((o) => chrome.storage.local.set({ prefs: { ...(o.prefs || {}), lang: l } })), l);
 const t0 = Date.now(); const dbg = (x) => { if (process.env.DBG) console.log('  ..', ((Date.now() - t0) / 1000).toFixed(1), x); };
 const within = (p, ms = 4000) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
-// Opens Tabatha as a new install would and reads the card; leaves it open.
+// Opens Tabatha as an updater whose tabs mostly have no preview and reads the card; leaves it open.
 async function card() {
   dbg('fresh'); await fresh(); dbg('front');
   await a.bringToFront(); await a.waitForTimeout(300);
@@ -108,5 +108,5 @@ await a.waitForTimeout(500);
 const toast = back ? await within(f().evaluate(() => document.getElementById('toast').textContent)) : null;
 const m = /^Done: (\d+) previews?\.$/.exec(String(toast));
 T.log('Stop ends early; Tabatha reopens with "Done: N previews."', !!m && +m[1] > 0 && +m[1] < 50, String(toast));
-T.log('…then the walkthrough', /^Press (Alt|Option)\+Q/.test(String(await within(f().evaluate(() => document.getElementById('dlg-title') && document.getElementById('dlg-title').textContent))).trim()));
+T.log('…then the walkthrough', /^Jump back in a blink/.test(String(await within(f().evaluate(() => document.getElementById('dlg-title') && document.getElementById('dlg-title').textContent))).trim()));
 await T.close();

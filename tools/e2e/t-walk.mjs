@@ -1,8 +1,10 @@
-// 1.3.5 (part D), 1.3.6: one walkthrough, built from the current interface. An update from V shows only the steps newer
-// than V, marked New / Moved / Changed, then "Also fixed since you last looked" (at most 6 lines + "and N more").
+// 1.3.5 (part D), 1.3.6, 1.3.7: one walkthrough for updaters, built from the current interface. An update from V shows only
+// the steps newer than V, marked New / Moved / Changed, then "Also fixed since you last looked" (at most 6 lines + "and N
+// more"), listing only fixes of bugs the user's version had (each fix knows the version its bug first shipped in). 1.3.7's
+// first step is played: it waits for Alt+Q Q, then moves on by itself.
 // Several updates before Tabatha is opened keep the oldest version they came from. A step whose when() is false
-// or whose target is missing is skipped; it shows once; "How it works" replays everything with no marks; it comes
-// before (never on top of) the review question.
+// is skipped; it shows once; it comes before (never on top of) the review question. ("How it works" replays the
+// first-run tour now: t-tour.)
 // (Chrome's real update event can't be produced here: in this harness the unpacked extension never comes back after
 // chrome.runtime.reload(). The test calls the function onInstalled calls, from one of Tabatha's own pages.)
 import { launch } from './lib.mjs';
@@ -56,12 +58,13 @@ const done = async () => { await a.keyboard.press('Escape'); await a.waitForTime
 
 // 1.3.3 → now
 let steps = await walk();
-T.log('1.3.3 → now: Group by (new), window list (changed), actions bar (moved), panel tabs (changed), then the fixes',
-  show(steps) === 'Sort and group [New] · Your windows [Changed] · Many at once [Moved] · Groups and bookmarks [Changed] · Also fixed since you last looked', show(steps));
+const ALL_137 = 'Jump back in a blink. [New] · Search the web from here. [New] · Sort and group [New] · Filters, in one place. [New] · Your windows [Changed] · Chrome closed? Get your windows back. [New]';
+T.log('1.3.3 → now: the double tap, search the web, Group by, filters, window list (changed), bring back windows, actions bar (moved), panel tabs (changed), then the fixes',
+  show(steps) === ALL_137 + ' · Many at once [Moved] · Groups and bookmarks [Changed] · Also fixed since you last looked', show(steps));
 const fixes = steps.length ? steps[steps.length - 1].items : [];
 const contrast = await f().evaluate(() => { const rgb = (s) => s.match(/\d+/g).slice(0, 3).map(Number); const lum = (c) => { const v = c.map((x) => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }; const li = document.querySelector('#dialog .news li'); const bg = rgb(getComputedStyle(document.getElementById('dialog')).backgroundColor); const fg = rgb(getComputedStyle(li).color); const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x); return +((a + .05) / (b + .05)).toFixed(1); });
 T.log('…and its text is readable on the card (contrast at least 4.5:1)', contrast >= 4.5, String(contrast));
-T.log('…the fixes card lists 1.3.6, then 1.3.5 (then 1.3.4): six lines and "and 4 more"', fixes.length === 7 && fixes[0].startsWith('Alt+Q and the Tabatha icon no longer go dead') && fixes[3].startsWith('On dark-mode pages') && fixes[6] === 'and 4 more', fixes.join(' | '));
+T.log('…the fixes card lists only bugs 1.3.3 had (newest first): six lines and "and 1 more", without the dark-page, list and Pro-button fixes', fixes.length === 7 && fixes[0].startsWith('Alt+Q and the Tabatha icon no longer go dead') && fixes[1] === 'Tabs without a preview yet look clearer.' && fixes[6] === 'and 1 more' && !fixes.some((x) => /dark-mode|easy to read|Pro button/.test(x)), fixes.join(' | '));
 await done();
 T.log('Esc ends it, Tabatha stays open', (await T.isOpen(a)) && (await f().evaluate(() => document.getElementById('modal').hidden)));
 T.log('…and the update counts as seen', !(await ev(() => chrome.storage.local.get('wnFrom').then((o) => o.wnFrom))));
@@ -73,41 +76,53 @@ await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 // 1.3.4 → now
 await ev(() => chrome.storage.local.set({ wnFrom: '1.3.4' }));
 steps = await walk();
-T.log('1.3.4 → now: the same minus the actions bar, and only the fixes of 1.3.5 and 1.3.6',
-  show(steps) === 'Sort and group [New] · Your windows [Changed] · Groups and bookmarks [Changed] · Also fixed since you last looked' && steps[3].items.length === 6, show(steps) + ' / ' + (steps[3] ? steps[3].items.join(' | ') : ''));
+const last = (st) => (st.length ? st[st.length - 1].items : []);
+T.log('1.3.4 → now: the same minus the actions bar; fixes: the cold boot, dark pages, previews, smooth (not the 1.3.5-only list and Pro button)',
+  show(steps) === ALL_137 + ' · Groups and bookmarks [Changed] · Also fixed since you last looked' && last(steps).length === 4 && last(steps)[1].startsWith('On dark-mode pages'), show(steps) + ' / ' + last(steps).join(' | '));
 // The last step's Done (Enter on the focused button) also ends it.
 await a.keyboard.press('Enter'); await a.waitForTimeout(300);
 T.log('Done on the last card ends it and marks it seen', (await f().evaluate(() => document.getElementById('modal').hidden)) && !(await ev(() => chrome.storage.local.get('wnFrom').then((o) => o.wnFrom))));
 await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 
-// 1.3.5 → 1.3.6 (1.3.6): no screen changed, so the only card is the fixes card, with 1.3.6's three lines.
+// 1.3.5 → now: 1.3.7's four steps, then 1.3.6's three fixes (all bugs 1.3.5 had).
+const ONLY_137 = 'Jump back in a blink. [New] · Search the web from here. [New] · Filters, in one place. [New] · Chrome closed? Get your windows back. [New]';
 await ev(() => chrome.storage.local.set({ wnFrom: '1.3.5' }));
 steps = await walk();
-T.log('1.3.5 → 1.3.6: only "Also fixed since you last looked", with the cold-boot fix, the readable list and the Pro button',
-  show(steps) === 'Also fixed since you last looked' && steps[0].items.length === 3 && steps[0].items[0].startsWith('Alt+Q and the Tabatha icon no longer go dead') && steps[0].items[1] === 'This list is easy to read now.' && steps[0].items[2].startsWith('The Pro button stays'), show(steps) + ' / ' + (steps[0] ? steps[0].items.join(' | ') : ''));
+T.log('1.3.5 → now: 1.3.7\'s steps, then the cold-boot fix, the readable list and the Pro button',
+  show(steps) === ONLY_137 + ' · Also fixed since you last looked' && last(steps).length === 3 && last(steps)[0].startsWith('Alt+Q and the Tabatha icon no longer go dead') && last(steps)[1] === 'This list is easy to read now.' && last(steps)[2].startsWith('The Pro button stays'), show(steps) + ' / ' + last(steps).join(' | '));
 await done();
 T.log('…shown once, then seen', !(await ev(() => chrome.storage.local.get('wnFrom').then((o) => o.wnFrom))));
 await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 
-// Replay: everything, no marks; a step whose target is gone is skipped.
-await T.tap(a); await a.waitForTimeout(500);
-await f().evaluate(() => document.getElementById('tour-btn').click()); await a.waitForTimeout(300);
-steps = await walk(false);
-T.log('"How it works" shows the full current walkthrough, without marks',
-  /^Press (Alt|Option)\+Q · Move · Search · Sort and group · Your windows · Many at once · Groups and bookmarks · Settings · Anything off\?$/.test(show(steps)), show(steps));
-await done();
-await f().evaluate(() => { document.getElementById('group-by').style.display = 'none'; document.getElementById('tour-btn').click(); }); await a.waitForTimeout(300);
-steps = await walk(false);
-T.log('a step whose target isn\'t on screen is skipped', steps.length > 3 && !steps.some((s) => s.title === 'Sort and group'), show(steps));
-await done();
-await a.keyboard.press('Escape'); await a.waitForTimeout(400);
+// 1.3.6 → now: no fix to list (none of 1.3.7's fixes reached a released version).
+await ev(() => chrome.storage.local.set({ wnFrom: '1.3.6' }));
+steps = await walk();
+T.log('1.3.6 → now: the double tap, search the web, filters, bring back windows; no fixes card', show(steps) === ONLY_137, show(steps));
+await done(); await a.keyboard.press('Escape'); await a.waitForTimeout(400);
+
+// The played step: Alt+Q Q (fast) pushes the keycaps in, says so, and moves on by itself; one slow Q doesn't.
+await ev(() => chrome.storage.local.set({ wnFrom: '1.3.6' }));
+await T.tap(a); await a.waitForTimeout(700);
+const tapState = () => within(f().evaluate(() => ({ title: document.getElementById('dlg-title').textContent, down: [...document.querySelectorAll('#dialog .onbkeys kbd')].map((k) => k.classList.contains('down')), say: (document.querySelector('#dialog .bubble') || {}).textContent })).catch(() => null));
+let ts = await tapState();
+T.log('the played step shows Alt + Q Q as keycaps, "Your turn."', !!ts && ts.title.startsWith('Jump back in a blink') && ts.down.length === 3 && ts.say === 'Your turn.', JSON.stringify(ts));
+await a.keyboard.down('Alt'); await a.keyboard.press('KeyQ'); await a.waitForTimeout(700); await a.keyboard.up('Alt'); await a.waitForTimeout(100);
+ts = await tapState();
+T.log('…one Q, then too slow: "A bit faster", still on the step', !!ts && ts.title.startsWith('Jump back in a blink') && /^A bit faster/.test(ts.say), JSON.stringify(ts));
+await a.keyboard.down('Alt'); await a.keyboard.press('KeyQ'); await a.waitForTimeout(90); await a.keyboard.press('KeyQ'); await a.waitForTimeout(150); await a.keyboard.up('Alt');
+ts = await tapState();
+T.log('…Q Q fast: both keys pushed in, "That\'s it."', !!ts && ts.down[1] && ts.down[2] && /^That’s it\./.test(ts.say), JSON.stringify(ts));
+await a.waitForTimeout(1700);
+ts = await tapState();
+T.log('…then the next step by itself (search the web), and Tabatha is still open over the same tab', !!ts && ts.title.startsWith('Search the web') && (await T.isOpen(a)), JSON.stringify(ts));
+await done(); await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 
 // One window: the window step's when() is false.
 await ev(async () => { const ws = await chrome.windows.getAll(); for (const w of ws.slice(1)) await chrome.windows.remove(w.id); });
 await ev(() => chrome.storage.local.set({ wnFrom: '1.3.4' }));
 await a.waitForTimeout(500);
 steps = await walk();
-T.log('with one window the window step is left out', show(steps) === 'Sort and group [New] · Groups and bookmarks [Changed] · Also fixed since you last looked', show(steps));
+T.log('with one window the window step is left out', show(steps) === 'Jump back in a blink. [New] · Search the web from here. [New] · Sort and group [New] · Filters, in one place. [New] · Chrome closed? Get your windows back. [New] · Groups and bookmarks [Changed] · Also fixed since you last looked', show(steps));
 await done(); await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 
 // The review question would be due: the walkthrough comes first, the question waits for a later open.
@@ -115,7 +130,7 @@ await ev(() => chrome.storage.local.set({ wnFrom: '1.3.4', rv: { since: 1, opens
 // (`day` is set to today by the first open, so the second open is not "the first of the day")
 steps = await walk();
 const rv = await ev(() => chrome.storage.local.get('rv').then((o) => o.rv));
-T.log('the walkthrough comes before the review question (not both, not on top)', steps[0] && steps[0].title === 'Sort and group' && rv.asks === 0, JSON.stringify({ first: steps[0] && steps[0].title, asks: rv.asks }));
+T.log('the walkthrough comes before the review question (not both, not on top)', steps[0] && steps[0].title === 'Jump back in a blink.' && rv.asks === 0, JSON.stringify({ first: steps[0] && steps[0].title, asks: rv.asks }));
 await done(); await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 await T.tap(a); await a.waitForTimeout(800);
 const ask = await f().evaluate(() => !document.getElementById('modal').hidden && document.getElementById('dlg-title').textContent);

@@ -18,14 +18,12 @@ async function openWindowMode() {
 }
 let page = await openWindowMode();
 T.log('popup mode renders cards', (await page.$$eval('#open-grid .card', (x) => x.length)) === 3);
-// 1.3.5: a new install sees the capture card first (two tabs without a preview); Later goes on to the tour.
-T.log('the capture card comes first, in popup mode too', !!(await page.$('#dialog .row.cap')));
-await page.evaluate(() => [...document.querySelectorAll('#dialog .row.cap .btn')].find((b) => b.textContent === 'Later').click()); await page.waitForTimeout(300);
-T.log('first-run tour shows in popup mode too', !(await page.$eval('#modal', (n) => n.hidden)) && !(await page.$('#dialog .row.cap')));
-await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150);
-T.log('arrow keys step the tour', (await page.$eval('#dlg-title', (n) => n.textContent)) === 'Move');
-await page.keyboard.press('Escape'); await page.waitForTimeout(250);
-T.log('Esc ends the tour', await page.$eval('#modal', (n) => n.hidden));
+// 1.3.7: a new install gets the task tour (capturing previews is one of its tasks), in popup mode too.
+T.log('first-run tour shows in popup mode too', !(await page.$eval('#modal', (n) => n.hidden)) && (await page.$eval('#dialog', (n) => n.dataset.at)) === 'arrows');
+await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(700);
+T.log('the arrow keys do task 1', (await page.$eval('#dialog', (n) => n.dataset.at)) === 'type');
+await page.evaluate(() => [...document.querySelectorAll('#dialog .btn')].find((b) => b.textContent === 'Skip the tour').click()); await page.waitForTimeout(250);
+T.log('Skip ends the tour', await page.$eval('#modal', (n) => n.hidden));
 T.log('health check ran: no alert', await page.$eval('#alert', (n) => n.hidden));
 const label = await page.$eval('#sweep-btn', (n) => (n.hidden ? '' : n.textContent));
 T.log('capture button offered', /\d+ without preview · Capture all/.test(label), label);

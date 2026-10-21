@@ -159,10 +159,10 @@ const selKey = (fr) => within(fr.evaluate(() => { const c = document.querySelect
 {
   const T = await launch(process.env.EXT);
   const [a] = await T.open(['alpha', 'beta']);
-  // A new install that pressed "Capture them": the answer is saved, the walkthrough hasn't been seen.
+  // A new install that pressed "Capture them" in the tour: the answer is saved, the tour goes on at the double tap.
   await T.sw.evaluate(async () => {
-    await chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: false, cap: chrome.runtime.getManifest().version } });
-    await chrome.storage.session.set({ swept: { n: 5, t: Date.now() }, resume: { t: Date.now(), ttl: 600000, walk: '', query: '', scope: 'all' } });
+    await chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: false, cap: chrome.runtime.getManifest().version, step: 'tap' } });
+    await chrome.storage.session.set({ swept: { n: 5, t: Date.now() }, resume: { t: Date.now(), ttl: 600000, tour: { step: 'tap', replay: false }, query: '', scope: 'all' } });
   });
   const c = await unfocusedCopy(T, 'resume');
   await sleep(1500);
@@ -176,7 +176,7 @@ const selKey = (fr) => within(fr.evaluate(() => { const c = document.querySelect
   T.log('10: Alt+Q first: the unseen copy closes, the fresh one says "Done: 5 previews."', gone(c.page) && toast === 'Done: 5 previews.', String(toast));
   await sleep(700);
   const title = fr ? await within(fr.evaluate(() => (document.getElementById('modal').hidden ? null : document.getElementById('dlg-title').textContent))) : 'no fresh switcher opened';
-  T.log('10: …and the walkthrough starts there (not lost with the closed copy)', /^Press (Alt|Option)\+Q/.test(String(title)), String(title));
+  T.log('10: …and the tour goes on there, at the double tap (not lost with the closed copy)', String(title) === 'One more trick: back in a blink.', String(title));
   T.log('10: the note is used up once seen', (await T.sw.evaluate(() => chrome.storage.session.get('swept').then((o) => o.swept || null))) === null);
   await T.close();
 }

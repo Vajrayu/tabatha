@@ -15,7 +15,7 @@ await a.waitForTimeout(900);
 
 // The update walkthrough, once.
 const news = await f().evaluate(() => !document.getElementById('modal').hidden && document.getElementById('dlg-title').textContent);
-T.log('an updated user sees the walkthrough of what changed, once', !!news && /^Sort and groupNew$/.test(news), String(news).slice(0, 60));
+T.log('an updated user sees the walkthrough of what changed, once', !!news && /^Jump back in a blink\.New$/.test(news), String(news).slice(0, 60));
 await a.keyboard.press('Escape'); await a.waitForTimeout(300);
 T.log('Esc closes it (Tabatha stays open)', (await f().evaluate(() => document.getElementById('modal').hidden)) && (await T.isOpen(a)));
 await a.keyboard.press('Escape'); await a.waitForTimeout(400);

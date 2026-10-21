@@ -28,18 +28,18 @@ async function layout(T, f, label, W, { hintShown }) {
   T.log(`${label}: the footer links stay on the left`, !!g && g.foot.l < 100 && g.foot.t > g.tools.b + 300 && (!hintShown || g.foot.r < g.hint.l), JSON.stringify(g && g.foot));
 }
 
-// ---------- overlay: a new install first (Pro appears only after the walkthrough), then 1440 and 1100 ----------
+// ---------- overlay: a new install first (Pro appears only after the first-run tour), then 1440 and 1100 ----------
 {
   const T = await launch(process.env.EXT, { viewport: { width: 1440, height: 800 } });
   await siteAt(T.ctx, 'https://tabatha-vert.vercel.app'); await siteAt(T.ctx, 'https://viewtabatha.com'); await siteAt(T.ctx, 'https://www.buymeacoffee.com');
   const [a] = await T.open(['alpha', 'beta']);
   const f = () => T.frame(a);
   await T.tap(a); await a.waitForTimeout(500);
-  T.log('new install: Pro is hidden while the capture card and walkthrough are up', await within(f().evaluate(() => document.getElementById('pro').hidden)));
-  await T.capPress(a, 'Later'); await a.waitForTimeout(400);
-  T.log('…still hidden during the walkthrough', await within(f().evaluate(() => document.getElementById('pro').hidden)));
-  await a.keyboard.press('Escape'); await a.waitForTimeout(400); // ends the walkthrough
-  T.log('…and it appears once the walkthrough has been seen', (await within(f().evaluate(() => !document.getElementById('pro').hidden))) === true);
+  T.log('new install: Pro is hidden while the tour is up', await within(f().evaluate(() => document.getElementById('pro').hidden)));
+  await a.keyboard.press('ArrowRight'); await a.keyboard.press('ArrowRight'); await a.waitForTimeout(700);
+  T.log('…still hidden on the next task', await within(f().evaluate(() => !['', 'arrows'].includes(document.getElementById('dialog').dataset.at || '') && document.getElementById('pro').hidden)));
+  await f().evaluate(() => [...document.querySelectorAll('#dialog .btn')].find((b) => b.textContent === 'Skip the tour').click()); await a.waitForTimeout(400);
+  T.log('…and it appears once the tour is over (Skip)', (await within(f().evaluate(() => !document.getElementById('pro').hidden))) === true);
   T.log('the coffee button is there from the start', (await within(f().evaluate(() => !document.getElementById('coffee').hidden))) === true);
   await T.close();
 }

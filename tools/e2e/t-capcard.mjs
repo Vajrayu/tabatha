@@ -1,4 +1,5 @@
-// 1.3.5 (part C): "Want previews for all of them?" On a new install the first open offers the existing capture run,
+// 1.3.5 (part C): "Want previews for all of them?" (1.3.7: an updater with most previews missing gets it before the
+// update walkthrough; a new install gets the same choice as task 4 of the tour.) The card offers the existing capture run,
 // counted right (awake tabs Tabatha can capture and that have no preview; sleeping ones and pages Chrome refuses are
 // mentioned). Capture runs the sweep most-recently-used first, Tabatha reopens with "Done: N previews." and then the
 // walkthrough starts; Later goes straight to the walkthrough; shown once. Updaters get it when most previews are
@@ -35,10 +36,11 @@ await T.ctx.addInitScript((sleepy) => {
   chrome.tabs.query = async (o) => (await q(o)).map((x) => (x.id === sleepy ? { ...x, discarded: true } : x));
 }, ids.t3);
 
+await ev(() => chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: true, cap: '' }, wnFrom: '1.3.6' }));
 await T.tap(a); await a.waitForTimeout(400);
 let card = await T.capCard(a);
 // 8 tabs are open (this page, five visited ones, the sleeping one, chrome://version); 5 of them need a preview.
-T.log('a new install\'s first open shows the capture card (before the tour)', !!card && /^You have 8 tabs open\./.test(card.text), card && card.text);
+T.log('an updater\'s first open shows the capture card (before the walkthrough)', !!card && /^You have 8 tabs open\./.test(card.text), card && card.text);
 T.log('…the heading counts every open tab, and a line says how many have no preview yet', !!card && card.text.startsWith('You have 8 tabs open.5 of them have no preview yet.Give me about 5 seconds'), card && card.text);
 T.log('…with the 1–10 tier: "Give me about 5 seconds…", Capture them · Later', !!card && card.text.includes('Give me about 5 seconds and they’ll all have previews.') && JSON.stringify(card.buttons) === '["Capture them","Later"]', card && JSON.stringify(card.buttons));
 T.log('…counts awake, capturable tabs only, and mentions the sleeping tab and the refused page', !!card && card.text.includes('1 sleeping tab stays asleep (showing it would wake it).') && card.text.includes('1 page Chrome won’t let me photograph (like the Web Store).'), card && card.text);
@@ -63,7 +65,7 @@ await a.waitForTimeout(400);
 const toast = await within(f().evaluate(() => { const x = document.getElementById('toast'); return x.hidden ? '' : x.textContent; }));
 T.log('…saying "Done: 5 previews."', toast === 'Done: 5 previews.', String(toast));
 await a.waitForTimeout(500);
-T.log('…and then the walkthrough starts', /^Press (Alt|Option)\+Q/.test(String(await title())), String(await title()));
+T.log('…and then the walkthrough starts', /^Jump back in a blink/.test(String(await title())), String(await title()));
 const idx = await ev(() => chrome.storage.local.get('pvidx').then((o) => o.pvidx || {}));
 const at = names.slice().reverse().map((n) => { const k = Object.keys(idx).find((u) => u.endsWith('/' + n + '.html')); return k ? idx[k].t : 0; });
 T.log('the run went most recently used first (beta, gamma, delta, t1, t2)', at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), JSON.stringify(at.map((x) => x - at[0])));
@@ -71,7 +73,7 @@ const gaps = at.slice(1).map((x, i) => x - at[i]);
 const perTab = gaps.reduce((s, x) => s + x, 0) / gaps.length;
 T.log('…about 0.6 s a tab (the card\'s estimate)', perTab > 400 && perTab < 750, Math.round(perTab) + ' ms a tab');
 T.log('the sleeping tab was left asleep (not visited)', !Object.keys(idx).some((u) => u.endsWith('/t3.html')));
-T.log('the answer is saved (once per install)', (await ev(() => chrome.storage.local.get('onb').then((o) => o.onb.cap))) === version);
+T.log('the answer is saved (once per version)', (await ev(() => chrome.storage.local.get('onb').then((o) => o.onb.cap))) === version);
 await a.keyboard.press('Escape'); await a.waitForTimeout(300); await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 await wipe();
 await T.tap(a); await a.waitForTimeout(500);
@@ -94,14 +96,15 @@ T.log('when every tab the card is about needs a preview, there is no "of them" l
 await a.keyboard.press('Escape'); await a.waitForTimeout(300);
 await a.keyboard.press('Escape'); await a.waitForTimeout(300); await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 
-// Later on a new install: straight to the walkthrough.
-await ev(() => chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: false, cap: '' } }));
-await T.tap(a); await a.waitForTimeout(400);
-T.log('new install, Later: the card first', !!(await T.capCard(a)));
-await T.capPress(a, 'Later'); await a.waitForTimeout(300);
-T.log('…then straight to the walkthrough', /^Press (Alt|Option)\+Q/.test(String(await title())), String(await title()));
-await a.keyboard.press('Escape'); await a.waitForTimeout(300); await a.keyboard.press('Escape'); await a.waitForTimeout(400);
+// A new install: the same choice is task 4 of the tour (here picked up at that task); Later goes on to the double tap.
+await ev(() => chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: false, cap: '', step: 'capture' } }));
+await T.tap(a); await a.waitForTimeout(600);
+const task = await within(f().evaluate(() => ({ at: document.getElementById('dialog').dataset.at, title: document.getElementById('dlg-title').textContent, buttons: [...document.querySelectorAll('#dialog .row .btn')].map((b) => b.textContent) })).catch(() => null));
+T.log('new install: the tour\'s capture task, with the same buttons', !!task && task.at === 'capture' && task.title === 'Some tabs have no picture yet.' && JSON.stringify(task.buttons) === '["Capture them","Later"]', JSON.stringify(task));
+await f().evaluate(() => [...document.querySelectorAll('#dialog .row .btn')].find((b) => b.textContent === 'Later').click()); await a.waitForTimeout(700);
+T.log('…Later: on to the double tap', (await within(f().evaluate(() => document.getElementById('dialog').dataset.at))) === 'tap');
 T.log('…and the answer is saved', (await ev(() => chrome.storage.local.get('onb').then((o) => o.onb.cap))) === version);
+await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 
 // Updaters: the card comes at the start of their walkthrough when more than half of their tabs have no preview.
 await ev(() => chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: true, cap: '1.3.4' }, wnFrom: '1.3.4' }));
@@ -109,7 +112,7 @@ await T.tap(a); await a.waitForTimeout(400);
 card = await T.capCard(a);
 T.log('an updater with most previews missing gets the card first', !!card, card && card.text);
 await a.keyboard.press('Escape'); await a.waitForTimeout(300);
-T.log('…then their update walkthrough', String(await title()).startsWith('Sort and group'), String(await title()));
+T.log('…then their update walkthrough', String(await title()).startsWith('Jump back in a blink'), String(await title()));
 await a.keyboard.press('Escape'); await a.waitForTimeout(300); await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 // Previews for most tabs: no card, just the walkthrough.
 await ev(async () => {
@@ -122,5 +125,5 @@ await ev(async () => {
   await chrome.storage.local.set(set);
 });
 await T.tap(a); await a.waitForTimeout(400);
-T.log('an updater whose tabs mostly have previews goes straight to the walkthrough', !(await T.capCard(a)) && String(await title()).startsWith('Sort and group'), String(await title()));
+T.log('an updater whose tabs mostly have previews goes straight to the walkthrough', !(await T.capCard(a)) && String(await title()).startsWith('Jump back in a blink'), String(await title()));
 await T.close();
