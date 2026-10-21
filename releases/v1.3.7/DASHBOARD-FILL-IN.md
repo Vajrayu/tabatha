@@ -6,11 +6,11 @@ A feature update: bring your windows back after a restart, the double tap (Alt+Q
 - [ ] Your hand test (unpacked, store copy switched off): a real restart of Chrome with several windows (the restore card), a real new install (the welcome page, then the tour, then the Pro step), the double tap in real Chrome, Search the web, the Filters chip, Settings.
 - [ ] The website is live with `/welcome` (a new install opens it) and `/pro`: https://viewtabatha.com/welcome
 - [ ] `PRIVACY.md` (22 Oct) is on GitHub (push with your OK; the Privacy tab links to it).
-- [ ] `~/dev/tabatha-pro` is NOT in this zip: the store build is the open-source `extension/` alone (it shows the Pro offer but cannot switch Pro on). Pro's paid package is built separately.
+- [ ] The zip to upload is the **store build**: the open-source `extension/` plus the private Pro package (`~/dev/tabatha-pro/build.sh`). It is at `releases/v1.3.7/store/tabatha-1.3.7.zip` (git-ignored on purpose: it holds Pro's code, which is not public). Never commit it or upload the plain `extension/` zip (Pro could not switch on).
 - [ ] Known and accepted: the Russian and Spanish text is still the first draft (native check planned).
 
 ## 1. Package
-- **Upload new package** -> `tabatha-1.3.7.zip` (this folder).
+- **Upload new package** -> `store/tabatha-1.3.7.zip` (this folder).
 - Check: version **1.3.7**; name and summary unchanged; languages English, Russian, Spanish.
 - Permissions: `tabs storage scripting favicon sessions search` (+ optional `tabGroups`, `bookmarks`), host `<all_urls>`. The only difference from 1.3.6 is `search`, which Chrome does not warn about. Minimum Chrome is now **121** (was 116).
 
@@ -50,7 +50,7 @@ Saves, on the user's own computer (chrome.storage.local): small tab-preview thum
 **Privacy policy URL:** `https://github.com/Vajrayu/tabatha/blob/main/PRIVACY.md` (unchanged)
 
 ## 4. Test instructions (if the dashboard asks)
-Open a few tabs, press Alt+Q. Press Alt+Q twice, fast: you jump back to the previous tab. Type a word nothing matches and press Enter: a web search opens. Close all but one window, then restart Chrome (or use the Settings card): the "Bring back windows" card appears. No account is needed. Pro cannot be switched on in the store build.
+Open a few tabs, press Alt+Q. Press Alt+Q twice, fast: you jump back to the previous tab. Type a word nothing matches and press Enter: a web search opens. Close all but one window, then restart Chrome (or use the Settings card): the "Bring back windows" card appears. No account is needed. Pro needs a signed licence note from the website, so it stays off for a reviewer; no account or payment is needed to use everything else.
 
 ## 5. Submit
 - Submit for review. Then tell Claude, so the commit gets the `v1.3.7` tag and the trackers say "submitted".

@@ -20,6 +20,7 @@ https://chromewebstore.google.com/detail/edjglhlabdmgacehahfdjjffapbkaekk?utm_so
 - **Sort and stars**: Recent (like Alt+Tab), Newest, Oldest, A–Z or By site; collapse any section; star pages and filter to them.
 - **Side panel**: saved tab groups and (optional) Chrome bookmarks next to your tabs: drag tabs onto a folder, rename, move, delete, or open a bookmark and take it out.
 - **Every window in one view**: each card shows the site and which window it's in. Filter to one window with <kbd>Alt</kbd>+<kbd>W</kbd> or the window chips.
+- **Back in a blink, search the web, bring windows back (1.3.7)**: <kbd>Alt</kbd>+<kbd>Q</kbd> twice jumps to the previous tab; Enter on a search nothing matches searches with your own Chrome search engine; after a restart Tabatha offers the windows Chrome didn't bring back.
 - **Recently closed**: reopen tabs and windows closed in the last 4 hours, with their last preview. Tabatha also keeps its own 7-day list (up to 200 tabs, on your computer), so searching finds tabs that Chrome's own 25-item list has already forgotten.
 - **Sleeping tabs**: tabs Chrome puts to sleep while you browse are marked *Sleeping* (their last preview stays, faded). After you reopen the browser, tabs keep their saved preview. Tabs Tabatha hasn't been able to screenshot yet say *No preview yet*.
 - **Capture all previews**: Chrome only lets extensions screenshot the tab on screen, so a tab you haven't looked at has no preview. One button flips through your tabs for a few seconds, then puts you back. If previews never appear, Tabatha says why (for example that Chrome is limiting its site access).
@@ -76,6 +77,8 @@ On macOS, Alt is <kbd>Option</kbd>. To change the shortcut, go to `chrome://exte
 | <kbd>Esc</kbd> | Clear search / close |
 
 ## What's new (newest first)
+
+**1.3.7** (22 Oct 2026): **bring your windows back** after a restart (the open windows are written down on your computer), **Alt+Q twice** to jump back to the previous tab, **search the web** from the switcher (new `search` permission, no install warning), a **Filters** chip, pinned tabs first, a **duplicate note**, a played **first-run tour**, an optional **Pro** (a longer memory for closed tabs and windows; everything before stays free), and **"Your week"** counts kept on your computer. The website is now viewtabatha.com. Notes: [releases/v1.3.7/release-notes.md](releases/v1.3.7/release-notes.md).
 
 **1.3.3** (11 Oct 2026): **quick actions** on search results and ticked tabs (close, copy links, bookmark, group, new window, sleep, pin, mute), **close duplicates**, a **side panel** with saved groups and Chrome **bookmarks** (optional permission), the interface in **Russian and Spanish**, a rare **"use Alt+Q" note** for Ctrl+Tab users, a two-step **"How is Tabatha working for you?"** with a **Pro waitlist** button (it replaces the review banner), the **tab count** on the icon, and a page Chrome opens after an **uninstall** to ask why. Notes: [releases/v1.3.3/release-notes.md](releases/v1.3.3/release-notes.md).
 
