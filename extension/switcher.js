@@ -2497,7 +2497,7 @@ function tapPress() {
   if (c.t0 && now - c.t0 < LIMITS.DOUBLE_TAP_MS) {
     c.done = true;
     c.keys.q2.classList.add('down');
-    el.dialog.classList.add('win');
+    el.dialog.classList.add('tapwin'); // (not 'win': that is the window list's row class)
     c.onDone();
     return true;
   }
@@ -2577,7 +2577,11 @@ function onbShow() {
   let title, body, keys = null, row = null, bubble = t('onbYourTurn'), mood = 'idle', target = null;
   if (s === 'arrows') { title = t('onbArrowsTitle'); body = t('onbArrowsBody'); keys = keycaps(['→', '→']); mood = 'happy'; target = el.openGrid; }
   else if (s === 'type') { title = t('onbTypeTitle'); body = t('onbTypeBody', T.word); keys = keycaps([...T.word.slice(0, 4).toLocaleUpperCase()]); target = el.search.closest('.search'); }
-  else if (s === 'window') { title = t('onbWinTitle'); body = t('onbWinBody'); target = el.wins; }
+  else if (s === 'window') { // point at a real window (the second row; the first is "All windows"), not the middle of the list
+    title = t('onbWinTitle'); body = t('onbWinBody');
+    const rows = el.wins.querySelectorAll('.winrow .win');
+    target = rows[1] || rows[0] || el.wins;
+  }
   else if (s === 'capture') {
     const plan = capPlan(false);
     title = t('onbCapTitle'); body = t('onbCapBody', capTime(plan.todo.length)); bubble = t('onbYourCall');
@@ -2596,8 +2600,10 @@ function onbShow() {
   h3.id = 'dlg-title';
   kids.push(h3, para(body));
   if (keys) kids.push(keys);
+  T.keys = keys ? [...keys.querySelectorAll('kbd')] : []; // pushed in as the task is done (onbWatchKey, onbTyped)
   const says = h('div', 'says');
   const say = h('span', 'bubble', bubble);
+  T.say = say;
   says.append(ybit(mood, 3), say);
   kids.push(says);
   if (row) kids.push(row);
@@ -2662,11 +2668,27 @@ function onbWatchKey(e) {
   if (e.key === 'Alt') tapAlt(e.type === 'keydown');
   const T = onbTour;
   if (e.type !== 'keydown' || !T || T.step !== 'arrows' || state.modal || e.altKey || e.ctrlKey || e.metaKey) return;
-  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) && ++T.arrows >= 2) setTimeout(onbNext, 0);
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+  T.arrows++;
+  if (T.keys[T.arrows - 1]) T.keys[T.arrows - 1].classList.add('down');
+  if (T.arrows >= 2) setTimeout(onbNext, 250); // a moment to see the second key go in
 }
 function onbTyped() {
   const T = onbTour;
-  if (T && T.step === 'type' && T.word && state.query.toLocaleLowerCase().includes(T.word.slice(0, 4))) onbNext();
+  if (!T || T.step !== 'type' || !T.word || T.found) return;
+  const q = state.query.toLocaleLowerCase();
+  let k = 0; // how many of the word's first 4 letters are typed (in order, anywhere in the search)
+  while (k < 4 && q.includes(T.word.slice(0, k + 1))) k++;
+  T.keys.forEach((x, i) => x.classList.toggle('down', i < k));
+  if (k < Math.min(4, T.word.length)) return;
+  // Found: show what happened (the matching tab, highlighted) before the next task.
+  T.found = true;
+  if (T.say) T.say.textContent = t('onbTypeFound');
+  const card = el.openGrid.querySelector('.card');
+  if (card) { document.querySelectorAll('.onb-hl').forEach((n) => n.classList.remove('onb-hl')); card.classList.add('onb-hl'); }
+  // the card moves down to the bottom, off the tab it found
+  el.dialog.classList.remove('placed'); el.dialog.removeAttribute('data-side'); el.dialog.style.left = el.dialog.style.top = '';
+  setTimeout(() => { if (onbTour === T) onbNext(); }, 1800);
 }
 function onbScoped(scope) {
   if (onbTour && onbTour.step === 'window' && scope !== 'all') onbNext();
