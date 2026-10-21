@@ -1493,6 +1493,9 @@
  "onbTypeBody": {
   "message": "No need to click the box: just type. Try “$1”, from one of your tabs."
  },
+ "onbTypeFound": {
+  "message": "Found it. Only the tabs with that word are left."
+ },
  "onbWinTitle": {
   "message": "Every window, on the left."
  },

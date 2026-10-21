@@ -356,6 +356,7 @@ M = {
  "onbArrowsBody": "Muévete con las flechas; Enter abre la pestaña elegida. Pulsa → dos veces.",
  "onbTypeTitle": "Encuentra cualquier pestaña escribiendo.",
  "onbTypeBody": "No hace falta hacer clic en el cuadro: solo escribe. Prueba «$1», de una de tus pestañas.",
+ "onbTypeFound": "Encontrada. Solo quedan las pestañas con esa palabra.",
  "onbWinTitle": "Todas las ventanas, a la izquierda.",
  "onbWinBody": "Haz clic en una ventana para ver solo sus pestañas.",
  "onbCapTitle": "Algunas pestañas aún no tienen imagen.",

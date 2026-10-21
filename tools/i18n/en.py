@@ -367,6 +367,7 @@ M = {
  "onbArrowsBody": "Move with the arrow keys; Enter opens the tab you picked. Press → twice.",
  "onbTypeTitle": "Find any tab by typing.",
  "onbTypeBody": "No need to click the box: just type. Try “$1”, from one of your tabs.",
+ "onbTypeFound": "Found it. Only the tabs with that word are left.",
  "onbWinTitle": "Every window, on the left.",
  "onbWinBody": "Click a window to see only its tabs.",
  "onbCapTitle": "Some tabs have no picture yet.",

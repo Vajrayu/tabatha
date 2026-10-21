@@ -1493,6 +1493,9 @@
  "onbTypeBody": {
   "message": "No hace falta hacer clic en el cuadro: solo escribe. Prueba «$1», de una de tus pestañas."
  },
+ "onbTypeFound": {
+  "message": "Encontrada. Solo quedan las pestañas con esa palabra."
+ },
  "onbWinTitle": {
   "message": "Todas las ventanas, a la izquierda."
  },
