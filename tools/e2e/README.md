@@ -5,7 +5,8 @@ Real Chromium + the unpacked extension + a tiny local site. Not a framework: eac
 ```
 cd tools/e2e
 EXT=/abs/path/to/extension S=/tmp/tabatha-e2e node t-core.mjs     # open, search, arrows, Delete
-node t-tour.mjs      # first-run flags and the tour
+node t-tour.mjs      # 1.3.7: the first-run tour in the switcher: five tasks done by doing them, resumed after a close, the double tap as a round trip, Skip, the replay
+node t-welcome.mjs   # 1.3.7: install opens the welcome page (v, lang, id); its ping; the offline notice; what the page hears (opened, tour-done, flipped)
 node t-review.mjs    # review reminder timing
 node t-groups.mjs    # tab groups (uses a copy with tabGroups as a normal permission)
 node t-popup.mjs     # popup-window mode
@@ -18,7 +19,7 @@ node t-ui.mjs        # 12 Oct Windows review: close animation, scroll kept, acti
 node t-closehere.mjs # closing the tab Tabatha is on (the first card) reopens Tabatha next door
 node t-scope.mjs     # ticking in the duplicates view gives the usual actions; Capture from one window comes back to it
 node t-group.mjs     # 1.3.5: Group by (site, last used, none) with the sort, remembered; toolbar split; window navbar; panel tabs; the update walkthrough once; startup on for new installs
-node t-walk.mjs      # 1.3.5/1.3.6: the walkthrough built from the current UI: 1.3.3→ and 1.3.4→ show only what changed (New/Moved/Changed) + the fixes card, 1.3.5→ only the fixes card; oldest update kept; skipped steps; once; replay; before the review question
+node t-walk.mjs      # 1.3.5–1.3.7: the update walkthrough built from the current UI: only what changed since your version (New/Moved/Changed), the played double tap, fixes only for bugs your version had; oldest update kept; skipped steps; once; before the review question
 node t-capcard.mjs   # 1.3.5: the capture card on a new install (counts, sleeping/refused lines, Enter = Capture), most-recent-first run at ~0.6 s a tab, "Done: N previews.", then the walkthrough; Later; updaters; the toolbar opens it; cards without a preview
 node t-menus.mjs     # 1.3.5 review: one left edge for header/toolbar/window list/footer; a window's ⋯ menu (rename until Chrome quits, select, bookmark, make a tab group, delete with a second click); Group: Tab groups asks for the permission; ⋯ menus on site/last-used/Ungrouped sections
 node t-top.mjs       # 1.3.5: Pro + coffee icon in the top row, key hints in the footer; at 1100/1440 px and in the popup window; Pro only after the walkthrough; clicks, Enter/Space; Y-bit peeks down from under Pro
