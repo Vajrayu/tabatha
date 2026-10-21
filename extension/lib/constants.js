@@ -20,6 +20,8 @@ export const MSG = Object.freeze({
   FLIP: 'tabatha:flip',     // background -> open switcher: a double tap flipped to the previous tab, close without showing
   DUPE: 'tabatha:dupe',     // the duplicate note answered (content script -> background): { act: 'go'|'keep' }
   CLOSE_HERE: 'tabatha:close-here', // switcher -> background: close the tab the overlay sits on, then open Tabatha over `next`
+  RESTORE: 'tabatha:restore', // switcher -> background: bring back these windows, asleep ({ wins })
+  RESTORE_PROGRESS: 'tabatha:restore-progress', // background -> switcher: { done, total } tabs opened so far
 });
 
 // Messages between the overlay iframe and the content-script code that hosts it.
@@ -55,6 +57,10 @@ export const KEY = Object.freeze({
   COVERED: 'covered',         // storage.session: origins where a page filtered or covered the overlay; Tabatha opens as a window there
   RESUME: 'resume',           // storage.session: { t, query, scope, sort, starred, key } reopen the switcher where it was (after a one-tab capture)
   OVERLAY: 'overlay',         // { tabId, t } tab currently covered by the overlay
+  LAST_SESSION: 'lastSession', // storage.local: [{ wid, t, b, k, tabs: [{ u, ti, pin?, g? }], active, gs? }] the open windows (lib/session.js)
+  PREV_SESSION: 'prevSession', // storage.local: the same, for the browser session before this one (moved at start-up)
+  CLOSED_WINS: 'closedwins',  // storage.local: windows that closed, as in lastSession plus { closedAt } (7 days Free, 90 Pro)
+  SNAP_HOLD: 'snapHold',      // storage.session: { until, settled } no snapshot while Chrome is still putting the last session back
   LAUNCH: 'launch',           // { token, t, ctx } one-time launch for the next switcher
 });
 
@@ -111,6 +117,15 @@ export const LIMITS = Object.freeze({
   STALE_DAYS: 7,                // "Not used in 7+ days"
   DUPE_SHOW_MS: 6000,           // the duplicate note stays this long (hover pauses it)
   OWN_OPEN_MS: 10000,           // after Tabatha opens pages itself, the duplicate note stays quiet this long
+  SNAPSHOT_MS: 3000,            // the open windows are written down at most this often (lastSession)
+  SNAPSHOT_CLOSE_MS: 10000,     // ...but this long after a window closes: when Chrome quits, the worker stops before it (keeps the real session)
+  SESSION_MAX_TABS: 500,        // tabs kept per window in a snapshot
+  SESSION_MAX_BYTES: 1000000,   // a snapshot, and the closed-windows log, stay under this (storage.local holds 10 MB in all)
+  SESSION_BACK_RATIO: 0.6,      // a window counts as back when this share of its pages is open again
+  RESTORE_WAIT_MS: 20000,       // at start-up, how long Chrome gets to put its own windows back before Tabatha offers
+  SNAP_HOLD_MS: 120000,         // the snapshot waits at most this long for the start-up check (focus wait + RESTORE_WAIT_MS + room)
+  CLOSED_WINS_MAX: 60,          // closed windows kept (and SESSION_MAX_BYTES)
+  RESTORE_OWN_MS: 60000,        // while Tabatha brings windows back, the duplicate note stays quiet this long
   STARTUP_OPEN_MS: 3500,        // "Open Tabatha when Chrome starts" waits this long for Chrome to restore the tabs
   STARTUP_FOCUS_WAIT_MS: 60000, // ...and, if no Chrome window has focus then, opens when one gets it within this long
   OPEN_GRACE_MS: 3000,          // a switcher this young that hasn't had focus yet is still opening (lib/stale.js)
