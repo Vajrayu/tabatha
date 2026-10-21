@@ -881,9 +881,6 @@
  "setStartupNote": {
   "message": "Shows all your tabs, where you left off, a few seconds after Chrome opens."
  },
- "setShortcut": {
-  "message": "Change the Alt+Q shortcut"
- },
  "shortcutMissing": {
   "message": "Chrome hasn’t given $1 to Tabatha (another extension may have it). It still works on web pages; set it in Chrome to use it everywhere, new tabs included."
  },
@@ -1324,5 +1321,53 @@
  },
  "advQuiet": {
   "message": "Advanced filters: Site, Last used, Window and more →"
+ },
+ "setRestore": {
+  "message": "Offer to bring back windows after a restart"
+ },
+ "setKeys": {
+  "message": "Keyboard shortcut"
+ },
+ "setKeysNone": {
+  "message": "Not set"
+ },
+ "pcName": {
+  "message": "Tabatha Pro"
+ },
+ "pcFreeSub": {
+  "message": "Never lose a tab again."
+ },
+ "pcFree1": {
+  "message": "Find any tab you closed in the last 90 days"
+ },
+ "pcFree2": {
+  "message": "Bring back any window, even weeks later"
+ },
+ "pcFree3": {
+  "message": "Pick exactly which tabs come back"
+ },
+ "pcMore": {
+  "message": "…and more on the way: Bin, workspaces, page search →"
+ },
+ "pcFine": {
+  "message": "Not ready yet? Everything free stays free, forever."
+ },
+ "pcProSub": {
+  "message": "Signed in as $1. Pro is on in this Chrome."
+ },
+ "pcPro1": {
+  "message": "Closed tabs and sessions kept 90 days"
+ },
+ "pcPro2": {
+  "message": "Every closed window, any time"
+ },
+ "pcPro3": {
+  "message": "New Pro features arrive with updates"
+ },
+ "pcAccount": {
+  "message": "Your account"
+ },
+ "pcComing": {
+  "message": "What’s coming"
  }
 }
