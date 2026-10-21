@@ -45,7 +45,7 @@ export const KEY = Object.freeze({
   OWN_TABS: 'ownTabs',        // storage.session: number[] ids of tabs Tabatha restored (the duplicate note ignores them)
   DUPES: 'dupes',             // storage.session: { shown: number[], pending: number[], target: { tabId: otherTabId } } the duplicate note
   STARTUP_WAIT: 'startupWait', // storage.session: { until } the start-up open is waiting for a Chrome window to get focus
-  PREFS: 'prefs',             // storage.local: { lang: 'auto'|'en'|'ru'|'es', startup: boolean } Settings
+  PREFS: 'prefs',             // storage.local: { lang: 'auto'|'en'|'ru'|'es', startup: boolean, restoreOffer: boolean } Settings
   WIN_NAMES: 'winnames',      // storage.session: { windowId: name } the names you gave windows (memory only: window ids don't survive a restart)
   PROMO: 'promo',             // storage.local: { day, quietUntil, stepShown, peekAt } how often Pro may be mentioned (lib/promo-rules.js)
   SHORTCUT_LATER: 'scLater',  // storage.local: when the user said "Not now" to the Alt+Q-isn't-set note
