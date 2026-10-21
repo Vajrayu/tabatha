@@ -2358,7 +2358,7 @@ function tourStep(i) {
   if (step.id === 'tell') // Save first: opening the tab can close the switcher (and cut off an unfinished write).
     row.append(button(t('tellMe'), '', async () => { await updateOnboard({ tour: true, flyout: true }).catch(() => {}); clearWnFrom().catch(() => {}); openUrl(feedbackUrl()); }));
   if (tourAt > 0) row.append(button(t('back'), 'quiet', () => tourStep(tourAt - 1)));
-  if (!last) row.append(button(t('skip'), 'quiet', endTour));
+  if (!last) row.append(button(t('skip'), 'quiet', () => endTour({ pro: true })));
   row.append(button(t(last ? 'done' : 'next'), step.play ? 'quiet' : 'primary', () => (last ? endTour({ pro: true }) : tourStep(tourAt + 1))));
   const title = h('h3', '', step.title());
   title.id = 'dlg-title';
@@ -2653,9 +2653,9 @@ function tourOver({ skipped = false } = {}) {
   el.dialog.classList.remove('onbstep', 'placed');
   closeDialog();
   el.pro.hidden = !SHOW_PRO;
-  if (skipped) return;
-  // Done: a Free user meets the Pro step first (once) and Tabatha stays open behind it; with none to show, Tabatha closes.
-  maybeProStep().then((shown) => { if (!shown) finish('cancel'); }).catch(() => finish('cancel'));
+  if (T.replay) return;
+  // Done or Skip: a Free user meets the Pro step (once) and Tabatha stays open behind it. With none to show, Done closes Tabatha and Skip leaves it open.
+  maybeProStep().then((shown) => { if (!shown && !skipped) finish('cancel'); }).catch(() => { if (!skipped) finish('cancel'); });
 }
 // What the user does in the switcher that a task waits for.
 function onbWatchKey(e) {
@@ -3120,7 +3120,7 @@ async function firstRun() {
 // While a dialog is open it takes the keyboard: Esc closes it, the tour has arrow keys,
 // everything else (Tab, Enter, typing in the feedback box) works on the dialog itself.
 function dialogKey(e) {
-  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return state.modal === 'tour' ? endTour() : state.modal === 'prostep' ? proLater() : state.modal === 'cap' ? state.capLater() : state.modal === 'restore' ? finish('cancel') : askLater(); }
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return state.modal === 'tour' ? endTour({ pro: true }) : state.modal === 'prostep' ? proLater() : state.modal === 'cap' ? state.capLater() : state.modal === 'restore' ? finish('cancel') : askLater(); }
   if (tapCard && e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyQ') { e.preventDefault(); if (!e.repeat) tapPress(); return; } // the played step
   if (state.modal === 'tour' && !e.altKey && !e.ctrlKey && !e.metaKey) {
     if (e.key === 'ArrowRight') { e.preventDefault(); tourAt < TOUR.length - 1 ? tourStep(tourAt + 1) : endTour(); }
