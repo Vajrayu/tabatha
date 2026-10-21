@@ -463,7 +463,11 @@ export function updateView(patch) {
 // ---------- settings (storage.local) ----------
 export async function getPrefs() {
   const v = (await L.get(KEY.PREFS))[KEY.PREFS] || {};
-  return { lang: ['auto', 'en', 'ru', 'es'].includes(v.lang) ? v.lang : 'auto', startup: v.startup === true };
+  return {
+    lang: ['auto', 'en', 'ru', 'es'].includes(v.lang) ? v.lang : 'auto',
+    startup: v.startup === true,
+    restoreOffer: v.restoreOffer !== false, // 1.3.7: offer to bring back windows after a restart (on unless turned off)
+  };
 }
 export function updatePrefs(patch) {
   return withLock('prefs', async () => {
