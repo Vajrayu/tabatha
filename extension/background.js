@@ -12,7 +12,7 @@
 // Everything here must be safe to run more than once: the worker can be
 // suspended and restarted at any moment, and install/reload re-runs setup.
 
-import { MSG, KEY, FRAME_MSG, LIMITS, NUDGE, SWITCHER_PAGE, WINDOW_STATES, CLOSE_REASONS, uninstallUrl } from './lib/constants.js';
+import { MSG, KEY, FRAME_MSG, LIMITS, NUDGE, SWITCHER_PAGE, WINDOW_STATES, CLOSE_REASONS, uninstallUrl, welcomeUrl } from './lib/constants.js';
 import {
   touchMru, removeFromMru, replaceInMru, seedMru, getPreview, cleanupPreviews, markBoot,
   markDiscarded, moveDiscarded, ensureBoot,
@@ -20,7 +20,7 @@ import {
   setOverlayTab, clearOverlayTab, createLaunch, getOnboard, updateOnboard, isCovered, addCovered,
   updateNudge, getReview, getPrefs, updatePrefs, noteUpdatedFrom, setSwept,
   clearOverlayTabIf, getStartupWait, setStartupWait, clearStartupWait, openedSinceBoot,
-  ownOpenNow, isOwnTab, getDupes, updateDupes, getWinNames, getMru,
+  ownOpenNow, isOwnTab, getDupes, updateDupes, getWinNames, getMru, addOwnTabs,
 } from './lib/store.js';
 import { dayOf } from './lib/review.js';
 import { t, loadLang } from './lib/i18n.js';
@@ -515,11 +515,10 @@ chrome.windows.onFocusChanged.addListener(async (windowId) => {
 chrome.runtime.onInstalled.addListener(async (details) => {
   await setup({ fresh: true });
   if (details.reason === 'install') {
-    await updateOnboard({ at: Date.now(), flyout: false, tour: false }).catch(() => {});
+    await updateOnboard({ at: Date.now(), flyout: false, tour: false, step: '', wel: false }).catch(() => {});
     // New installs open Tabatha when Chrome starts (Settings can turn it off). Updates keep whatever the user had.
     await updatePrefs({ startup: true }).catch(() => {});
-    const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
-    if (t) offerFlyout(t);
+    openWelcome().catch(() => {});
   }
   // An update: the next open walks through what changed since this version (see WALK in switcher.js).
   if (details.reason === 'update' && details.previousVersion && details.previousVersion !== chrome.runtime.getManifest().version)
@@ -569,17 +568,40 @@ async function flip(srcId, fromTab) {
   chrome.runtime.sendMessage({ type: MSG.FLIP }).catch(() => {}); // already on screen: close it now
   const curId = Number.isInteger(srcId) ? srcId : (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id; // the tab it flips away from
   if (Number.isInteger(curId)) welcomeEvent('flipped', curId);
+  const tab = await prevTab(curId);
+  if (tab) await goTo(tab);
+}
+// The tab a double tap goes to: the most recently used one other than `curId`.
+async function prevTab(curId) {
   for (const id of await getMru()) {
     if (id === curId) continue;
     const tab = await chrome.tabs.get(id).catch(() => null);
     if (!tab || tab.incognito || isOwnUrl(tab.url) || isOwnUrl(tab.pendingUrl)) continue;
-    await chrome.tabs.update(tab.id, { active: true });
-    await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
-    return;
+    return tab;
   }
+  return null;
+}
+async function goTo(tab) {
+  await chrome.tabs.update(tab.id, { active: true });
+  await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+}
+// The first-run tour's double tap (switcher.js): a real jump to the previous tab, then Tabatha opens again over it at
+// the tour's next step (Chrome's own pages, like the Web Store, get the small window). Nothing is said to the welcome
+// page here: it hears "tour-done" and "flipped" when the tour ends. No previous tab: { ok: false }, the tour carries on in place.
+async function tourFlip(srcId, step, replay) {
+  const tab = await prevTab(srcId);
+  if (!tab) return { ok: false };
+  tapOpen = null;
+  flipUntil = Date.now() + LIMITS.FLIP_QUIET_MS; // the second tap's key-up, a third tap
+  chrome.runtime.sendMessage({ type: MSG.FLIP }).catch(() => {}); // the switcher that asked closes without a fuss
+  await goTo(tab);
+  opening = null;
+  openSwitcher(1, await chrome.tabs.get(tab.id).catch(() => tab), 'tour', null, { tour: { step, replay } })
+    .catch((e) => { opening = null; console.warn('[Tabatha] could not reopen for the tour:', e && e.message); });
+  return { ok: true };
 }
 
-async function openSwitcher(dir, fromTab, via = 'key', mine = null) {
+async function openSwitcher(dir, fromTab, via = 'key', mine = null, extra = {}) {
   // 1. Already open anywhere, and in use? Just move its selection. A copy nobody is using (it opened without ever
   //    getting focus) doesn't answer and closes itself (lib/stale.js), so a fresh one opens below. Not waited for
   //    long: an answer that never comes must not leave Alt+Q dead.
@@ -621,7 +643,7 @@ async function openSwitcher(dir, fromTab, via = 'key', mine = null) {
 
   const ctx = {
     src: tab.id, win: tab.windowId, dir, via, at: mine ? mine.t : 0,
-    state: WINDOW_STATES.includes(win.state) ? win.state : 'normal',
+    state: WINDOW_STATES.includes(win.state) ? win.state : 'normal', ...extra,
   };
 
   // 4. Show it inside the page; fall back to a popup window where extensions
@@ -785,17 +807,36 @@ async function restoreWindow(windowId, state) {
   } catch {}
 }
 
-// ------------------------------------------------------------ first-run flyout
-// Right after a fresh install a small card on the page says "Press Alt+Q". Pages
-// extensions can't touch (the Web Store, chrome://) can't show it, so it is offered
-// again on the next ordinary page the user loads, for a short while. It goes away
+// ------------------------------------------------------------ first run: the welcome page, or the flyout
+// A new install opens the website's welcome page (1.3.7), which says "Hold Alt, press Q" and follows along as the tour
+// in the switcher goes (the welcome port below). The page asks "is Tabatha there?" as soon as it loads; that answer
+// marks it as working (onb.wel). If it hasn't answered after WELCOME_WAIT_MS (offline, or Chrome's error page), the old
+// flyout takes over: a small "Press Alt+Q" card on the page. Pages extensions can't touch (the Web Store, chrome://)
+// can't show it, so it is offered again on the next ordinary page the user loads, for a short while. It goes away
 // when dismissed, after 20 s, or as soon as the switcher has been opened once.
+async function openWelcome() {
+  await loadLang(); // the page's language is Tabatha's
+  const [cur] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
+  const tab = await chrome.tabs.create({ url: welcomeUrl(), active: true, ...(cur && cur.windowId !== undefined && !cur.incognito ? { windowId: cur.windowId, index: cur.index + 1 } : {}) });
+  addOwnTabs([tab.id]).catch(() => {}); // Tabatha opened it, not the user (only this tab: nothing else is hushed)
+  setTimeout(async () => { // still no answer: the flyout, on whatever page is in front now
+    const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
+    if (t) offerFlyout(t);
+  }, LIMITS.WELCOME_WAIT_MS + 500);
+}
+/** The welcome page answered (it pinged, or opened its port): the flyout isn't needed. */
 let flyoutOver = false; // once true it stays true for this worker: no storage read per page load
+async function welcomeAnswered() {
+  if (flyoutOver) return;
+  const o = await getOnboard();
+  if (o.at && !o.wel && Date.now() - o.at < LIMITS.FLYOUT_WINDOW_MS) await updateOnboard({ wel: true });
+}
 async function offerFlyout(tab) {
   try {
     if (flyoutOver || !tab || !INJECTABLE.test(tab.url || '') || tab.incognito) return;
     const o = await getOnboard();
-    if (!o.at || o.flyout || o.tour || Date.now() - o.at > LIMITS.FLYOUT_WINDOW_MS) { if (o.at) flyoutOver = true; return; }
+    if (!o.at || o.flyout || o.tour || o.wel || Date.now() - o.at > LIMITS.FLYOUT_WINDOW_MS) { if (o.at) flyoutOver = true; return; }
+    if (Date.now() - o.at < LIMITS.WELCOME_WAIT_MS) return; // the welcome page may still answer
     await loadLang();
     await chrome.scripting.executeScript({
       target: { tabId: tab.id }, func: injectFlyout,
@@ -885,6 +926,16 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     case MSG.DOUBLE_TAP:
       // The switcher itself saw Alt+Q come again right after it opened (Chrome's shortcut was not what delivered the keys).
       if (fromSwitcher(sender) && Date.now() >= flipUntil) flip(Number.isInteger(msg.src) ? msg.src : undefined).catch(() => {});
+      return;
+    case MSG.TOUR_FLIP:
+      if (!fromSwitcher(sender) || !Number.isInteger(msg.src) || !['tapback', 'end'].includes(msg.step)) return;
+      tourFlip(msg.src, msg.step, msg.replay === true).then(respond, () => respond({ ok: false }));
+      return true;
+    case MSG.TOUR_DONE:
+      // The first-run tour ended: the welcome page moves on ("tour-done"; "flipped" too when the double tap was done in it).
+      if (!fromSwitcher(sender)) return;
+      welcomeEvent('tour-done');
+      if (msg.tapped === true) welcomeEvent('flipped');
       return;
     case MSG.READY:
       if (!fromSwitcher(sender)) return;
@@ -1006,6 +1057,7 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, respond) => {
   if (!fromSite(sender) || !msg || typeof msg !== 'object') return;
   switch (msg.type) {
     case 'tabatha-ping':
+      welcomeAnswered().catch(() => {});
       planInfo().then((p) => respond({ installed: true, version: chrome.runtime.getManifest().version, pro: p.pro, ...(p.pro ? { email: p.email } : {}) }), () => respond({ installed: true, version: chrome.runtime.getManifest().version, pro: false }));
       return true;
     case 'tabatha-pro':
@@ -1022,6 +1074,7 @@ const welcomePorts = new Set();
 chrome.runtime.onConnectExternal.addListener((port) => {
   if (port.name !== 'welcome' || !fromSite(port.sender || {})) return port.disconnect();
   welcomePorts.add(port);
+  welcomeAnswered().catch(() => {});
   port.onDisconnect.addListener(() => welcomePorts.delete(port));
   port.onMessage.addListener(() => {}); // the page has nothing to tell us
 });
