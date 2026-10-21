@@ -29,7 +29,7 @@ import { isOwnUrl, normalizeUrl, isWorthReopening, isCapturableUrl, cmpVersion }
 import { looksLikeAddress, addressUrl, isEmptyTab } from './lib/websearch.js';
 import { pro, planInfo } from './lib/plan.js';
 import { staleTabs } from './lib/filters.js';
-import { proTag, proLink, priceTag, peekIcon } from './lib/promo.js';
+import { proTag, proLink, priceTag, peekIcon, upgradeBtn } from './lib/promo.js';
 import { mentionAllowed, withMention, withPeek, peekDue } from './lib/promo-rules.js';
 import { peek as peekSprite } from './lib/ybit.js';
 
@@ -2538,11 +2538,16 @@ async function weeklyPeek() {
   setTimeout(() => { if (state.modal || state.done) return; updatePromo((x) => withPeek(x)).catch(() => {}); showPeek(); }, 2500);
 }
 
-// ---- Settings (the gear in the footer): language, and opening Tabatha when Chrome starts.
+// ---- Settings (the gear in the footer): language, opening Tabatha when Chrome starts, the restart offer, the
+// shortcut, and the Pro card (one of Pro's two permanent homes, with the top-right button).
 async function openSettings(anchor, { redraw = false } = {}) {
   if (!redraw && closeIfOpen(anchor)) return; // the gear again closes Settings
   document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
-  const prefs = await getPrefs().catch(() => ({ lang: 'auto', startup: false }));
+  const [prefs, plan, keys] = await Promise.all([
+    getPrefs().catch(() => ({ lang: 'auto', startup: false, restoreOffer: true })),
+    planInfo().catch(() => ({ pro: false, email: '' })),
+    chrome.commands.getAll().then((cs) => (cs.find((c) => c.name === 'open-switcher') || {}).shortcut || '').catch(() => ''),
+  ]);
   const pop = h('div', 'pop settings');
   pop.setAttribute('role', 'dialog');
   pop.setAttribute('aria-label', t('settings'));
@@ -2558,17 +2563,24 @@ async function openSettings(anchor, { redraw = false } = {}) {
     render();
     openSettings(anchor, { redraw: true }); // redraw this card in the new language
   });
-  const start = h('input');
-  start.type = 'checkbox';
-  start.id = 'set-startup';
-  start.checked = prefs.startup;
-  start.addEventListener('change', () => updatePrefs({ startup: start.checked }).catch(() => {}));
-  const startLabel = h('label', 'check', t('setStartup'));
-  startLabel.prepend(start);
-  const sc = h('button', 'lnk', t('setShortcut'));
+  const check = (id, label, on, key) => {
+    const c = h('input');
+    c.type = 'checkbox';
+    c.id = id;
+    c.checked = on;
+    c.addEventListener('change', () => updatePrefs({ [key]: c.checked }).catch(() => {}));
+    const l = h('label', 'check', label);
+    l.prepend(c);
+    return l;
+  };
+  const sc = h('button', 'setrow');
   sc.type = 'button';
+  sc.id = 'set-keys';
+  sc.append(h('span', '', t('setKeys')), h('kbd', '', keys || t('setKeysNone')), h('span', 'chev', '›'));
   sc.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) openUrl('chrome://extensions/shortcuts'); });
-  pop.append(h('h4', '', t('settings')), h('label', '', t('setLang')), lang, startLabel, h('p', 'pfine', t('setStartupNote')), sc);
+  pop.append(h('h4', '', t('settings')), h('label', '', t('setLang')), lang,
+    check('set-startup', t('setStartup'), prefs.startup, 'startup'), h('p', 'pfine', t('setStartupNote')),
+    check('set-restore', t('setRestore'), prefs.restoreOffer, 'restoreOffer'), sc, settingsProCard(!!pro && plan.pro, plan.email));
   pop.addEventListener('click', (e) => e.stopPropagation());
   pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); pop.remove(); el.search.focus(); } });
   pop._anchor = anchor;
@@ -2578,6 +2590,32 @@ async function openSettings(anchor, { redraw = false } = {}) {
   pop.style.top = Math.max(12, r.top - pop.offsetHeight - 10) + 'px';
   const close = (e) => { if (!pop.contains(e.target) && !anchor.contains(e.target)) { pop.remove(); document.removeEventListener('mousedown', close, true); } };
   setTimeout(() => document.addEventListener('mousedown', close, true), 0);
+}
+
+// The Pro card. Free: what Pro adds, the price and Get Pro (the pixel button is allowed here). Pro: the account, no selling.
+function settingsProCard(isP, email) {
+  const card = h('div', 'procard' + (isP ? ' on' : ''));
+  const head = h('div', 'pchead');
+  const title = h('div');
+  title.append(h('b', '', t('pcName')));
+  if (isP) title.append(' ', proTag());
+  head.append(peekIcon(2), title);
+  const ul = h('ul');
+  const lines = isP ? ['pcPro1', 'pcPro2', 'pcPro3'] : ['pcFree1', 'pcFree2', 'pcFree3'];
+  for (const k of lines) ul.append(h('li', '', t(k)));
+  if (isP) {
+    const row = h('div', 'row');
+    row.append(proLink(t('pcAccount'), () => openUrl(siteUrl('/account', 'extension-settings'))),
+      proLink(t('pcComing'), () => openUrl(siteUrl('/pro', 'extension-settings', '#coming'))));
+    card.append(head, h('p', 'pcsub', t('pcProSub', email)), ul, row);
+  } else {
+    const more = h('li', 'more');
+    more.append(proLink(t('pcMore'), () => goPro('extension-settings')));
+    ul.append(more);
+    card.append(head, h('p', 'pcsub', t('pcFreeSub')), ul,
+      priceTag({ action: upgradeBtn(t('getPro'), () => goPro('extension-settings'), 'small') }), h('p', 'pcfine', t('pcFine')));
+  }
+  return card;
 }
 
 // Runs once per open, after the first render.
