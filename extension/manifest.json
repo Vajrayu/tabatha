@@ -5,7 +5,7 @@
   "short_name": "__MSG_extShortName__",
   "version": "1.3.7",
   "description": "__MSG_extDesc__",
-  "homepage_url": "https://tabatha-vert.vercel.app",
+  "homepage_url": "https://viewtabatha.com",
   "minimum_chrome_version": "121",
   "icons": {
     "16": "icons/icon16.png",

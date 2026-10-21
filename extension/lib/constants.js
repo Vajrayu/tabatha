@@ -173,8 +173,8 @@ export const REVIEW = Object.freeze({
 });
 
 export const REVIEW_URL = 'https://chromewebstore.google.com/detail/edjglhlabdmgacehahfdjjffapbkaekk/reviews?utm_source=extension';
-// The website (tabatha-vert.vercel.app). Links only: the extension never sends anything there itself.
-export const SITE_URL = 'https://tabatha-vert.vercel.app';
+// The website (viewtabatha.com; the old tabatha-vert address redirects to it). Links only: the extension never sends anything there itself.
+export const SITE_URL = 'https://viewtabatha.com';
 // The page a new install opens (1.3.7). It talks to Tabatha by the id in its URL (an unpacked copy has its own id).
 export const welcomeUrl = () => `https://viewtabatha.com/welcome?v=${chrome.runtime.getManifest().version}&lang=${uiLang()}&id=${chrome.runtime.id}`;
 export const HELP_URL = SITE_URL + '/manual';
