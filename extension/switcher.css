@@ -503,6 +503,28 @@ html.window .foot { bottom: 16px; }
 .dialog.manual .says svg { image-rendering: pixelated; flex: none; }
 .dialog.manual .says .bubble { background: #FFF8E7; padding: 6px 12px; font-weight: 600; font-size: 14px; box-shadow: 0 -2px 0 #1B2A4A, 0 2px 0 #1B2A4A, -2px 0 0 #1B2A4A, 2px 0 0 #1B2A4A; margin-bottom: 14px; }
 
+/* first-run tour (1.3.7): task cards that leave the switcher usable, pixel keycaps that push in */
+.modal-back.onb { background: rgba(0,0,0,.12); pointer-events: none; display: block; padding: 0; }
+.modal-back.onb .dialog { pointer-events: auto; position: fixed; left: 50%; bottom: 64px; top: auto; transform: translateX(-50%); width: min(420px, calc(100% - 24px)); padding-top: 24px; }
+.modal-back.onb .dialog.placed { transform: none; bottom: auto; }
+.onbstep .onbdots { display: flex; gap: 6px; margin-bottom: 12px; }
+.onbstep .onbdots i { width: 22px; height: 6px; background: #1B2A4A33; }
+.onbstep .onbdots i.on { background: #1B2A4A; }
+.onbstep .onbdots i.done { background: #6E8C00; }
+.onbstep h3 { font-size: 24px; padding-right: 92px; }
+.onbstep .skip { position: absolute; right: 12px; top: 10px; font-size: 12px; padding: 2px 6px; }
+.onbstep .says, .tapstep .says { margin-top: 18px; }
+.onbstep.nice, .dialog.manual.win { animation: winpulse .4s steps(3); }
+@keyframes winpulse { 50% { background: #D2FF3C; } }
+.onb-hl { outline: 3px solid #D2FF3C; outline-offset: 4px; border-radius: 10px; animation: onbhl 1.2s steps(2) infinite; }
+@keyframes onbhl { 50% { outline-color: #FFD166; } }
+.onbkeys { display: flex; align-items: center; gap: 12px; margin: 12px 0 4px; }
+.onbkeys .plus { font-weight: 800; font-size: 18px; }
+.dialog.manual .onbkeys kbd.big { font: 700 18px ui-monospace, "SF Mono", Menlo, monospace; padding: 8px 14px; min-width: 46px; text-align: center; margin: 0;
+  background: #FFF8E7; box-shadow: 0 -3px 0 #1B2A4A, 0 3px 0 #1B2A4A, -3px 0 0 #1B2A4A, 3px 0 0 #1B2A4A, 4px 6px 0 #1B2A4A; transition: transform .08s; }
+.dialog.manual .onbkeys kbd.big.down { background: #FFD166; transform: translate(3px, 4px); box-shadow: 0 -3px 0 #1B2A4A, 0 3px 0 #1B2A4A, -3px 0 0 #1B2A4A, 3px 0 0 #1B2A4A; }
+@media (prefers-reduced-motion: reduce) { .onb-hl, .onbstep.nice, .dialog.manual.win { animation: none; } }
+
 /* settings card */
 .pop.settings h4 { margin: 0 0 2px; font-size: 13px; }
 .pop.settings select { font: inherit; font-size: 13px; color: var(--fg); background: rgba(0,0,0,.3); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }

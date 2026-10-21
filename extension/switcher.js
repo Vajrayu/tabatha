@@ -19,7 +19,7 @@
 
 import { MSG, KEY, FRAME_MSG, LIMITS, COFFEE_URL, REVIEW_URL, feedbackUrl, HELP_URL, SHOW_COFFEE, SHOW_PRO, siteUrl } from './lib/constants.js';
 import { ybit } from './lib/ybit.js';
-import { getNoCapture, getMru, getPreviews, getClosedLog, getSlept, consumeLaunch, updateReview, getOnboard, updateOnboard, getCaptureNote, getStars, toggleStar, getView, updateView, setResume, takeResume, getPrefs, updatePrefs, getWnFrom, clearWnFrom, peekSwept, clearSwept, getWinNames, setWinName, markOwnOpen, getPromo, updatePromo } from './lib/store.js';
+import { getNoCapture, getMru, getPreviews, getClosedLog, getSlept, consumeLaunch, updateReview, getOnboard, updateOnboard, getCaptureNote, getStars, toggleStar, getView, updateView, setResume, takeResume, getPrefs, updatePrefs, getWnFrom, clearWnFrom, peekSwept, clearSwept, getWinNames, setWinName, markOwnOpen, getPromo, updatePromo, TOUR_STEPS } from './lib/store.js';
 import { cycleVerdict, hiddenTooLong } from './lib/stale.js';
 import { reviewPrompt, dayOf } from './lib/review.js';
 import { t, tn, timeAgo, localizePage, loadLang, setLang, uiLang } from './lib/i18n.js';
@@ -1225,6 +1225,7 @@ function setScope(scope) {
   state.sel = 0;
   refresh({ keepKey: '-' });
   toTop();
+  onbScoped(scope);
 }
 function cycleScope(d) {
   if (state.windows.length < 2) return;
@@ -2231,6 +2232,10 @@ const button = (label, cls, fn) => { const b = h('button', 'btn ' + (cls || ''),
 
 function showDialog(kind, nodes) {
   state.modal = kind;
+  el.modal.className = 'modal-back'; // nothing left over from the first-run tour's card
+  el.dialog.className = 'dialog';
+  el.dialog.removeAttribute('data-at');
+  el.dialog.setAttribute('aria-modal', 'true');
   el.dialog.replaceChildren(...nodes);
   el.modal.hidden = false;
   el.modal.classList.toggle('tour', kind === 'tour');
@@ -2245,6 +2250,7 @@ function closeDialog() {
   el.modal.hidden = true;
   document.querySelectorAll('.tour-hl').forEach((n) => n.classList.remove('tour-hl'));
   el.search.focus({ preventScroll: true });
+  if (onbTour && !state.done) onbShow(); // a dialog opened during the first-run tour (Settings, say): its card comes back
 }
 function whenTapMode(fn) {
   const t0 = performance.now();
@@ -2283,21 +2289,28 @@ async function enableGroups() {
 const keyRows = (...rows) => { const d = h('div', 'keys'); rows.forEach(([keys, word]) => { const k = h('span'); k.append(...keys); d.append(k, h('span', '', word)); }); return d; };
 const WALK = [
   { id: 'press', since: '1.3.0', title: () => t('tour1Title', IS_MAC ? 'Option+Q' : 'Alt+Q'), hl: '.card[aria-selected="true"]', say: () => t('tour1Say'), body: () => [para(t('tour1Body'))] },
+  // Played: the step waits for the user to do it (keycaps push in), then moves on by itself.
+  { id: 'tap', since: '1.3.7', play: true, title: () => t('walkTapTitle'), body: () => [para(t('walkTapBody', altName())), tapKeys()] },
   { id: 'move', since: '1.3.0', title: () => t('tour2Title'), hl: '.card[aria-selected="true"]', body: () => [keyRows([[K('←'), K('→'), K('↑'), K('↓')], t('keyPick')], [[K('Enter')], t('keyOpen')], [[K('Del', '⌘⌫')], t('keyClose')], [[K('Esc')], t('keyLeave')])] },
   { id: 'search', since: '1.3.0', title: () => t('tour3Title'), hl: '.search', body: () => [para(t('tour3Body')), keyRows([[K('Ctrl+F', '⌘F')], t('keySearch')])] },
+  { id: 'websearch', since: '1.3.7', title: () => t('walkWebTitle'), hl: '.search', body: () => [para(t('walkWebBody'))] },
   { id: 'view', since: '1.3.5', title: () => t('walkViewTitle'), hl: '#group-by', body: () => [para(t('walkViewBody'))] },
+  { id: 'filters', since: '1.3.7', title: () => t('walkFiltTitle'), hl: '#filters-btn', body: () => [para(t('walkFiltBody'))] },
   { id: 'windows', since: '1.3.3', changed: '1.3.5', title: () => t('tourWinTitle'), hl: '#wins', when: () => state.windows.length > 1, body: () => [para(t('tourWinBody'))] },
+  { id: 'restore', since: '1.3.7', title: () => t('walkRestoreTitle'), hl: () => (document.querySelector('#wins .cwin') ? '#wins .cwin' : '#settings-btn'), body: () => [para(t('walkRestoreBody'))] },
   { id: 'many', since: '1.3.3', changed: '1.3.4', moved: true, title: () => t('tourManyTitle'), hl: '.card[aria-selected="true"] .head', body: () => [para(t('tourManyBody'))] },
   { id: 'panel', since: '1.3.3', changed: '1.3.5', title: () => t('tourPanelTitle'), hl: () => (state.panel ? '#panel' : '#panel-btn'), say: () => t('tour4Say'), body: () => [
     para(t('tourPanelBody')), ...(state.groupsOn ? [para(t('tour4On'))] : [])] },
   { id: 'settings', since: '1.3.3', title: () => t('tourSetTitle'), hl: '#settings-btn', body: () => [para(t('tourSetBody'))] },
   { id: 'tell', since: '1.3.2', title: () => t('tour5Title'), hl: '#feedback-btn', say: () => t('tour5Say'), body: () => [para(t('tour5Body'))] },
 ];
-// What was fixed in each version, for "Also fixed since you last looked". Delete a line when it stops being true.
+// What was fixed in each version, for "Also fixed since you last looked": [string, the version the bug first shipped in].
+// A fix is listed only to someone who had a version with the bug (from >= that version) and not yet the fix. Bugs that
+// never reached a released version are never listed. Delete a line when it stops being true.
 const FIXES = {
-  '1.3.6': ['fix136ColdBoot', 'fix136ListText', 'fix136ProButton'],
-  '1.3.5': ['fix135Dark', 'fix135Previews', 'fix135Smooth'],
-  '1.3.4': ['fix134CloseHere', 'fix134Capture', 'fix134Clicks', 'fix134Frozen'],
+  '1.3.6': [['fix136ColdBoot', '1.3.3'], ['fix136ListText', '1.3.5'], ['fix136ProButton', '1.3.5']],
+  '1.3.5': [['fix135Dark', '1.3.4'], ['fix135Previews', '1.3.0'], ['fix135Smooth', '1.3.0']],
+  '1.3.4': [['fix134CloseHere', '1.3.0'], ['fix134Capture', '1.3.3'], ['fix134Clicks', '1.3.0'], ['fix134Frozen', '1.3.0']],
 };
 const MAX_FIX_LINES = 6;
 const VERSION = chrome.runtime.getManifest().version;
@@ -2305,7 +2318,7 @@ const stepTarget = (step) => { const sel = typeof step.hl === 'function' ? step.
 const newer = (v, from) => !!v && cmpVersion(v, from) > 0;
 function fixLines(from) {
   return Object.keys(FIXES).filter((v) => newer(v, from) && cmpVersion(v, VERSION) <= 0)
-    .sort((x, y) => cmpVersion(y, x)).flatMap((v) => FIXES[v]);
+    .sort((x, y) => cmpVersion(y, x)).flatMap((v) => FIXES[v].filter(([, bug]) => cmpVersion(from, bug) >= 0).map(([k]) => k));
 }
 // The steps for someone coming from version `from` ('' = everything, as an introduction).
 function walkSteps(from) {
@@ -2338,6 +2351,7 @@ function tourStep(i) {
   document.querySelectorAll('.tour-hl').forEach((n) => n.classList.remove('tour-hl'));
   const target = stepTarget(step);
   if (target) target.classList.add('tour-hl');
+  const body = step.body(); // before the bubble: a played step makes its keycaps here (tapKeys)
   const row = h('div', 'row');
   row.append(h('span', 'stepof', `${tourAt + 1} / ${TOUR.length}`), h('span', 'grow'));
   if (step.id === 'panel' && !state.groupsOn) row.append(button(t('groupsOn'), '', enableGroups));
@@ -2345,7 +2359,7 @@ function tourStep(i) {
     row.append(button(t('tellMe'), '', async () => { await updateOnboard({ tour: true, flyout: true }).catch(() => {}); clearWnFrom().catch(() => {}); openUrl(feedbackUrl()); }));
   if (tourAt > 0) row.append(button(t('back'), 'quiet', () => tourStep(tourAt - 1)));
   if (!last) row.append(button(t('skip'), 'quiet', endTour));
-  row.append(button(t(last ? 'done' : 'next'), 'primary', () => (last ? endTour() : tourStep(tourAt + 1))));
+  row.append(button(t(last ? 'done' : 'next'), step.play ? 'quiet' : 'primary', () => (last ? endTour() : tourStep(tourAt + 1))));
   const title = h('h3', '', step.title());
   title.id = 'dlg-title';
   if (step.mark) title.append(h('span', 'mark', t(step.mark)));
@@ -2353,7 +2367,17 @@ function tourStep(i) {
   const says = h('div', 'says');
   says.append(ybit(step.say ? 'happy' : 'idle', 3));
   if (step.say) says.append(h('span', 'bubble', step.say()));
-  showDialog('tour', [num, title, ...step.body(), says, row]);
+  if (step.play && tapCard) { // done by doing it: "That's it", then on to the next step
+    const bubble = h('span', 'bubble', t('onbYourTurn'));
+    says.append(bubble);
+    const at = tourAt;
+    Object.assign(tapCard, { say: bubble, onDone: () => {
+      bubble.textContent = t('walkTapGot');
+      setTimeout(() => { if (state.modal === 'tour' && tourAt === at) (at === TOUR.length - 1 ? endTour() : tourStep(at + 1)); }, 1500);
+    } });
+  }
+  showDialog('tour', [num, title, ...body, says, row]);
+  if (step.play) el.dialog.classList.add('tapstep');
   placeTour(target);
 }
 
@@ -2389,6 +2413,210 @@ function endTour() {
   el.pro.hidden = !SHOW_PRO;
 }
 
+// ---- The first-run tour (1.3.7 part K). Five small tasks, each done by doing it, on a card that leaves the switcher
+// working underneath (it isn't a modal: keys, typing and clicks reach the switcher): (1) the arrow keys; (2) type a word
+// from one of the user's own tabs; (3) click a window (with 2+ windows); (4) capture the missing previews (if any are
+// missing); (5) the double tap, as a round trip: a real jump to the previous tab, where Tabatha opens itself again
+// ('tapback'), and a second double tap jumps back ('end'). The task is kept in onb.step, so a switcher closed mid-tour
+// picks up there on the next Alt+Q. Done, or "Skip the tour": onb.tour is set and the welcome page hears it (background.js).
+// "How it works" replays it: then nothing is stored and the welcome page hears nothing.
+let onbTour = null; // { step, replay, word, arrows, busy, marked } while the tour runs in this switcher
+let tapCard = null; // a played double tap on screen (the tour, or the update walkthrough): { keys, say, t0, done, onDone }
+const altName = () => (IS_MAC ? 'Option' : 'Alt');
+const TASK_DOTS = ['arrows', 'type', 'window', 'capture', 'tap']; // the progress bar: the round trip is all "tap"
+const keycaps = (labels) => { const d = h('div', 'onbkeys'); for (const k of labels) d.append(h('kbd', 'big', k)); return d; };
+
+// Alt + Q Q as pixel keycaps that push in as they're pressed (tapPress / tapAlt).
+function tapKeys() {
+  const keys = { alt: h('kbd', 'big', altName()), q1: h('kbd', 'big', 'Q'), q2: h('kbd', 'big', 'Q') };
+  const box = h('div', 'onbkeys');
+  box.append(keys.alt, h('span', 'plus', '+'), keys.q1, keys.q2);
+  tapCard = { keys, say: null, t0: 0, done: false, onDone: () => {} };
+  return box;
+}
+// Alt+Q while a played double tap is on screen, from Chrome's shortcut (the background's "cycle") or from the key itself.
+// Two presses within DOUBLE_TAP_MS, the same speed the real double tap needs, do it. True: the press was used here.
+function tapPress() {
+  const c = tapCard;
+  if (!c || !c.keys.q1.isConnected) { tapCard = null; return false; }
+  if (c.done) return true;
+  const now = performance.now();
+  if (c.t0 && now - c.t0 < LIMITS.DOUBLE_TAP_MS) {
+    c.done = true;
+    c.keys.q2.classList.add('down');
+    el.dialog.classList.add('win');
+    c.onDone();
+    return true;
+  }
+  c.t0 = now;
+  c.keys.q1.classList.add('down');
+  if (c.say) c.say.textContent = t('onbTapAgain');
+  setTimeout(() => {
+    if (tapCard !== c || c.done || c.t0 !== now) return;
+    c.t0 = 0;
+    c.keys.q1.classList.remove('down');
+    if (c.say) c.say.textContent = t('onbTapFaster', altName());
+  }, LIMITS.DOUBLE_TAP_MS);
+  return true;
+}
+const tapAlt = (down) => { if (tapCard && tapCard.keys.alt.isConnected) tapCard.keys.alt.classList.toggle('down', down); };
+
+// A word from one of the user's own tab titles (5+ letters, any alphabet), not from the tab Tabatha is open over or the first card.
+function pickWord() {
+  const first = state.entries[0];
+  const skip = new Set([CTX.srcTab, first && first.kind === 'tab' ? first.tab.id : -1]);
+  const words = new Set();
+  for (const x of state.tabs) if (!skip.has(x.id)) for (const w of (x.title || '').match(/\p{L}{5,}/gu) || []) words.add(w.toLocaleLowerCase());
+  const pool = [...words];
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+}
+
+function startTour(step = 'arrows', { replay = false } = {}) {
+  if (state.done) return;
+  if (state.modal) closeDialog();
+  onbTour = { step, replay, word: null, arrows: 0, busy: false, marked: false };
+  el.pro.hidden = true; // the Pro button comes after the tour
+  onbGo(step);
+}
+// Show task `step`, or the first one after it that applies here.
+function onbGo(step) {
+  const T = onbTour;
+  if (!T || state.done) return;
+  for (let i = Math.max(0, TOUR_STEPS.indexOf(step)); i < TOUR_STEPS.length; i++) {
+    const s = TOUR_STEPS[i];
+    if (s === 'type' && !(T.word || (T.word = pickWord()))) continue;
+    if (s === 'window' && state.windows.length < 2) continue;
+    if (s === 'capture' && !(capPlan(false) || { todo: [] }).todo.length) continue;
+    T.step = s;
+    break;
+  }
+  if (T.step === 'window' && state.query) { el.search.value = state.query = ''; refresh({ keepKey: '-' }); } // the word from task 2 would hide the window's tabs
+  if (T.step === 'end') { if (!T.replay && !T.marked) tourMarked(T, true); }
+  else if (!T.replay) updateOnboard({ step: T.step }).catch(() => {});
+  onbShow();
+}
+function onbNext() {
+  const T = onbTour;
+  if (!T || T.busy) return;
+  T.busy = true;
+  el.dialog.classList.add('nice');
+  setTimeout(() => {
+    if (onbTour !== T) return;
+    T.busy = false;
+    el.dialog.classList.remove('nice');
+    onbGo(TOUR_STEPS[TOUR_STEPS.indexOf(T.step) + 1]);
+  }, 400);
+}
+// The task card. It sits at the bottom, or beside what the task is about, never on it.
+function onbShow() {
+  const T = onbTour;
+  if (!T || state.done) return;
+  const s = T.step;
+  tapCard = null;
+  document.querySelectorAll('.onb-hl').forEach((n) => n.classList.remove('onb-hl'));
+  const kids = [];
+  if (s !== 'end') {
+    const dots = h('div', 'onbdots');
+    const at = Math.min(TASK_DOTS.length - 1, TOUR_STEPS.indexOf(s));
+    TASK_DOTS.forEach((_, i) => dots.append(h('i', i < at ? 'done' : i === at ? 'on' : '')));
+    kids.push(dots);
+  }
+  let title, body, keys = null, row = null, bubble = t('onbYourTurn'), mood = 'idle', target = null;
+  if (s === 'arrows') { title = t('onbArrowsTitle'); body = t('onbArrowsBody'); keys = keycaps(['→', '→']); mood = 'happy'; target = el.openGrid; }
+  else if (s === 'type') { title = t('onbTypeTitle'); body = t('onbTypeBody', T.word); keys = keycaps([...T.word.slice(0, 4).toLocaleUpperCase()]); target = el.search.closest('.search'); }
+  else if (s === 'window') { title = t('onbWinTitle'); body = t('onbWinBody'); target = el.wins; }
+  else if (s === 'capture') {
+    const plan = capPlan(false);
+    title = t('onbCapTitle'); body = t('onbCapBody', capTime(plan.todo.length)); bubble = t('onbYourCall');
+    target = el.sweepBtn && !el.sweepBtn.hidden ? el.sweepBtn : null;
+    row = h('div', 'row');
+    capChoices(plan).forEach(([label, tabs], i) => row.append(button(label, i ? '' : 'primary', () => onbCapture(tabs))));
+    row.append(h('span', 'grow'), button(t('later'), 'quiet', () => { if (!T.replay) updateOnboard({ cap: VERSION }).catch(() => {}); onbNext(); }));
+  } else if (s === 'tap' || s === 'tapback') {
+    title = t(s === 'tap' ? 'onbTapTitle' : 'onbBackTitle'); body = t(s === 'tap' ? 'onbTapBody' : 'onbBackBody', altName()); keys = tapKeys();
+  } else { // end
+    title = t('onbEndTitle'); body = t('onbEndBody', altName()); bubble = t('onbEndSay'); mood = 'happy';
+    row = h('div', 'row');
+    row.append(h('span', 'grow'), button(t('done'), 'primary', () => tourOver()));
+  }
+  const h3 = h('h3', '', title);
+  h3.id = 'dlg-title';
+  kids.push(h3, para(body));
+  if (keys) kids.push(keys);
+  const says = h('div', 'says');
+  const say = h('span', 'bubble', bubble);
+  says.append(ybit(mood, 3), say);
+  kids.push(says);
+  if (row) kids.push(row);
+  if (s !== 'end') kids.push(button(t('onbSkip'), 'quiet skip', () => tourOver({ skipped: true })));
+  if (tapCard) {
+    tapCard.say = say;
+    tapCard.onDone = () => { say.textContent = t('onbTapGot'); setTimeout(() => onbFlip(s === 'tap' ? 'tapback' : 'end'), 700); };
+  }
+  el.modal.className = 'modal-back onb';
+  el.dialog.className = 'dialog manual onbstep';
+  el.dialog.dataset.at = s;
+  el.dialog.setAttribute('aria-modal', 'false'); // the switcher underneath stays usable
+  el.dialog.replaceChildren(...kids);
+  el.modal.hidden = false;
+  if (target) target.classList.add('onb-hl');
+  el.dialog.style.left = el.dialog.style.top = '';
+  el.dialog.removeAttribute('data-side');
+  if (target && s !== 'arrows') { placeTour(target); el.dialog.classList.add('placed'); }
+}
+// Task 4: the capture run closes Tabatha and opens it again; the tour goes on at the double tap.
+async function onbCapture(tabs) {
+  const T = onbTour;
+  T.step = 'tap';
+  if (!T.replay) await updateOnboard({ cap: VERSION, step: 'tap' }).catch(() => {});
+  runCapture(tabs.map((x) => x.id), { tour: { step: 'tap', replay: T.replay } });
+}
+// The double tap was done: really jump to the previous tab; the background opens Tabatha there at `next`. With no other
+// tab to go to, the tour carries on here.
+async function onbFlip(next) {
+  const T = onbTour;
+  if (!T || state.done) return;
+  if (!T.replay) await updateOnboard({ step: next }).catch(() => {});
+  asking = true; // the jump takes the focus away: that is not the user leaving
+  const r = await chrome.runtime.sendMessage({ type: MSG.TOUR_FLIP, src: CTX.srcTab, step: next, replay: T.replay }).catch(() => null);
+  asking = false;
+  if (r && r.ok) return; // this copy has closed; the next one is opening over the other tab
+  if (onbTour === T) onbGo('end');
+}
+// The tour counts as done: kept, and the welcome page (if open) moves on.
+function tourMarked(T, tapped) {
+  T.marked = true;
+  updateOnboard({ tour: true, flyout: true, step: '' }).catch(() => {});
+  chrome.runtime.sendMessage({ type: MSG.TOUR_DONE, tapped }).catch(() => {});
+}
+// Done (the last card's button) or skipped. Done closes Tabatha: the user is back on the page the tour started on.
+function tourOver({ skipped = false } = {}) {
+  const T = onbTour;
+  if (!T) return;
+  if (!T.replay && !T.marked) tourMarked(T, !skipped);
+  onbTour = null;
+  tapCard = null;
+  document.querySelectorAll('.onb-hl').forEach((n) => n.classList.remove('onb-hl'));
+  el.dialog.classList.remove('onbstep', 'placed');
+  closeDialog();
+  el.pro.hidden = !SHOW_PRO;
+  if (!skipped) finish('cancel');
+}
+// What the user does in the switcher that a task waits for.
+function onbWatchKey(e) {
+  if (e.key === 'Alt') tapAlt(e.type === 'keydown');
+  const T = onbTour;
+  if (e.type !== 'keydown' || !T || T.step !== 'arrows' || state.modal || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) && ++T.arrows >= 2) setTimeout(onbNext, 0);
+}
+function onbTyped() {
+  const T = onbTour;
+  if (T && T.step === 'type' && T.word && state.query.toLocaleLowerCase().includes(T.word.slice(0, 4))) onbNext();
+}
+function onbScoped(scope) {
+  if (onbTour && onbTour.step === 'window' && scope !== 'all') onbNext();
+}
+
 // ---- "Want previews for all of them?" (part C of the 1.3.5 plan). Chrome only lets Tabatha screenshot the tab
 // on screen, so a new install sees cards without previews. The card offers the existing capture run, sized by
 // how many tabs need one: N = awake tabs Tabatha can capture that have no preview (sleeping ones are left
@@ -2420,6 +2648,18 @@ function mostlyBare() {
   const can = state.tabs.filter((x) => !x.active && canCapture(x));
   return can.length > 0 && can.filter((x) => !state.previews[x.id]).length * 2 > can.length;
 }
+// The capture buttons for `plan`, by how many tabs need a picture: [[label, tabs]], the first one the default.
+function capChoices(plan) {
+  const n = plan.todo.length;
+  if (n <= 10) return [[t('capThem'), plan.todo]];
+  if (n <= 40) return [[t('capAll'), plan.todo]];
+  if (n <= 100) {
+    const out = [[t('capAllTime', capTime(n, true)), plan.todo]];
+    if (plan.wins > 1 && plan.here.length && plan.here.length * 2 < n) out.push([t('capHere', plan.here.length), plan.here]);
+    return out;
+  }
+  return [[t('capRecent', RECENT_FIRST, capTime(RECENT_FIRST, true)), plan.todo.slice(0, RECENT_FIRST)], [t('capAllN', n, capTime(n, true)), plan.todo]];
+}
 // Shows the card. `walk` (first run and updates only): the walkthrough to start after "Later", or after the run
 // once Tabatha has reopened ('' = all of it, a version = what changed since). Returns false when there is nothing to offer.
 function offerCapture({ scoped = false, first = false, walk = null } = {}) {
@@ -2430,22 +2670,11 @@ function offerCapture({ scoped = false, first = false, walk = null } = {}) {
   const later = async () => { await answered(); closeDialog(); if (walk !== null) startWalk(walk); };
   const go = (tabs) => async () => { await answered(); runCapture(tabs.map((x) => x.id), { scoped, walk }); };
   let head, body;
-  const btns = [];
-  if (n <= 10) {
-    head = t('capH1', tabsNoun(all)); body = t('capB1', capTime(n));
-    btns.push([t('capThem'), go(plan.todo)]);
-  } else if (n <= 40) {
-    head = w > 1 ? t('capH2', tabsNoun(all), tn('capWins', w)) : t('capH1', tabsNoun(all)); body = t('capB2', capTime(n));
-    btns.push([t('capAll'), go(plan.todo)]);
-  } else if (n <= 100) {
-    head = w > 1 ? t('capH3', tabsNoun(all), tn('capWins', w)) : t('capH3One', tabsNoun(all)); body = t('capB3', capTime(n));
-    btns.push([t('capAllTime', capTime(n, true)), go(plan.todo)]);
-    if (w > 1 && plan.here.length && plan.here.length * 2 < n) btns.push([t('capHere', plan.here.length), go(plan.here)]);
-  } else {
-    head = t(n <= 300 ? 'capH4' : 'capH5', tabsNoun(all)); body = t(n <= 300 ? 'capB4' : 'capB5', capTime(n), RECENT_FIRST);
-    btns.push([t('capRecent', RECENT_FIRST, capTime(RECENT_FIRST, true)), go(plan.todo.slice(0, RECENT_FIRST))]);
-    btns.push([t('capAllN', n, capTime(n, true)), go(plan.todo)]);
-  }
+  if (n <= 10) { head = t('capH1', tabsNoun(all)); body = t('capB1', capTime(n)); }
+  else if (n <= 40) { head = w > 1 ? t('capH2', tabsNoun(all), tn('capWins', w)) : t('capH1', tabsNoun(all)); body = t('capB2', capTime(n)); }
+  else if (n <= 100) { head = w > 1 ? t('capH3', tabsNoun(all), tn('capWins', w)) : t('capH3One', tabsNoun(all)); body = t('capB3', capTime(n)); }
+  else { head = t(n <= 300 ? 'capH4' : 'capH5', tabsNoun(all)); body = t(n <= 300 ? 'capB4' : 'capB5', capTime(n), RECENT_FIRST); }
+  const btns = capChoices(plan).map(([label, tabs]) => [label, go(tabs)]);
   const title = h('h3', '', head);
   title.id = 'dlg-title';
   const nodes = [title, ...(n < all ? [h('p', 'capcount', tn('capNoPrev', n))] : []), para(body)]; // "12 of them have no preview yet." only when some already have one
@@ -2468,9 +2697,9 @@ function offerCapture({ scoped = false, first = false, walk = null } = {}) {
 }
 // The existing capture run (lib/sweep.js): Tabatha steps aside, the progress card with Stop shows, and
 // Tabatha opens again where it was (same window, filter and search), in either mode.
-function runCapture(tabIds, { scoped = false, walk = null } = {}) {
+function runCapture(tabIds, { scoped = false, walk = null, tour = null } = {}) {
   const sel = state.entries[state.sel];
-  setResume({ query: scoped ? state.query : '', scope: scoped ? state.scope : 'all', starred: scoped && state.starOnly, key: sel ? sel.key : null, walk, ttl: 20000 + tabIds.length * 4000 }).catch(() => {});
+  setResume({ query: scoped ? state.query : '', scope: scoped ? state.scope : 'all', starred: scoped && state.starOnly, key: sel ? sel.key : null, walk, tour, ttl: 20000 + tabIds.length * 4000 }).catch(() => {});
   asking = true; // the progress window takes focus: that is not the user leaving
   chrome.runtime.sendMessage({ type: MSG.SWEEP, tabIds, reopen: CTX.srcTab })
     .then((r) => { asking = false; if (r && r.n) finish('switch'); else { takeResume().catch(() => {}); closeDialog(); toast(t('sweepNothing')); } })
@@ -2817,9 +3046,8 @@ async function firstRun() {
     if (!onb.flyout) updateOnboard({ flyout: true }).catch(() => {}); // opened once: the "press Alt+Q" flyout has done its job
   } catch { return; }
   el.pro.hidden = !SHOW_PRO || !onb.tour; // the waitlist button appears once the tour has been seen
-  // A new install: the capture card (once), then the whole walkthrough. After "Capture" Tabatha closes for the
-  // run and opens again; onb.cap is set by then, so this open goes straight on to the walkthrough.
-  if (!onb.tour) return whenTapMode(() => { if (onb.cap || !offerCapture({ first: true, walk: '' })) startWalk(); });
+  // A new install: the tour, from the task it was on (capturing previews is one of its tasks).
+  if (!onb.tour) return whenTapMode(() => startTour(onb.step || 'arrows'));
   // An update: what changed since the version it came from, once (the capture card first if most previews are missing).
   const from = await getWnFrom().catch(() => '');
   if (from && cmpVersion(from, VERSION) >= 0) clearWnFrom().catch(() => {}); // nothing newer to show (a downgrade, or a reload)
@@ -2838,6 +3066,7 @@ async function firstRun() {
 // everything else (Tab, Enter, typing in the feedback box) works on the dialog itself.
 function dialogKey(e) {
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return state.modal === 'tour' ? endTour() : state.modal === 'cap' ? state.capLater() : state.modal === 'restore' ? finish('cancel') : askLater(); }
+  if (tapCard && e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyQ') { e.preventDefault(); if (!e.repeat) tapPress(); return; } // the played step
   if (state.modal === 'tour' && !e.altKey && !e.ctrlKey && !e.metaKey) {
     if (e.key === 'ArrowRight') { e.preventDefault(); tourAt < TOUR.length - 1 ? tourStep(tourAt + 1) : endTour(); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); tourStep(tourAt - 1); }
@@ -2913,6 +3142,7 @@ function onKeyDown(e) {
       return finish('switch');
     }
     state.qSeen = true;
+    if (tapCard && e.repeat) return; // a held key is not a second tap
     return qPress(e.shiftKey ? -1 : 1);
   }
   if (altOnly && e.code === 'KeyW') { e.preventDefault(); return cycleScope(e.shiftKey ? -1 : 1); }
@@ -2955,6 +3185,7 @@ function onKeyDown(e) {
 // typing, the mouse, Enter and Esc. Holding Alt and pressing Q again cycles
 // like Alt+Tab, and then releasing Alt opens the selection.
 function qPress(d) {
+  if (tapPress()) return; // a played double tap is waiting for exactly this
   if (state.holding) state.cycled = true;
   cycle(d);
 }
@@ -3025,10 +3256,13 @@ function keysAllowed() {
 function listen() {
   window.addEventListener('keydown', onKeyDown, true);
   window.addEventListener('keyup', onKeyUp, true);
+  window.addEventListener('keydown', onbWatchKey, true);
+  window.addEventListener('keyup', onbWatchKey, true);
   el.search.addEventListener('beforeinput', (e) => { if (altDown) e.preventDefault(); });
   el.search.addEventListener('input', () => {
     if (altDown && el.search.value !== state.query) { el.search.value = state.query; return; } // slipped through anyway
     state.query = el.search.value; state.sel = 0; refresh({ keepKey: '-' }); toTop();
+    onbTyped();
   });
   el.newtab.addEventListener('click', async (e) => {
     e.stopPropagation();
@@ -3059,7 +3293,7 @@ function listen() {
   const on = (node, fn) => node.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) fn(e); });
   on(el.helpBtn, () => openUrl(HELP_URL));
   on(el.feedbackBtn, () => openUrl(feedbackUrl()));
-  on(el.tourBtn, () => startWalk());
+  on(el.tourBtn, () => startTour('arrows', { replay: true }));
   on($('settings-btn'), (e) => openSettings(e.currentTarget));
   on(el.groupsBtn, enableGroups);
   on(el.dupesBtn, closeDupes);
@@ -3183,7 +3417,7 @@ function getLaunch() {
   // issued (e.g. a website framing it) gets an empty page and no listeners.
   CTX = await getLaunch();
   if (!CTX) return;
-  if (CTX.via === 'resume' || CTX.via === 'restore') state.holding = false; // opened by Tabatha itself: no shortcut is held
+  if (CTX.via === 'resume' || CTX.via === 'restore' || CTX.via === 'tour') state.holding = false; // opened by Tabatha itself: no shortcut is held
   document.documentElement.classList.add(CTX.mode);
   await loadLang();
   localizePage();
@@ -3226,7 +3460,10 @@ function getLaunch() {
   // close of the current tab (those skip firstRun).
   if (resume) getOnboard().then((o) => { el.pro.hidden = !SHOW_PRO || !o.tour; }).catch(() => {});
   if (CTX.via === 'restore') showRestoreCard(); // only the restore card, over the page
+  else if (CTX.via === 'tour' && CTX.tour) whenTapMode(() => startTour(CTX.tour.step, { replay: CTX.tour.replay })); // the tour's double tap jumped here
   else if (!resume) firstRun();
+  // Back from the tour's capture task: the tour goes on.
+  else if (resume.tour && TOUR_STEPS.includes(resume.tour.step)) whenTapMode(() => startTour(resume.tour.step, { replay: resume.tour.replay === true }));
   // Back from the capture card's run: the walkthrough it was in front of comes next.
   else if (resume.walk === '' || (typeof resume.walk === 'string' && /^\d+(\.\d+){0,3}$/.test(resume.walk))) whenTapMode(() => startWalk(resume.walk));
   healthCheck();
