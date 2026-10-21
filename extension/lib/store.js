@@ -247,20 +247,26 @@ export function moveDiscarded(oldId, newId) {
 
 // ---------- closed-tab log (storage.local) ----------
 // chrome.sessions only remembers the last 25 closed items, so we keep our own
-// 7-day log. tabs.onRemoved doesn't say what the tab was, so we remember each
+// log (7 days Free, 90 days Pro). tabs.onRemoved doesn't say what the tab was, so we remember each
 // open tab's url/title/icon in storage.session (memory only) as it changes,
 // and move it into the log when the tab closes.
 const isLoggableUrl = (u) => typeof u === 'string' && u.length <= LIMITS.MAX_URL_KEY && /^(https?|file|ftp|chrome):/.test(u);
 const isClosedEntry = (e) => !!e && typeof e === 'object' && isLoggableUrl(e.url) && typeof e.title === 'string'
   && typeof e.favIconUrl === 'string' && isTime(e.closedAt);
 
-function cleanLog(v) {
-  const cutoff = Date.now() - LIMITS.CLOSED_LOG_TTL_MS;
-  return Array.isArray(v) ? v.filter((e) => isClosedEntry(e) && e.closedAt > cutoff).slice(0, LIMITS.MAX_CLOSED_LOG) : [];
+// `lim`: { closedDays, closedMax } of the plan (lib/plan.js limits(); Free's numbers if not given). Entries past the
+// days, past the count, or past the size are dropped: anything beyond what the plan keeps is not kept.
+const FREE_LOG = { closedDays: LIMITS.CLOSED_LOG_TTL_MS / 86400e3, closedMax: LIMITS.MAX_CLOSED_LOG };
+function cleanLog(v, lim = FREE_LOG) {
+  const cutoff = Date.now() - lim.closedDays * 86400e3;
+  const log = Array.isArray(v) ? v.filter((e) => isClosedEntry(e) && e.closedAt > cutoff).slice(0, lim.closedMax) : [];
+  let bytes = JSON.stringify(log).length;
+  while (bytes > LIMITS.CLOSED_LOG_MAX_BYTES && log.length > 1) bytes -= JSON.stringify(log.pop()).length + 1; // oldest go first
+  return log;
 }
 
-export async function getClosedLog() {
-  return cleanLog((await L.get(KEY.CLOSED_LOG))[KEY.CLOSED_LOG]);
+export async function getClosedLog(lim = FREE_LOG) {
+  return cleanLog((await L.get(KEY.CLOSED_LOG))[KEY.CLOSED_LOG], lim);
 }
 
 const lastMeta = new Map(); // tabId -> last JSON written, to skip repeat writes (lost on worker restart: harmless)
@@ -296,26 +302,28 @@ export function forgetTabMeta(tabId) {
 }
 
 // A tab was closed: add it to the log (newest first, one entry per page).
-export function logClosedTab(tabId) {
+// `lim` may be a function returning the plan's limits (asked inside the queue, so the tab's note is read in order).
+export function logClosedTab(tabId, lim = FREE_LOG) {
   lastMeta.delete(tabId);
   return serial(async () => {
+    if (typeof lim === 'function') lim = await lim().catch(() => FREE_LOG);
     const k = tabMetaKey(tabId);
     const m = (await S.get(k))[k];
     if (!m) return; // never saw it (opened and closed instantly), or a blank/own page
     await S.remove(k);
     if (!m || typeof m !== 'object' || !isLoggableUrl(m.u)) return;
     const key = normalizeUrl(m.u);
-    const log = cleanLog((await L.get(KEY.CLOSED_LOG))[KEY.CLOSED_LOG]).filter((e) => normalizeUrl(e.url) !== key);
+    const log = cleanLog((await L.get(KEY.CLOSED_LOG))[KEY.CLOSED_LOG], lim).filter((e) => normalizeUrl(e.url) !== key);
     log.unshift({ url: m.u, title: typeof m.ti === 'string' ? m.ti : '', favIconUrl: typeof m.f === 'string' ? m.f : '', closedAt: Date.now() });
-    await L.set({ [KEY.CLOSED_LOG]: log.slice(0, LIMITS.MAX_CLOSED_LOG) });
+    await L.set({ [KEY.CLOSED_LOG]: cleanLog(log, lim) });
   });
 }
 
-// Run once at browser start and after install/update: drop entries older than 7 days, cap the size.
-export function cleanupClosedLog() {
+// Run once at browser start and after install/update: drop entries past the plan's days, count and size.
+export function cleanupClosedLog(lim = FREE_LOG) {
   return serial(async () => {
     const raw = (await L.get(KEY.CLOSED_LOG))[KEY.CLOSED_LOG];
-    const log = cleanLog(raw);
+    const log = cleanLog(raw, lim);
     if (!Array.isArray(raw) || log.length !== raw.length) await L.set({ [KEY.CLOSED_LOG]: log });
   });
 }

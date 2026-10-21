@@ -31,7 +31,7 @@ import { isOwnUrl, normalizeUrl } from './lib/ext.js';
 import { injectDupeNote } from './lib/dupenote.js';
 import { planInfo, saveLicence, clearLicence, limits } from './lib/plan.js';
 import { snapshotOf, getLastSession, setLastSession, getPrevSession, rotateSession, holdSnapshots, releaseSnapshots, snapshotState,
-  missingWindows, openKeysOf, getClosedWins, addClosedWins, removeClosedWins, winKey } from './lib/session.js';
+  missingWindows, openKeysOf, getClosedWins, addClosedWins, removeClosedWins, winKey, archivePast, prunePast, getPastSessions } from './lib/session.js';
 import { restoreWindows } from './lib/restore.js';
 import { peekRows, PALETTE } from './lib/ybit.js';
 
@@ -200,7 +200,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   updateBadge();
   removeFromMru(tabId);
   markDiscarded(tabId, false).catch(() => {});
-  logClosedTab(tabId).catch(() => {});
+  logClosedTab(tabId, limits).catch(() => {});
   groupsChanged();
 });
 
@@ -258,9 +258,11 @@ for (const ev of [chrome.tabs.onMoved, chrome.tabs.onAttached, chrome.tabs.onDet
 // keys come from the switcher (and, with Pro, which tabs); the windows themselves are read here. Brought-back windows
 // leave the closed-windows list.
 async function restoreAsked(asks) {
-  const days = (await limits()).closedDays;
-  const pool = new Map([...(await getPrevSession()), ...(await getClosedWins(days))].map((w) => [winKey(w), w]));
+  const lim = await limits();
+  const days = lim.closedDays;
   const proOn = (await planInfo()).pro;
+  const earlier = (await getPastSessions()).flatMap((x) => x.wins);
+  const pool = new Map([...earlier, ...(await getPrevSession()), ...(await getClosedWins(days))].map((w) => [winKey(w), w]));
   const wins = [];
   for (const a of asks.slice(0, 100)) {
     const w = a && typeof a.key === 'string' && pool.get(a.key);
@@ -395,7 +397,8 @@ async function setup({ fresh = false } = {}) {
   // At browser start Chrome may still be restoring tabs (their previews must count as "in use"),
   // so there the cleanup is left to the save path, which waits a minute (maybeCleanup in store.js).
   if (fresh) cleanupPreviews().catch(() => {});
-  cleanupClosedLog().catch(() => {}); // ...and the 7-day closed-tab log
+  limits().then((lim) => cleanupClosedLog(lim)).catch(() => {}); // ...and the closed-tab log (the plan's days and size)
+  prunePast().catch(() => {}); // Pro's past sessions (none without Pro)
   chrome.tabs.query({ windowType: 'normal' }).then(rememberTabs).catch(() => {}); // what each open tab is, for the log
   groupsChanged(); // saved tab groups (if switched on)
   const active = await chrome.tabs.query({ active: true, windowType: 'normal' });
@@ -411,7 +414,7 @@ chrome.runtime.onStartup.addListener(async () => {
   // start-up check below has seen what Chrome put back, no snapshot is written (a half-restored Chrome would overwrite
   // the real last session if Chrome quit again now).
   await holdSnapshots(Date.now() + LIMITS.SNAP_HOLD_MS).catch(() => {});
-  await rotateSession(await bootId()).catch(() => {});
+  await rotateSession(await bootId(), { archive: archivePast }).catch(() => {});
   await setup();
   // Once Chrome has put the tabs back: offer the windows it didn't, or (Settings) show them all.
   setTimeout(() => startupOpen().catch(() => {}), LIMITS.STARTUP_OPEN_MS);

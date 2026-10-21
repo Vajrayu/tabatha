@@ -10,6 +10,7 @@
 import { KEY, LIMITS } from './constants.js';
 import { isWorthReopening, normalizeUrl } from './ext.js';
 import { withLock } from './store.js';
+import { planInfo, limits, pro } from './plan.js';
 
 const L = chrome.storage.local;
 const S = chrome.storage.session;
@@ -108,15 +109,43 @@ export const setLastSession = (wins) => withLock('session', () => L.set({ [KEY.L
 /**
  * Start of a browser session (onStartup): the snapshot written in the session before becomes prevSession (Free keeps
  * only that one), before anything of this session can be written over it. A snapshot of this same session (the worker
- * started again) is left alone.
+ * started again) is left alone. `archive(wins)`, given when this Chrome has Pro, is handed the session that prevSession
+ * is about to replace, so Pro can keep it as an earlier session; if it fails the rotation goes on.
  */
-export function rotateSession(boot) {
+export function rotateSession(boot, { archive = null } = {}) {
   return withLock('session', async () => {
     const last = await getLastSession();
     if (!last.length || last.every((w) => w.b === boot)) return;
+    if (archive) {
+      const old = await getPrevSession();
+      if (old.length) { try { await archive(old); } catch { /* keeping the old session is a courtesy: the rotation goes on */ } }
+    }
     await L.set({ [KEY.PREV_SESSION]: last.filter((w) => w.b !== boot) });
     await L.remove(KEY.LAST_SESSION);
   });
+}
+
+// ---------- Pro's past sessions (the keeping itself is pro/sessions.js; without the Pro package none of this does anything)
+
+/** What pro/sessions.js needs from this build to keep the past sessions (`lim`: limits() of the plan). */
+export const sessionsCtx = (lim) => ({
+  L, key: KEY.SESSIONS, withLock, cleanWin, fitBytes, days: lim.sessionDays, max: lim.sessions,
+  maxBytes: LIMITS.SESSIONS_MAX_BYTES, winBytes: LIMITS.SESSION_MAX_BYTES,
+});
+/** The past sessions Pro kept, newest first ([] without Pro). */
+export async function getPastSessions() {
+  if (!pro || !pro.sessions || !(await planInfo()).pro) return [];
+  return pro.sessions.list(sessionsCtx(await limits())).catch(() => []);
+}
+/** Keep a session that ended (rotateSession's `archive`). Only with Pro. */
+export async function archivePast(wins) {
+  if (!pro || !pro.sessions || !(await planInfo()).pro) return;
+  await pro.sessions.archive(sessionsCtx(await limits()), wins);
+}
+/** At start-up: Pro drops what is past its limits; without Pro nothing is kept (what an earlier Pro left is deleted). */
+export async function prunePast() {
+  if (pro && pro.sessions && (await planInfo()).pro) return pro.sessions.prune(sessionsCtx(await limits()));
+  await L.remove(KEY.SESSIONS);
 }
 
 // While Chrome is still putting the last session back, a snapshot would write down a half-restored Chrome over the
