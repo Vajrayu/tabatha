@@ -141,15 +141,39 @@ function extCopy() {
   await shot('05-group.png');
   await close();
 
-  // 6. First open on a new install: the capture card (every preview removed first).
+  // 6. First open on a new install: the tour's capture task (every preview removed first).
   await bg(async () => {
     const all = await chrome.storage.local.get(null);
     await chrome.storage.local.remove(Object.keys(all).filter((k) => k.startsWith('pv:') || k === 'pvidx'));
-    await chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: false, cap: '' } });
+    await chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: false, cap: '', step: 'capture' } });
   });
-  await open(); await sleep(700);
+  await open(); await sleep(900);
   await shot('06-capture.png');
   await close();
+  await bg(() => chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: true, cap: chrome.runtime.getManifest().version, step: '' }, promo: { day: {}, quietUntil: 0, stepShown: true, peekAt: 0 } }));
+
+  // 7. After a restart: the card offering the windows Chrome didn't bring back (the start-up state is set up by hand,
+  // the way onStartup leaves it; a focus change then runs the real start-up check).
+  await bg(async (w1) => {
+    const now = Date.now();
+    const win = (wid, k, pages) => ({ wid, t: now - 3600e3, b: 111, k, tabs: pages.map(([h, ti]) => ({ u: `http://${h}.example/`, ti })), active: 0 });
+    await chrome.storage.session.set({ bootAt: now, snapHold: { until: now + 120000, settled: false }, startupWait: { until: now + 60000 } });
+    await chrome.storage.session.remove('lastOpen');
+    await chrome.storage.local.set({ closedwins: [], prevSession: [
+      win(901, 1, [['atlas', 'Quarterly planning · Atlas'], ['docsmith', 'Launch checklist – Docsmith'], ['gitforge', 'tabatha/ui · Gitforge'], ['stackboard', 'Sprint board · Stackboard'], ['longform', 'The slow web · Longform']]),
+      win(902, 2, [['skycast', 'Weekend forecast · Skycast'], ['tripkit', 'Lisbon in three days · Tripkit'], ['mapline', 'Directions · Mapline']]),
+    ], lastSession: [{ wid: 999, t: 1, b: 1, k: 1, tabs: [{ u: 'https://marker.example/', ti: 'marker' }], active: 0 }], prefs: { lang: 'en', startup: false, restoreOffer: true } });
+    await chrome.windows.update(w1, { focused: true });
+  }, w1);
+  await bg(async ({ w1, W, H }) => { const w = await chrome.windows.create({ url: 'http://skycast.example/', focused: true, width: W, height: H + 139, left: 0, top: 0 }); await chrome.windows.update(w1, { focused: true }); }, { w1, W, H });
+  // Chrome gets up to 20 s to put its own windows back before the card shows: wait for it.
+  // (the card opens over whichever window Chrome calls focused, so look for it)
+  const cardPage = async () => { for (const p of ctx.pages()) { const f = p.frames().find((x) => x.url().includes('switcher.html')); if (f && await f.evaluate(() => !!document.querySelector('#dialog.restore')).catch(() => false)) return p; } return null; };
+  let rp = null;
+  for (let i = 0; i < 60 && !rp; i++) { rp = await cardPage(); if (!rp) await sleep(500); }
+  if (!rp) throw new Error('the restore card did not open');
+  await rp.setViewportSize({ width: W, height: H }); await sleep(1200); await rp.mouse.move(W - 4, 4); await sleep(300);
+  await rp.screenshot({ path: path.join(OUT, '07-restore.png') }); console.log('saved 07-restore.png');
 
   await ctx.close();
   fs.rmSync(EXT, { recursive: true, force: true });
