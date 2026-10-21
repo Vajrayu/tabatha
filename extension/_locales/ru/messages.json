@@ -1634,6 +1634,33 @@
  "rsFurther": {
   "message": "Вернуться дальше в прошлое с Pro →"
  },
+ "rsToday": {
+  "message": "Сегодня, $1"
+ },
+ "rsYesterday": {
+  "message": "Вчера, $1"
+ },
+ "rsSessHad": {
+  "message": "$1: у вас было $2, $3."
+ },
+ "rsBack": {
+  "message": "‹ Назад"
+ },
+ "rsAllOpen": {
+  "message": "Эти окна уже открыты."
+ },
+ "closedSearchHPro": {
+  "message": "Закрытые за последние 90 дней"
+ },
+ "cmPro": {
+  "message": "Поиск находит вкладки, закрытые до 90 дней назад."
+ },
+ "cmFreeQ": {
+  "message": "Закрыли больше недели назад?"
+ },
+ "cmFreeLink": {
+  "message": "Pro помнит 90 дней →"
+ },
  "rsDone_one": {
   "message": "Возвращено $1 окно (вкладки спят)."
  },
