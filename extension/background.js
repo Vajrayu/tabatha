@@ -540,6 +540,7 @@ let lastTrigger = 0;
 // switcher that has been open for a while, fast taps cycle as always. Slower taps cycle too.
 let tapOpen = null;   // { t, dir } while a press that opened the switcher is still young enough to be half of a double tap
 let flipUntil = 0;    // right after a flip, presses are ignored (the second tap's key-up or a third tap)
+let flipAt = 0;       // when the last flip happened
 
 function trigger(dir, tab, via = 'key') {
   // Both Chrome's shortcut and the in-page listener may see the same press;
@@ -563,13 +564,99 @@ function trigger(dir, tab, via = 'key') {
 
 async function flip(srcId, fromTab) {
   tapOpen = null;
+  flipAt = Date.now();
   flipUntil = Date.now() + LIMITS.FLIP_QUIET_MS;
   if (opening) opening.flipped = true; // still loading: it closes the moment it reports READY
   chrome.runtime.sendMessage({ type: MSG.FLIP }).catch(() => {}); // already on screen: close it now
   const curId = Number.isInteger(srcId) ? srcId : (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id; // the tab it flips away from
-  if (Number.isInteger(curId)) welcomeEvent('flipped', curId);
+  const lesson = await getLesson();
+  if (Number.isInteger(curId) && !lesson) welcomeEvent('flipped', curId); // (during the tour's lesson the page hears it when the tour ends)
   const tab = await prevTab(curId);
   if (tab) await goTo(tab);
+  if (lesson && tab) lessonFlipped(lesson, curId, tab).catch(() => {});
+}
+
+// ---- The tour's double-tap lesson (1.3.7, round 3): taught on a page, with real presses. The switcher asks for it (MSG.TOUR_LESSON)
+// and closes; a small card on that page ("home") says what to press. A real Alt+Q Q (flip) to the previous tab moves the card
+// there ("again"), a second one back home ("now press Alt+Q once"), and the next switcher that really shows ends the lesson and
+// the tour goes on at its last card. Closing the card (×) or pressing Alt+Q early leaves the lesson, and the tour picks up at the
+// double-tap task next time (onb.step stays 'tap'). Kept in storage.session (memory only).
+async function getLesson() {
+  const v = (await chrome.storage.session.get(KEY.LESSON))[KEY.LESSON];
+  return v && Number.isInteger(v.home) && ['tap', 'back', 'open'].includes(v.stage) && Date.now() - v.at < 30 * 60e3 ? v : null;
+}
+const setLesson = (v) => chrome.storage.session.set({ [KEY.LESSON]: { ...v, at: Date.now() } });
+async function endLesson(v) {
+  await chrome.storage.session.remove(KEY.LESSON);
+  for (const id of new Set([v.home, ...(v.shown || [])])) chrome.scripting.executeScript({ target: { tabId: id }, func: removeLessonCard }).catch(() => {});
+}
+async function startLesson(tabId, replay) {
+  const tab = await chrome.tabs.get(tabId);
+  if (!INJECTABLE.test(tab.url || '')) return { ok: false };
+  const v = { home: tab.id, stage: 'tap', replay: replay === true, shown: [tab.id] };
+  await setLesson(v);
+  if (!tab.active) await goTo(tab);
+  await showLessonCard(tab.id, 'tap');
+  return { ok: true };
+}
+async function lessonFlipped(v, fromId, to) {
+  if (v.stage === 'tap' && fromId === v.home) {
+    const next = { ...v, stage: 'back', shown: [...new Set([...(v.shown || []), to.id])] };
+    await setLesson(next);
+    chrome.scripting.executeScript({ target: { tabId: v.home }, func: removeLessonCard }).catch(() => {});
+    await showLessonCard(to.id, 'back'); // on a page Chrome won't let us draw on, there is no card: the home card already said "do it again"
+  } else if (v.stage === 'back' && to.id === v.home) {
+    await setLesson({ ...v, stage: 'open' });
+    chrome.scripting.executeScript({ target: { tabId: fromId }, func: removeLessonCard }).catch(() => {});
+    if (!v.replay) await updateOnboard({ step: 'end' }).catch(() => {}); // the next Tabatha opens on the tour's last card
+    await showLessonCard(v.home, 'open');
+  }
+}
+async function showLessonCard(tabId, stage) {
+  await loadLang();
+  const k = /mac/i.test((await chrome.runtime.getPlatformInfo().catch(() => ({}))).os || '') ? 'Option' : 'Alt';
+  const n = { tap: 1, back: 2, open: 3 }[stage];
+  await chrome.scripting.executeScript({
+    target: { tabId }, func: injectLessonCard,
+    args: [MSG.LESSON_CLOSE, { title: t('lsnTitle' + n, k), body: t('lsnBody' + n, k), close: t('lsnClose'), keys: stage === 'open' ? [k, '+', 'Q'] : [k, '+', 'Q', 'Q'], step: n }],
+  }).catch(() => {});
+}
+// Runs inside the page (isolated world), like the first-run flyout: a closed shadow root, text set with textContent only.
+function injectLessonCard(closeType, text) {
+  const old = window.__tabathaLesson;
+  if (old) old.host.remove();
+  const host = document.createElement('div');
+  host.style.cssText = 'all:initial;position:fixed;top:16px;right:16px;z-index:2147483646';
+  const root = host.attachShadow({ mode: 'closed' });
+  const css = `
+    .c{font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1B2A4A;background:#EBFFA6;width:300px;padding:16px 18px 18px;position:relative;
+       box-shadow:0 -3px 0 #1B2A4A,0 3px 0 #1B2A4A,-3px 0 0 #1B2A4A,3px 0 0 #1B2A4A,7px 7px 0 #1B2A4A;animation:in .25s steps(4) both}
+    @keyframes in{from{transform:translateY(-10px);opacity:0}to{transform:none;opacity:1}}
+    .d{display:flex;gap:5px;margin:0 0 10px}.d i{width:18px;height:5px;background:#1B2A4A33}.d i.on{background:#1B2A4A}.d i.done{background:#6E8C00}
+    .t{font-weight:800;font-size:18px;margin:0 26px 6px 0;line-height:1.2}.p{margin:0 0 12px}
+    .k{display:flex;align-items:center;gap:10px}
+    kbd{font:700 15px ui-monospace,Menlo,monospace;background:#FFF8E7;color:#1B2A4A;padding:6px 11px;min-width:30px;text-align:center;
+        box-shadow:0 -2px 0 #1B2A4A,0 2px 0 #1B2A4A,-2px 0 0 #1B2A4A,2px 0 0 #1B2A4A,3px 5px 0 #1B2A4A}
+    .plus{font-weight:800}
+    button{position:absolute;top:6px;right:8px;border:0;background:none;font-size:20px;line-height:1;cursor:pointer;color:#1B2A4A}`;
+  try { const sheet = new CSSStyleSheet(); sheet.replaceSync(css); root.adoptedStyleSheets = [sheet]; }
+  catch { const style = document.createElement('style'); style.textContent = css; root.append(style); }
+  const box = document.createElement('div'); box.className = 'c'; box.setAttribute('role', 'status');
+  const d = document.createElement('div'); d.className = 'd';
+  for (let i = 1; i <= 3; i++) { const x = document.createElement('i'); x.className = i < text.step ? 'done' : i === text.step ? 'on' : ''; d.append(x); }
+  const tt = document.createElement('p'); tt.className = 't'; tt.textContent = text.title;
+  const p = document.createElement('p'); p.className = 'p'; p.textContent = text.body;
+  const k = document.createElement('div'); k.className = 'k';
+  for (const x of text.keys) { const e = document.createElement(x === '+' ? 'span' : 'kbd'); if (x === '+') e.className = 'plus'; e.textContent = x; k.append(e); }
+  const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', text.close); b.textContent = '\u00d7';
+  b.addEventListener('click', () => { host.remove(); delete window.__tabathaLesson; chrome.runtime.sendMessage({ type: closeType }).catch(() => {}); });
+  box.append(d, tt, p, k, b); root.append(box);
+  window.__tabathaLesson = { host };
+  (document.body || document.documentElement).append(host);
+}
+function removeLessonCard() {
+  const old = window.__tabathaLesson;
+  if (old) { old.host.remove(); delete window.__tabathaLesson; }
 }
 // The tab a double tap goes to: the most recently used one other than `curId`.
 async function prevTab(curId) {
@@ -937,11 +1024,30 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       welcomeEvent('tour-done');
       if (msg.tapped === true) welcomeEvent('flipped');
       return;
-    case MSG.READY:
+    case MSG.READY: {
       if (!fromSwitcher(sender)) return;
       disarmWatchdog();
-      respond({ extra: opening ? Math.max(-20, Math.min(20, opening.extra)) : 0, close: !!(opening && opening.flipped) });
+      const r = { extra: opening ? Math.max(-20, Math.min(20, opening.extra)) : 0, close: !!(opening && opening.flipped) };
       opening = null;
+      if (r.close) { respond(r); return; } // the first half of a double tap: not a real open
+      const pressed = tapOpen ? tapOpen.t : 0;
+      getLesson().then(async (v) => { // a Tabatha that really shows ends the page lesson (done, or left half way)
+        if (!v) return respond(r);
+        // During the lesson this may be the first half of a double tap that is still coming: wait out the double-tap time.
+        const left = pressed ? LIMITS.DOUBLE_TAP_MS - (Date.now() - pressed) : 0;
+        if (left > 0) await new Promise((res) => setTimeout(res, left + 30));
+        if (flipAt >= pressed && pressed) return respond({ ...r, close: true }); // it was: the flip has moved the lesson on
+        await endLesson(v);
+        respond({ ...r, lesson: { step: v.stage === 'open' ? 'end' : 'tap', replay: v.replay } });
+      }, () => respond(r));
+      return true;
+    }
+    case MSG.TOUR_LESSON:
+      if (!fromSwitcher(sender) || !Number.isInteger(msg.tabId)) return;
+      startLesson(msg.tabId, msg.replay).then(respond, () => respond({ ok: false }));
+      return true;
+    case MSG.LESSON_CLOSE:
+      if (fromContentScript(sender)) getLesson().then((v) => v && endLesson(v)).catch(() => {});
       return;
     case MSG.SWEEP: {
       // Answer first (how many tabs need a picture), so the switcher can say "nothing to capture"

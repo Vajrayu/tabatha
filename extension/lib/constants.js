@@ -23,6 +23,8 @@ export const MSG = Object.freeze({
   RESTORE: 'tabatha:restore', // switcher -> background: bring back these windows, asleep ({ wins })
   RESTORE_PROGRESS: 'tabatha:restore-progress', // background -> switcher: { done, total } tabs opened so far
   TOUR_FLIP: 'tabatha:tour-flip', // switcher -> background: the tour's double tap: jump to the previous tab and open Tabatha there ({ src, step, replay })
+  TOUR_LESSON: 'tabatha:tour-lesson', // switcher -> background: teach the double tap on this page ({ tabId, replay }): Tabatha closes, a card on the page leads
+  LESSON_CLOSE: 'tabatha:lesson-close', // the lesson card's × (content script -> background): the card goes, the tour picks up there next time
   TOUR_DONE: 'tabatha:tour-done', // switcher -> background: the first-run tour ended (tell the welcome page): { tapped }
 });
 
@@ -37,6 +39,7 @@ export const KEY = Object.freeze({
   CLOSED_LOG: 'closedlog',    // storage.local: [{ url, title, favIconUrl, closedAt }] tabs closed in the last 7 days
   PREVIEW_INDEX: 'pvidx',     // storage.local: { [normalizedUrl]: { t, n, s } } captured-at, size, and when an open tab last had this URL
   GROUPS: 'groups',           // storage.local: saved tab groups [{ id, title, color, tabs:[{u,ti}], t, cid, open }]
+  LESSON: 'tourLesson',       // storage.session: the double-tap lesson on a page, { home, at, stage: 'tap'|'back'|'open', replay } (1.3.7)
   ONBOARD: 'onb',             // storage.local: { at, flyout, tour, cap, step, wel } first-run flags (step: the tour task to resume at; wel: the welcome page answered)
   REVIEW: 'rv',               // storage.local: { since, opens, soft, lastSoft, asks, lastAsk, done } review-prompt counters (never sent anywhere)
   CAPDIAG: 'capdiag',         // storage.session: { t, stage, msg, host } outcome of the last preview attempt
