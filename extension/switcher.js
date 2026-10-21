@@ -22,13 +22,13 @@ import { ybit } from './lib/ybit.js';
 import { getNoCapture, getMru, getPreviews, getClosedLog, getSlept, consumeLaunch, updateReview, getOnboard, updateOnboard, getCaptureNote, getStars, toggleStar, getView, updateView, setResume, takeResume, getPrefs, updatePrefs, getWnFrom, clearWnFrom, peekSwept, clearSwept, getWinNames, setWinName, markOwnOpen, getPromo, updatePromo } from './lib/store.js';
 import { cycleVerdict, hiddenTooLong } from './lib/stale.js';
 import { reviewPrompt, dayOf } from './lib/review.js';
-import { t, tn, timeAgo, localizePage, loadLang, setLang } from './lib/i18n.js';
+import { t, tn, timeAgo, localizePage, loadLang, setLang, uiLang } from './lib/i18n.js';
 import * as marks from './lib/bookmarks.js';
 import { hasGroupsApi, syncGroups, getSavedGroups, removeSavedGroup, reopenGroup, updateSavedGroup, recordFor, GROUP_COLORS } from './lib/groups.js';
 import { isOwnUrl, normalizeUrl, isWorthReopening, isCapturableUrl, cmpVersion } from './lib/ext.js';
 import { looksLikeAddress, addressUrl, isEmptyTab } from './lib/websearch.js';
 import { pro, planInfo, limits } from './lib/plan.js';
-import { getPrevSession, getClosedWins, missingWindows, openKeysOf, isBack, tabCount, winKey } from './lib/session.js';
+import { getPrevSession, getClosedWins, missingWindows, openKeysOf, isBack, tabCount, winKey, getPastSessions } from './lib/session.js';
 import { staleTabs } from './lib/filters.js';
 import { proTag, proLink, priceTag, peekIcon, upgradeBtn } from './lib/promo.js';
 import { mentionAllowed, withMention, withPeek, peekDue } from './lib/promo-rules.js';
@@ -93,6 +93,8 @@ const state = {
   stale: false,    // "Not used in 7+ days" is on (free)
   pf: null,        // Pro's Site / Last used / Window filters (when Pro is on)
   proOn: false,    // this Chrome has Pro and the Pro code is in this build
+  memAsk: false,   // Free: the closed-tab memory line has been asked about in this open (it is shown once a day)
+  memShown: false, // ...and may be shown (kept for the rest of this open, so it doesn't vanish as the search goes on)
   stars: {},       // normalized URL -> { u, ti, t } starred pages
   collapsed: new Set(), // section keys the user collapsed (kept between opens)
   peek: new Set(),      // collapsed sections opened for this visit only (Alt+Q landed on a tab inside)
@@ -264,7 +266,7 @@ const hashOf = (str) => { let x = 5381; for (let i = 0; i < str.length; i++) x =
 async function loadClosed() {
   let sessions = [];
   try { sessions = await chrome.sessions.getRecentlyClosed({ maxResults: 25 }); } catch {}
-  const log = await getClosedLog().catch(() => []);
+  const log = await getClosedLog(await limits().catch(() => undefined)).catch(() => []);
   const now = Date.now();
   const stamp = (s) => (s.lastModified > 0 ? s.lastModified * 1000 : 0); // 0 = Chrome gave no time (e.g. some closed windows)
   const rank = (c) => c.ts || now;                                         // ...which we treat as "just now" for sorting
@@ -840,10 +842,11 @@ function render({ follow = true } = {}) {
   el.openGrid.replaceChildren(...state.sections.map((sec) => { const box = renderSection(sec, at); if (!sec.collapsed) at += sec.entries.length; return box; }));
   el.closedGrid.replaceChildren(...closed.map((e, i) => renderCard(e, i + state.openCount)));
   // While searching, "Recently closed" reaches back 7 days: say so, so nobody expects more.
-  el.closedH.textContent = state.starOnly ? t('starredNotOpen') : state.query ? t('closedSearchH') : t('recentlyClosed');
+  el.closedH.textContent = state.starOnly ? t('starredNotOpen') : state.query ? t(state.proOn ? 'closedSearchHPro' : 'closedSearchH') : t('recentlyClosed');
   el.openEmpty.textContent = state.starOnly && !state.query ? t('noStarredOpen') : t('noMatch');
   el.openEmpty.hidden = state.matchCount > 0;
   el.closedSection.hidden = closed.length === 0;
+  drawClosedCrumb();
 
   const n = state.matchCount;
   el.count.textContent = state.query ? t(state.starOnly ? 'countSearchStarred' : 'countSearch', n, closed.length) : tn('tabs', n);
@@ -855,6 +858,34 @@ function render({ follow = true } = {}) {
   el.scroller.scrollTop = scrolled;
   select(state.sel, { scroll: follow });
   requestAnimationFrame(tipTruncated);
+}
+
+// ------------------------------------------------------------ closed-tab memory line (1.3.7)
+// Under "Recently closed". Pro: a small note that search reaches 90 days. Free: only while searching (three letters
+// or more), one quiet line that Pro remembers 90 days, shown once a day at most and kept for the rest of this open.
+// Never a button, never anything blurred.
+function drawClosedCrumb() {
+  const closedN = state.entries.length - state.openCount;
+  const q = state.query.trim();
+  if (!state.proOn && !state.starOnly && q.length >= 3 && !state.memAsk) {
+    state.memAsk = true;
+    getPromo().catch(() => null).then((p) => {
+      state.memShown = !p || mentionAllowed(p, 'closedmem');
+      if (state.memShown) updatePromo((x) => withMention(x, 'closedmem')).catch(() => {});
+      if (!state.done) drawClosedCrumb();
+    });
+  }
+  const show = !state.starOnly && (state.proOn ? closedN > 0 : q.length >= 3 && state.memShown);
+  if (!el.closedCrumb) { el.closedCrumb = h('div', 'crumb'); el.closedGrid.after(el.closedCrumb); }
+  el.closedCrumb.hidden = !show;
+  if (!show) return;
+  if (show && el.closedSection.hidden) el.closedSection.hidden = false; // Free, nothing closed matches: the line is the point
+  const key = state.proOn ? 'pro' : 'free';
+  if (el.closedCrumb.dataset.kind === key) return;
+  el.closedCrumb.dataset.kind = key;
+  el.closedCrumb.classList.toggle('quiet', !state.proOn);
+  if (state.proOn) el.closedCrumb.replaceChildren(proTag(), h('span', '', t('cmPro')));
+  else el.closedCrumb.replaceChildren(h('span', '', t('cmFreeQ')), proLink(t('cmFreeLink'), () => goPro('closed-memory')));
 }
 
 // ------------------------------------------------------------ filters (1.3.7)
@@ -2688,10 +2719,26 @@ function rowParts(w) {
   for (const [, x] of top.slice(0, 5)) { const img = h('img'); img.src = favicon(x.u); img.alt = ''; icons.append(img); }
   return [mid, icons];
 }
-async function showRestoreCard() {
-  const prev = await getPrevSession().catch(() => []);
+// "Today, 18:40", "Yesterday, 18:40", "Mon 19 Oct"; a session you named adds its name.
+function sessionLabel(sess) {
+  const d = new Date(sess.t);
+  const midnight = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const ago = Math.round((midnight(new Date()) - midnight(d)) / 86400e3);
+  const time = new Intl.DateTimeFormat(uiLang(), { hour: '2-digit', minute: '2-digit' }).format(d);
+  const when = ago === 0 ? t('rsToday', time) : ago === 1 ? t('rsYesterday', time)
+    : new Intl.DateTimeFormat(uiLang(), { weekday: 'short', day: 'numeric', month: 'short' }).format(d);
+  return sess.name ? `${when} · “${sess.name}”` : when;
+}
+const sessionCount = (wins) => `${tn('rsWins', wins.length)} · ${tn('tabs', tabCount(wins))}`;
+
+// `source`: an earlier session picked in the list below (Pro): its windows are offered instead of the last session's.
+async function showRestoreCard(source = null) {
+  const prev = source ? source.wins : await getPrevSession().catch(() => []);
   const missing = missingWindows(prev, openKeysOf(state.tabs));
-  if (!missing.length) return finish('cancel'); // Chrome brought them back meanwhile
+  if (!missing.length) { // Chrome brought them back meanwhile; an earlier session whose windows are all open: say so
+    if (!source) return finish('cancel');
+    return toast(t('rsAllOpen'));
+  }
   document.documentElement.classList.add('solo');
   const go = h('button', 'btn primary');
   go.type = 'button';
@@ -2718,11 +2765,28 @@ async function showRestoreCard() {
   const note = h('p', 'note', t('rsAsleep'));
   const yb = h('div', 'ryb');
   yb.append(ybit('happy', 3));
-  const said = h('p', '', t('rsHad', tn('rsWins', prev.length), tn('tabs', tabCount(prev))) + (picker ? ' ' + t('rsPickPro') : ''));
+  const said = h('p', '', (source ? t('rsSessHad', sessionLabel(source), tn('rsWins', prev.length), tn('tabs', tabCount(prev))) : t('rsHad', tn('rsWins', prev.length), tn('tabs', tabCount(prev)))) + (picker ? ' ' + t('rsPickPro') : ''));
   const row = h('div', 'row');
   row.append(go, later);
   const kids = [yb, h('h3', '', t('rsWelcome')), said, rows, note, row];
+  if (source) kids.unshift(proLink(t('rsBack'), () => showRestoreCard()));
   if (showPro) { const e = h('div', 'earlier'); e.append(h('h4', '', t('rsEarlier')), proLink(t('rsFurther'), () => goPro('restore-earlier'))); kids.push(e); }
+  else if (state.proOn && pro.sessions) { // Pro: the sessions before this one that Tabatha kept
+    const earlier = await getPastSessions();
+    if (earlier.length) {
+      const e = h('div', 'earlier');
+      const list = h('div', 'slist');
+      for (const sess of earlier) {
+        const b = h('button', 'srow');
+        b.type = 'button';
+        b.append(h('b', '', sessionLabel(sess)), h('span', '', sessionCount(sess.wins)));
+        b.addEventListener('click', (ev) => { ev.stopPropagation(); if (pointerAllowed()) showRestoreCard(sess); });
+        list.append(b);
+      }
+      e.append(h('h4', '', t('rsEarlier')), list);
+      kids.push(e);
+    }
+  }
   go.addEventListener('click', async (e) => {
     e.stopPropagation();
     if (!pointerAllowed()) return;

@@ -566,6 +566,8 @@ html.window .foot { bottom: 16px; }
 .gsec.pinned .pinico { color: #FFD166; display: inline-flex; }
 
 /* ---------- filters, Pro showcase pieces (1.3.7) ---------- */
+.crumb { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; color: var(--fg-3); font-size: 12.5px; margin: 8px 0 18px; }
+.crumb[hidden] { display: none; }
 .protag { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 750; letter-spacing: .04em; color: #1B2A4A; background: #D2FF3C; vertical-align: 1px; }
 .lnk { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: #D2FF3C; font-weight: 650; text-align: left; white-space: normal; }
 .lnk:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -666,6 +668,12 @@ html.solo .modal-back { background: transparent; }
 .dialog.restore .prog { height: 6px; border-radius: 3px; background: var(--fill-2); overflow: hidden; margin: 6px 0 12px; }
 .dialog.restore .prog i { display: block; height: 100%; width: 0; background: #FFD166; transition: width .2s; }
 .dialog.restore .earlier { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 4px; justify-items: start; }
+.dialog.restore > .lnk { justify-self: start; margin-bottom: 4px; }
+.dialog.restore .earlier .slist { display: grid; gap: 2px; max-height: 168px; overflow: auto; width: 100%; }
+.dialog.restore .srow { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 7px 10px; border: 0; border-radius: 6px; background: none; color: var(--fg); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.dialog.restore .srow:hover, .dialog.restore .srow:focus-visible { background: var(--fill); outline: none; }
+.dialog.restore .srow b { font-weight: 600; }
+.dialog.restore .srow span { color: var(--fg-3); font-size: 12px; }
 .dialog.restore .earlier h4 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--fg-3); }
 
 /* "Closed windows" in the window list */
