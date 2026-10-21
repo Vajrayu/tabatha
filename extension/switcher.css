@@ -631,3 +631,54 @@ html.window .foot { bottom: 16px; }
 @keyframes ybOut { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .yb-spot.pop-in, .yb-spot.pop-out { animation: none; } }
 .menu.pf .pfquiet { display: flex; align-items: center; gap: 8px; padding: 10px 8px 4px; margin-top: 6px; border-top: 1px solid var(--line); font-size: 12px; }
+
+/* ---------- bringing windows back (1.3.7) ---------- */
+/* The restore card is shown alone over the page: nothing of the switcher behind it. The overlay keeps its dim,
+   mostly opaque background (a hostile page under it must not show through clearly). */
+html.solo #app > :not(#modal):not(#toast) { visibility: hidden; }
+html.solo .modal-back { background: transparent; }
+.dialog.restore { width: min(560px, 100%); max-height: calc(100vh - 40px); overflow: auto; }
+.dialog.restore .ryb { line-height: 0; margin-bottom: 8px; }
+.dialog.restore .ryb svg { image-rendering: pixelated; }
+.dialog.restore .rows { display: grid; gap: 6px; margin: 4px 0 12px; }
+.dialog.restore .rrow { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; background: var(--fill); }
+.dialog.restore .rrow.pick { grid-template-columns: 20px minmax(0, 1fr) auto auto; cursor: pointer; }
+.dialog.restore .rrow.pick:hover { background: var(--fill-2); }
+.dialog.restore .rrow input, .dialog.restore .rtab input { accent-color: #FFD166; width: 16px; height: 16px; margin: 0; }
+.dialog.restore .rdot { width: 8px; height: 8px; border-radius: 50%; background: #FFD166; justify-self: center; }
+.dialog.restore .rmid { min-width: 0; }
+.dialog.restore .rname { display: block; font-weight: 650; font-size: 14px; }
+.dialog.restore .rsites { display: block; color: var(--fg-3); font-size: 12px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dialog.restore .ricons { display: flex; gap: 3px; }
+.dialog.restore .ricons img { width: 16px; height: 16px; border-radius: 3px; }
+.dialog.restore .rexp { border: 0; background: var(--fill-2); color: var(--fg); width: 26px; height: 26px; border-radius: 6px; cursor: pointer; }
+.dialog.restore .rtabs { margin: -2px 0 4px 32px; display: grid; gap: 2px; max-height: 240px; overflow: auto; }
+.dialog.restore .rtab { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; font-size: 12.5px; color: var(--fg-2); cursor: pointer; min-width: 0; }
+.dialog.restore .rtab:hover { background: var(--fill); }
+.dialog.restore .rtab img { width: 14px; height: 14px; border-radius: 3px; flex: none; }
+.dialog.restore .rtab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dialog.restore .rmore { justify-self: start; border: 0; background: none; padding: 2px 8px 4px 30px; font-size: 12px; color: var(--fg-3); cursor: pointer; }
+.dialog.restore .pickpro { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; border: 1px dashed rgba(210,255,60,.45); color: var(--fg-2); font-size: 12.5px; }
+.dialog.restore .pickpro .lnk, .dialog.restore .earlier .lnk { color: #D2FF3C; font-weight: 650; text-decoration: none; }
+.dialog.restore .pickpro .lnk { margin-left: auto; }
+.dialog.restore .row { display: flex; gap: 8px; align-items: center; margin-top: 2px; }
+.dialog.restore .btn.primary .bmeta { margin-left: 8px; font-size: 11.5px; font-weight: 500; opacity: .75; }
+.dialog.restore .prog { height: 6px; border-radius: 3px; background: var(--fill-2); overflow: hidden; margin: 6px 0 12px; }
+.dialog.restore .prog i { display: block; height: 100%; width: 0; background: #FFD166; transition: width .2s; }
+.dialog.restore .earlier { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 4px; justify-items: start; }
+.dialog.restore .earlier h4 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--fg-3); }
+
+/* "Closed windows" in the window list */
+.wins .whead { margin: 14px 0 4px; padding: 0 13px; font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-3); }
+.wins .cwin { display: flex; align-items: center; gap: 9px; width: 100%; padding: 6px 8px 6px 13px; border: 0; border-radius: 7px; background: none; color: var(--fg-2); font: inherit; cursor: pointer; text-align: left; }
+.wins .cwin:hover, .wins .cwin:focus-visible { background: var(--fill); color: var(--fg); outline: 0; }
+.wins .cwtx { flex: 1; min-width: 0; }
+.wins .cwtx > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wins .cwname { font-size: 12.5px; font-weight: 600; }
+.wins .cwin .meta { font-size: 11px; color: var(--fg-3); }
+.wins .cwmore { display: block; width: 100%; padding: 6px 13px; border: 0; background: none; color: var(--fg-3); font: inherit; font-size: 12px; text-align: left; cursor: pointer; border-radius: 6px; }
+.wins .cwmore:hover { background: var(--fill); color: var(--fg-2); }
+.wins .more-pro { padding: 4px 13px 0; font-size: 11.5px; }
+.wins .more-pro .lnk { color: #D2FF3C; font-weight: 650; text-decoration: none; white-space: normal; text-align: left; }
+.wins .more-pro .lnk:hover { text-decoration: underline; }
+@media (max-width: 1000px) { .wins .whead, .wins .cwtx, .wins .cwmore, .wins .more-pro { display: none; } .wins .cwin { justify-content: center; padding: 6px 0; } }
