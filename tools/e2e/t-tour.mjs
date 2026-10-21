@@ -112,12 +112,14 @@ T.log('the next open has no tour', (await card(c)) === null);
 T.log('…and the Pro button is back', await T.frame(c).evaluate(() => !document.getElementById('pro').hidden));
 
 // ---------- "How it works": a replay, nothing stored
+await ev(() => chrome.storage.local.set({ promo: { day: {}, quietUntil: 0, stepShown: false, peekAt: 0 } })); // (the Pro step is due again, and a replay must not show it)
 await T.frame(c).evaluate(() => document.getElementById('tour-btn').click()); await c.waitForTimeout(500);
 k = await card(c);
 T.log('"How it works" replays the tour from task 1', !!k && k.at === 'arrows', JSON.stringify(k));
 T.log('…without touching what is stored', JSON.stringify(await ls('onb')) === JSON.stringify(onb));
 await click(c, 'Skip the tour'); await c.waitForTimeout(400);
 T.log('"Skip the tour": the card goes, Tabatha stays open', (await card(c)) === null && (await T.isOpen(c)));
+T.log('…and a replay never shows the Pro step', !(await within(T.frame(c).evaluate(() => !!document.querySelector('#dialog.prostep')))) && (await ls('promo')).stepShown === false);
 T.log('…and a replay\'s skip stores nothing either', JSON.stringify(await ls('onb')) === JSON.stringify(onb));
 await closeIt(c);
 
@@ -128,7 +130,8 @@ k = await card(c);
 T.log('a first run picked up at task 2', !!k && k.at === 'type', JSON.stringify(k));
 await click(c, 'Skip the tour'); await c.waitForTimeout(400);
 onb = await ls('onb');
-T.log('"Skip the tour" on a first run: done for good, Tabatha stays open', onb.tour === true && onb.step === '' && (await T.isOpen(c)) && (await card(c)) === null, JSON.stringify(onb));
+T.log('"Skip the tour" on a first run: done for good, Tabatha stays open, and the Pro step follows (t-prostep)', onb.tour === true && onb.step === '' && (await T.isOpen(c)) && !!(await within(T.frame(c).evaluate(() => !!document.querySelector('#dialog.prostep')))), JSON.stringify(onb));
+await c.keyboard.press('Escape'); await c.waitForTimeout(400);
 await closeIt(c);
 
 // ---------- Nothing to jump to: the double tap plays in place

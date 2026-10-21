@@ -2,7 +2,7 @@
 // walkthrough gone through to its end (Done): the kicker, "Never lose a tab again.", four offer tiles with pixel icons, the lime
 // "And it keeps growing →" tile, the price block with Get Pro, and the "Not ready yet?" note with "Not right now" inside it.
 // "Not right now" (or Esc) closes it, points at the Pro button for three seconds and keeps Pro quiet for 14 days. Get Pro and the
-// growing tile open the site's /pro. Skipping the tour, Esc in a walkthrough, a replay, and Pro users never see it.
+// growing tile open the site's /pro. Skip and Esc (the tour, a walkthrough) show it too; a replay and Pro users never see it.
 import { launch, testKey, note, proBuild, siteAt } from './lib.mjs';
 const EXT = process.env.EXT;
 const ls = (T, k) => T.sw.evaluate((k) => chrome.storage.local.get(k).then((o) => o[k]), k);
@@ -19,9 +19,9 @@ const stepCard = (T, p) => !T.frame(p) ? null : within(T.frame(p).evaluate(() =>
     later: [...d.querySelectorAll('.freenote .btn')].map((b) => b.textContent), free: (d.querySelector('.freenote') || {}).textContent, yb: !!d.querySelector('.psyb svg'),
   };
 }).catch(() => null));
-const clickBtn = (T, p, sel, label) => within(T.frame(p).evaluate(([sel, label]) => { const b = [...document.querySelectorAll(sel)].find((x) => !label || x.textContent.includes(label)); if (b) b.click(); return !!b; }, [sel, label]), 1500); // (a click that closes Tabatha can leave evaluate() waiting)
+const clickBtn = (T, p, sel, label) => !T.frame(p) ? Promise.resolve(false) : within(T.frame(p).evaluate(([sel, label]) => { const b = [...document.querySelectorAll(sel)].find((x) => !label || x.textContent.includes(label)); if (b) b.click(); return !!b; }, [sel, label]), 1500); // (a click that closes Tabatha can leave evaluate() waiting)
 const pointer = (T, p) => within(T.frame(p).evaluate(() => { const x = document.querySelector('.pointer'); return x ? { text: x.textContent, ring: document.getElementById('pro').classList.contains('ring') } : null; }));
-const closeIt = async (p) => { for (let i = 0; i < 3 && (await p.$('iframe[aria-label="Tabatha tab switcher"]')); i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(350); } };
+const closeIt = async (p) => { for (let i = 0; i < 3 && (await p.$('iframe[aria-label="Tabatha tab switcher"]')); i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(350); } await p.waitForTimeout(600); };
 
 // ---------- Free: the end of the first-run tour
 {
@@ -94,12 +94,9 @@ const closeIt = async (p) => { for (let i = 0; i < 3 && (await p.$('iframe[aria-
   await T.sw.evaluate(() => chrome.storage.local.get('onb').then((o) => chrome.storage.local.set({ onb: { ...o.onb, tour: false, step: 'arrows' } })));
   await T.tap(c); await c.waitForTimeout(800);
   await clickBtn(T, c, '#dialog .btn', 'Skip the tour'); await c.waitForTimeout(600);
-  T.log('"Skip the tour": no Pro step, and it is not used up', !(await stepCard(T, c)) && (await ls(T, 'promo')).stepShown === false);
-  // A replay never shows it.
-  await T.frame(c).evaluate(() => document.getElementById('tour-btn').click()); await c.waitForTimeout(500);
-  await T.sw.evaluate(() => 0);
-  await clickBtn(T, c, '#dialog .btn', 'Skip the tour'); await c.waitForTimeout(500);
-  T.log('"How it works" and its Skip: no Pro step', !(await stepCard(T, c)));
+  T.log('"Skip the tour" shows the Pro step too, and Tabatha stays open', !!(await stepCard(T, c)) && (await T.isOpen(c)) && (await ls(T, 'promo')).stepShown === true);
+  await c.keyboard.press('Escape'); await c.waitForTimeout(400);
+  // (A replay never shows it: t-tour checks that.)
   await T.close();
 }
 
@@ -114,7 +111,7 @@ const closeIt = async (p) => { for (let i = 0; i < 3 && (await p.$('iframe[aria-
   await T.tap(c); await c.waitForTimeout(800);
   // Esc in the middle: no step.
   await c.keyboard.press('Escape'); await c.waitForTimeout(400);
-  T.log('Esc in the middle of the walkthrough: no Pro step, not used up', !(await stepCard(T, c)) && (await ls(T, 'promo')).stepShown === false);
+  T.log('Esc in the middle of the walkthrough ends it and shows the Pro step', !!(await stepCard(T, c)) && (await ls(T, 'promo')).stepShown === true);
   await closeIt(c);
   await walk();
   await T.tap(c); await c.waitForTimeout(800);
