@@ -1412,6 +1412,33 @@
  "rsFurther": {
   "message": "Go back further with Pro →"
  },
+ "rsToday": {
+  "message": "Today, $1"
+ },
+ "rsYesterday": {
+  "message": "Yesterday, $1"
+ },
+ "rsSessHad": {
+  "message": "$1: you had $2 and $3."
+ },
+ "rsBack": {
+  "message": "‹ Back"
+ },
+ "rsAllOpen": {
+  "message": "Those windows are already open."
+ },
+ "closedSearchHPro": {
+  "message": "Closed in the last 90 days"
+ },
+ "cmPro": {
+  "message": "Search reaches 90 days of closed tabs."
+ },
+ "cmFreeQ": {
+  "message": "Closed it more than a week ago?"
+ },
+ "cmFreeLink": {
+  "message": "Pro remembers 90 days →"
+ },
  "rsDone_one": {
   "message": "Restored $1 window (asleep)."
  },
