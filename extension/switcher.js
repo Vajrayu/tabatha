@@ -27,7 +27,8 @@ import * as marks from './lib/bookmarks.js';
 import { hasGroupsApi, syncGroups, getSavedGroups, removeSavedGroup, reopenGroup, updateSavedGroup, recordFor, GROUP_COLORS } from './lib/groups.js';
 import { isOwnUrl, normalizeUrl, isWorthReopening, isCapturableUrl, cmpVersion } from './lib/ext.js';
 import { looksLikeAddress, addressUrl, isEmptyTab } from './lib/websearch.js';
-import { pro, planInfo } from './lib/plan.js';
+import { pro, planInfo, limits } from './lib/plan.js';
+import { getPrevSession, getClosedWins, missingWindows, openKeysOf, isBack, tabCount, winKey } from './lib/session.js';
 import { staleTabs } from './lib/filters.js';
 import { proTag, proLink, priceTag, peekIcon, upgradeBtn } from './lib/promo.js';
 import { mentionAllowed, withMention, withPeek, peekDue } from './lib/promo-rules.js';
@@ -62,6 +63,8 @@ const state = {
   tabs: [],        // chrome.tabs.Tab[], most recently used first
   previews: {},    // tabId -> { img, url, t }
   closed: [],      // every closed tab/window we know of, newest first: [{ id, kind: 'tab'|'window', url, title, ts, count, session, fields, preview }]
+  closedWins: [],  // windows that closed (lib/session.js), newest first, without the ones mostly open again
+  restoreBar: null, // the restore card's progress bar while windows come back
   windows: [],     // [{ id, label, count, activeTitle }]
   scope: 'all',    // 'all' or a windowId
   query: '',
@@ -221,8 +224,16 @@ async function load() {
 
   await loadGroups();
   await loadClosed();
+  await loadClosedWins();
   await loadStarPreviews();
   await loadMarks();
+}
+
+// Windows that closed (the left list's "Closed windows"), newest first. One that is mostly open again is left out.
+async function loadClosedWins() {
+  const open = openKeysOf(state.tabs);
+  const days = (await limits().catch(() => ({ closedDays: 7 }))).closedDays;
+  state.closedWins = (await getClosedWins(days).catch(() => [])).filter((w) => !isBack(w, open));
 }
 
 // Previews of starred pages that no tab has open (shown under the Starred filter).
@@ -459,11 +470,12 @@ function cardWidth(n) {
 // The window list on the left: "All windows", then each window with a small picture of the tab it shows.
 function renderWindows() {
   const multi = state.windows.length > 1;
-  el.wins.hidden = !multi;
+  const closed = state.closedWins.length > 0;
+  el.wins.hidden = !multi && !closed;
   el.winHint.hidden = !multi;
-  el.body.classList.toggle('with-wins', multi);
-  if (!multi) return el.wins.replaceChildren();
-  const rows = [{ id: 'all', label: t('allWindows'), count: state.tabs.length, activeTitle: '' }, ...state.windows];
+  el.body.classList.toggle('with-wins', multi || closed);
+  if (!multi && !closed) return el.wins.replaceChildren();
+  const rows = multi ? [{ id: 'all', label: t('allWindows'), count: state.tabs.length, activeTitle: '' }, ...state.windows] : [];
   el.wins.replaceChildren(...rows.map((w) => {
     const row = h('div', 'winrow');
     const b = h('button', 'win');
@@ -486,6 +498,50 @@ function renderWindows() {
     if (w.id !== 'all') row.append(panelBtn('more wmore', 'more', t('winMenu'), (ev) => windowMenu(w, ev.currentTarget)));
     return row;
   }));
+  if (closed) el.wins.append(...closedWinRows());
+}
+
+// "Closed windows" under the open ones. A click brings the window back, asleep. Free: the latest one and a quiet line
+// "N more closed windows" (a click on it says Pro brings back any of them). Pro: all of them (90 days).
+const winName = (w) => t('windowN', w.k); // names you give windows aren't written down (memory only)
+function closedWinRows() {
+  const list = state.proOn ? state.closedWins : state.closedWins.slice(0, 1);
+  const out = [h('div', 'whead', t('cwHead'))];
+  for (const w of list) {
+    const b = h('button', 'cwin');
+    b.type = 'button';
+    const ico = h('span', 'wico');
+    const img = h('img'); img.src = favicon(w.tabs[w.active].u); img.alt = ''; ico.append(img);
+    const txt = h('span', 'cwtx');
+    txt.append(h('span', 'cwname', winName(w)), h('span', 'meta', t('rsRow', tn('tabs', w.tabs.length), timeAgo(w.closedAt / 1000))));
+    b.append(ico, txt);
+    b.title = t('cwTip', tn('tabs', w.tabs.length));
+    b.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) restoreClosedWin(w); });
+    out.push(b);
+  }
+  const more = state.closedWins.length - list.length;
+  if (more > 0) {
+    const m = h('button', 'cwmore', tn('cwMore', more));
+    m.type = 'button';
+    m.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const line = h('div', 'more-pro');
+      line.append(proLink(t('cwPro'), () => goPro('closed-windows')));
+      m.replaceWith(line);
+    });
+    out.push(m);
+  }
+  return out;
+}
+async function restoreClosedWin(w) {
+  state.closedWins = state.closedWins.filter((x) => x !== w);
+  renderWindows();
+  toast(t('cwRestoring', winName(w), tn('tabs', w.tabs.length)));
+  asking = true; // the new window must not count as the user leaving Tabatha
+  const r = await chrome.runtime.sendMessage({ type: MSG.RESTORE, wins: [{ key: winKey(w) }] }).catch(() => null);
+  setTimeout(() => { asking = false; }, 600);
+  if (!r || !r.ok || !r.windows) return toast(t('rsFailed'), true);
+  if (!state.done) reload();
 }
 
 // What you can do with a window: name it, tick its tabs, bookmark it, make a tab group of it, close it.
@@ -2149,6 +2205,7 @@ function showDialog(kind, nodes) {
   el.modal.classList.toggle('tour', kind === 'tour');
   el.dialog.classList.toggle('manual', kind === 'tour');
   el.dialog.classList.toggle('cap', kind === 'cap');
+  el.dialog.classList.toggle('restore', kind === 'restore');
   const first = el.dialog.querySelector('textarea, .primary') || el.dialog.querySelector('button');
   if (first) first.focus({ preventScroll: true });
 }
@@ -2618,6 +2675,75 @@ function settingsProCard(isP, email) {
   return card;
 }
 
+// ---- The restore card (1.3.7): after a restart, the windows Chrome didn't bring back, shown alone over the page (the
+// worker opens Tabatha with via 'restore'). Free brings back all of them; Pro (pro/restore.js) picks windows and tabs.
+// Tabs come back asleep. "Not now" closes: the windows stay under "Closed windows" in the left list.
+function rowParts(w) {
+  const sites = new Map();
+  for (const x of w.tabs) { const st = siteOf(x.u); if (!st) continue; if (!sites.has(st)) sites.set(st, { n: 0, u: x.u }); sites.get(st).n++; }
+  const top = [...sites].sort((a, b) => b[1].n - a[1].n);
+  const mid = h('span', 'rmid');
+  mid.append(h('span', 'rname', t('rsRow', winName(w), tn('tabs', w.tabs.length))), h('span', 'rsites', top.slice(0, 4).map(([st]) => st).join(', ')));
+  const icons = h('span', 'ricons');
+  for (const [, x] of top.slice(0, 5)) { const img = h('img'); img.src = favicon(x.u); img.alt = ''; icons.append(img); }
+  return [mid, icons];
+}
+async function showRestoreCard() {
+  const prev = await getPrevSession().catch(() => []);
+  const missing = missingWindows(prev, openKeysOf(state.tabs));
+  if (!missing.length) return finish('cancel'); // Chrome brought them back meanwhile
+  document.documentElement.classList.add('solo');
+  const go = h('button', 'btn primary');
+  go.type = 'button';
+  const later = button(t('rsLater'), 'quiet', () => finish('cancel'));
+  const picker = state.proOn && pro.restore ? pro.restore.picker(missing, { h, t, tn, favicon, rowParts, winKey, onChange: () => updateGo() }) : null;
+  const chosen = () => (picker ? picker.picks() : missing.map((w) => ({ key: winKey(w) })));
+  const updateGo = () => {
+    const n = chosen().length;
+    go.replaceChildren(tn('rsRestore', n), h('span', 'bmeta', tn('tabs', picker ? picker.tabCount() : tabCount(missing))));
+    go.disabled = !n;
+  };
+  updateGo();
+  const rows = h('div', 'rows');
+  if (picker) rows.append(...picker.nodes);
+  else for (const w of missing) { const r = h('div', 'rrow'); r.append(h('span', 'rdot'), ...rowParts(w)); rows.append(r); }
+  // Free: what Pro would add here, as quiet lines (never a button, never blurred), once a day at most and not while Pro is quiet.
+  let showPro = false;
+  if (!state.proOn) {
+    const pr = await getPromo().catch(() => null);
+    showPro = !pr || mentionAllowed(pr, 'restore');
+    if (showPro) updatePromo((x) => withMention(x, 'restore')).catch(() => {});
+  }
+  if (showPro) { const pick = h('div', 'pickpro'); pick.append(h('span', '', t('rsChoose')), proTag(), proLink(t('rsUpgrade'), () => goPro('restore'))); rows.append(pick); }
+  const note = h('p', 'note', t('rsAsleep'));
+  const yb = h('div', 'ryb');
+  yb.append(ybit('happy', 3));
+  const said = h('p', '', t('rsHad', tn('rsWins', prev.length), tn('tabs', tabCount(prev))) + (picker ? ' ' + t('rsPickPro') : ''));
+  const row = h('div', 'row');
+  row.append(go, later);
+  const kids = [yb, h('h3', '', t('rsWelcome')), said, rows, note, row];
+  if (showPro) { const e = h('div', 'earlier'); e.append(h('h4', '', t('rsEarlier')), proLink(t('rsFurther'), () => goPro('restore-earlier'))); kids.push(e); }
+  go.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    if (!pointerAllowed()) return;
+    const asks = chosen();
+    if (!asks.length) return;
+    go.disabled = true; later.disabled = true;
+    const bar = h('div', 'prog');
+    state.restoreBar = h('i');
+    bar.append(state.restoreBar);
+    note.replaceWith(bar);
+    asking = true; // the windows opening must not count as the user leaving Tabatha
+    const r = await chrome.runtime.sendMessage({ type: MSG.RESTORE, wins: asks }).catch(() => null);
+    state.restoreBar = null;
+    const ok = !!(r && r.ok && r.windows);
+    closeDialog();
+    toast(ok ? tn('rsDone', r.windows) : t('rsFailed'), !ok);
+    setTimeout(() => { asking = false; finish('cancel'); }, 2600);
+  });
+  showDialog('restore', kids);
+}
+
 // Runs once per open, after the first render.
 async function firstRun() {
   let onb = { tour: true }, rv = null, firstToday = false;
@@ -2647,7 +2773,7 @@ async function firstRun() {
 // While a dialog is open it takes the keyboard: Esc closes it, the tour has arrow keys,
 // everything else (Tab, Enter, typing in the feedback box) works on the dialog itself.
 function dialogKey(e) {
-  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return state.modal === 'tour' ? endTour() : state.modal === 'cap' ? state.capLater() : askLater(); }
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return state.modal === 'tour' ? endTour() : state.modal === 'cap' ? state.capLater() : state.modal === 'restore' ? finish('cancel') : askLater(); }
   if (state.modal === 'tour' && !e.altKey && !e.ctrlKey && !e.metaKey) {
     if (e.key === 'ArrowRight') { e.preventDefault(); tourAt < TOUR.length - 1 ? tourStep(tourAt + 1) : endTour(); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); tourStep(tourAt - 1); }
@@ -2821,7 +2947,7 @@ function reopenAsWindow() {
   movedOut = true;
   const sel = state.entries[state.sel];
   setResume({ query: state.query, scope: state.scope, starred: state.starOnly, key: sel ? sel.key : null }).catch(() => {});
-  chrome.runtime.sendMessage({ type: MSG.TO_WINDOW, src: CTX.srcTab, win: CTX.srcWin, state: CTX.srcState, dir: CTX.dir }).catch(() => {});
+  chrome.runtime.sendMessage({ type: MSG.TO_WINDOW, src: CTX.srcTab, win: CTX.srcWin, state: CTX.srcState, dir: CTX.dir, via: CTX.via === 'restore' ? 'restore' : 'key' }).catch(() => {}); // the restore card stays the restore card
   state.done = true;
   parent.postMessage({ tabatha: FRAME_MSG.CLOSE }, '*');
 }
@@ -2909,6 +3035,10 @@ function listen() {
   chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     if (state.done || sender.id !== chrome.runtime.id || sender.tab) return;
     if (msg && msg.type === MSG.FLIP) return void finish('switch'); // a double tap went straight back to the previous tab
+    if (msg && msg.type === MSG.RESTORE_PROGRESS) { // windows coming back: the restore card's bar
+      if (state.restoreBar && msg.total > 0) state.restoreBar.style.width = Math.min(100, (100 * msg.done) / msg.total) + '%';
+      return;
+    }
     if (!msg || msg.type !== MSG.CYCLE) return;
     const dir = msg.dir === -1 ? -1 : 1;
     const facts = { hasFocus: document.hasFocus(), hadFocus, ageMs: performance.now() - bootedAt, overlay: CTX.mode === 'overlay', visible: visibleSince > 0, asking };
@@ -2989,7 +3119,7 @@ function getLaunch() {
   // issued (e.g. a website framing it) gets an empty page and no listeners.
   CTX = await getLaunch();
   if (!CTX) return;
-  if (CTX.via === 'resume') state.holding = false; // reopened by Tabatha after a capture run: no shortcut is held
+  if (CTX.via === 'resume' || CTX.via === 'restore') state.holding = false; // opened by Tabatha itself: no shortcut is held
   document.documentElement.classList.add(CTX.mode);
   await loadLang();
   localizePage();
@@ -3031,7 +3161,8 @@ function getLaunch() {
   // The Pro button shows on every open once the walkthrough has been seen, including a reopen after a capture run or a
   // close of the current tab (those skip firstRun).
   if (resume) getOnboard().then((o) => { el.pro.hidden = !SHOW_PRO || !o.tour; }).catch(() => {});
-  if (!resume) firstRun();
+  if (CTX.via === 'restore') showRestoreCard(); // only the restore card, over the page
+  else if (!resume) firstRun();
   // Back from the capture card's run: the walkthrough it was in front of comes next.
   else if (resume.walk === '' || (typeof resume.walk === 'string' && /^\d+(\.\d+){0,3}$/.test(resume.walk))) whenTapMode(() => startWalk(resume.walk));
   healthCheck();
