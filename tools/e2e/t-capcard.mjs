@@ -125,5 +125,5 @@ await ev(async () => {
   await chrome.storage.local.set(set);
 });
 await T.tap(a); await a.waitForTimeout(400);
-T.log('an updater whose tabs mostly have previews goes straight to the walkthrough', !(await T.capCard(a)) && String(await title()).startsWith('Jump back in a blink'), String(await title()));
+T.log('an updater whose tabs mostly have previews goes straight to the walkthrough', !(await within(T.capCard(a).catch(() => null))) && String(await title()).startsWith('Jump back in a blink'), String(await title()));
 await T.close();

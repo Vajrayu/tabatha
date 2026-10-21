@@ -104,6 +104,7 @@ T.log('…and the last card: "That’s the double tap.", Done, no Skip, no progr
 onb = await ls('onb');
 T.log('…the tour is done (onb.tour), nothing left to pick up', onb.tour === true && onb.step === '', JSON.stringify(onb));
 await c.bringToFront(); await c.waitForTimeout(300);
+await ev(() => chrome.storage.local.set({ promo: { day: {}, quietUntil: 0, stepShown: true, peekAt: 0 } })); // (the Pro step after Done is t-prostep's)
 await click(c, 'Done'); await c.waitForTimeout(500);
 T.log('Done closes Tabatha: back on the page the tour started on', !(await T.isOpen(c)));
 await T.tap(c); await c.waitForTimeout(700);

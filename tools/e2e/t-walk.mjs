@@ -17,6 +17,7 @@ const sw = T.sw;
 const ev = (fn, arg) => sw.evaluate(fn, arg);
 const [a] = await T.open(['alpha', 'beta']);
 await ev(() => chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: true } }));
+await ev(() => chrome.storage.local.set({ promo: { day: {}, quietUntil: 0, stepShown: true, peekAt: 0 } })); // (the Pro step that follows Done is t-prostep's)
 // Updates arrive while Tabatha is never opened: from 1.3.3, then from 1.3.4.
 const own = await T.ctx.newPage();
 await own.goto(await ev(() => chrome.runtime.getURL('sweep.html')));
