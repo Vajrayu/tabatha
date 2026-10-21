@@ -509,6 +509,21 @@ html.window .foot { bottom: 16px; }
 .pop .check { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; font-weight: 500; color: var(--fg); margin-top: 6px; }
 .pop .check input { margin-top: 2px; accent-color: #FFD166; }
 .pop .lnk { justify-self: start; }
+.pop.settings { width: 330px; max-height: calc(100vh - 24px); overflow: auto; }
+.pop .setrow { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 6px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: rgba(0,0,0,.2); cursor: pointer; font: inherit; font-size: 12.5px; color: var(--fg); text-align: left; }
+.pop .setrow:hover, .pop .setrow:focus-visible { border-color: #FFD166; outline: 0; }
+.pop .setrow span:first-child { flex: 1; }
+.pop .setrow kbd { font: inherit; font-size: 11.5px; padding: 2px 7px; border-radius: 4px; background: var(--fill-2); }
+.pop .setrow .chev { color: var(--fg-3); }
+/* the Pro card in Settings: one of Pro's two permanent homes (with the top-right button) */
+.procard { margin-top: 6px; padding: 14px; border-radius: 10px; background: linear-gradient(160deg, rgba(210,255,60,.16), rgba(210,255,60,.04)); border: 1px solid rgba(210,255,60,.45); display: grid; gap: 8px; }
+.procard .pchead b { font-size: 15px; }
+.procard .pcsub { color: var(--fg); font-weight: 600; }
+.procard ul { margin: 0; padding-left: 16px; color: var(--fg-2); font-size: 12.5px; line-height: 1.6; }
+.procard li.more { list-style: none; margin-left: -16px; margin-top: 4px; }
+.procard li.more .lnk { color: #D2FF3C; text-decoration: none; font-weight: 600; white-space: normal; text-align: left; }
+.procard .row { display: flex; gap: 14px; align-items: center; }
+.procard .pcfine { margin: 0; font-size: 11.5px; color: var(--fg-3); }
 /* the narrower tour card: keep its buttons on one line */
 .dialog.manual .row { flex-wrap: nowrap; gap: 6px; }
 .dialog.manual .row .btn { padding: 6px 10px; font-size: 13px; }
