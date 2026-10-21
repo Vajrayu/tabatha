@@ -11,7 +11,7 @@ const { chromium } = await import(process.env.PW || new URL('../../../portfolio/
 export const S = process.env.S || '/tmp/tabatha-e2e';
 fs.mkdirSync(S, { recursive: true });
 
-export async function launch(ext, { profile, args = [], viewport = { width: 1280, height: 800 }, welcome = false } = {}) {
+export async function launch(ext, { profile, args = [], viewport = { width: 1280, height: 800 }, welcome = false, proStep = false } = {}) {
   const srv = http.createServer((q, r) => {
     try { r.end(fs.readFileSync(path.join(here, 'site', q.url.split('?')[0].split('#')[0]))); } catch { r.statusCode = 404; r.end(); }
   }).listen(0);
@@ -26,6 +26,9 @@ export async function launch(ext, { profile, args = [], viewport = { width: 1280
   if (!welcome) await ctx.route('https://viewtabatha.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>welcome</title>' }));
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   if (!welcome) await closeWelcome(ctx, sw);
+  // The one-time Pro step (1.3.7 L) follows the end of every tour and walkthrough; tests start with it already seen, except
+  // those about it (`proStep: true`). Only on a fresh profile.
+  if (!proStep && !profile) await sw.evaluate(() => chrome.storage.local.get('promo').then((o) => (o.promo ? null : chrome.storage.local.set({ promo: { day: {}, quietUntil: 0, stepShown: true, peekAt: 0 } })))).catch(() => {});
   const url = (n) => `http://localhost:${port}/${n}.html`;
   const open = async (names) => {
     const ps = [];

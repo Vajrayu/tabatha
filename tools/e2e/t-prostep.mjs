@@ -25,7 +25,7 @@ const closeIt = async (p) => { for (let i = 0; i < 3 && (await p.$('iframe[aria-
 
 // ---------- Free: the end of the first-run tour
 {
-  const T = await launch(EXT);
+  const T = await launch(EXT, { proStep: true });
   await siteAt(T.ctx, 'https://tabatha-vert.vercel.app'); await siteAt(T.ctx, 'https://viewtabatha.com');
   const [c] = await T.open(['alpha', 'beta']);
   // The tour picked up at its last card (the double tap is t-tour's business).
@@ -102,7 +102,7 @@ const closeIt = async (p) => { for (let i = 0; i < 3 && (await p.$('iframe[aria-
 
 // ---------- Free: the end of an update walkthrough
 {
-  const T = await launch(EXT);
+  const T = await launch(EXT, { proStep: true });
   await siteAt(T.ctx, 'https://tabatha-vert.vercel.app'); await siteAt(T.ctx, 'https://viewtabatha.com');
   const [c] = await T.open(['alpha', 'beta']);
   const V = await T.sw.evaluate(() => chrome.runtime.getManifest().version);
@@ -134,7 +134,7 @@ const closeIt = async (p) => { for (let i = 0; i < 3 && (await p.$('iframe[aria-
 // ---------- Pro: none of it
 {
   const K = await testKey();
-  const T = await launch(proBuild(EXT, K.jwk));
+  const T = await launch(proBuild(EXT, K.jwk), { proStep: true });
   const [c] = await T.open(['alpha', 'beta']);
   const n = await K.sign(note());
   await T.sw.evaluate(async ([n]) => { await chrome.storage.local.set({ licence: n, onb: { at: 1, flyout: true, tour: false, step: 'end', cap: chrome.runtime.getManifest().version } }); }, [n]);

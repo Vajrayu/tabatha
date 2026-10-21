@@ -7,7 +7,7 @@
 // (What the welcome page hears, and the install itself, are in t-welcome.)
 import { launch } from './lib.mjs';
 
-const T = await launch(process.env.EXT);
+const T = await launch(process.env.EXT, { proStep: true });
 const ev = (fn, arg) => T.sw.evaluate(fn, arg);
 const ls = (k) => ev((k) => chrome.storage.local.get(k).then((o) => o[k]), k);
 const within = (p, ms = 3000) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);

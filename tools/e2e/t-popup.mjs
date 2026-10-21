@@ -1,6 +1,6 @@
 // The switcher in its own popup window (used on chrome:// pages and the Web Store): tour, keys, sweep.
 import { launch } from './lib.mjs';
-const T = await launch(process.env.EXT);
+const T = await launch(process.env.EXT, { proStep: true });
 const [a] = await T.open(['alpha']);
 for (const n of ['beta', 'gamma']) await T.sw.evaluate(async (u) => { await chrome.tabs.create({ url: u, active: false }); }, T.url(n));
 await T.sw.evaluate(() => new Promise((r) => setTimeout(r, 1200)));
