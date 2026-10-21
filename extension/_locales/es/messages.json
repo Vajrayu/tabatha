@@ -1412,6 +1412,33 @@
  "rsFurther": {
   "message": "Retrocede más con Pro →"
  },
+ "rsToday": {
+  "message": "Hoy, $1"
+ },
+ "rsYesterday": {
+  "message": "Ayer, $1"
+ },
+ "rsSessHad": {
+  "message": "$1: tenías $2 y $3."
+ },
+ "rsBack": {
+  "message": "‹ Atrás"
+ },
+ "rsAllOpen": {
+  "message": "Esas ventanas ya están abiertas."
+ },
+ "closedSearchHPro": {
+  "message": "Cerradas en los últimos 90 días"
+ },
+ "cmPro": {
+  "message": "La búsqueda llega a 90 días de pestañas cerradas."
+ },
+ "cmFreeQ": {
+  "message": "¿La cerraste hace más de una semana?"
+ },
+ "cmFreeLink": {
+  "message": "Pro recuerda 90 días →"
+ },
  "rsDone_one": {
   "message": "Se recuperó $1 ventana (dormida)."
  },
