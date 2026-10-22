@@ -124,3 +124,38 @@ const ask = (page, extId, msg) => page.evaluate(([id, m]) => new Promise((res) =
   const priv = walk(EXT).filter((f) => /\.(js|json|html|md)$/.test(f)).filter((f) => /"d"\s*:\s*"[A-Za-z0-9_-]{40,}"|BEGIN (EC )?PRIVATE KEY/.test(fs.readFileSync(f, 'utf8')));
   console.log((priv.length === 0 ? 'PASS ' : 'FAIL ') + 'no private key material in the extension folder' + (priv.length ? '  ' + priv.join() : '')); if (priv.length) process.exitCode = 1;
 }
+
+// ---------- test accounts (a note whose sub starts "test:"): Pro in unpacked test builds, never in the store copy.
+// An unpacked copy's id comes from its folder path (sha256, first 32 hex digits written a to p), so a copy can be made whose
+// own id is the one written in STORE_ID: that copy plays the store copy.
+{
+  const { createHash } = await import('node:crypto');
+  const fs = await import('node:fs'); const path = await import('node:path');
+  const idOf = (dir) => createHash('sha256').update(fs.realpathSync(dir)).digest('hex').slice(0, 32).replace(/[0-9a-f]/g, (c) => String.fromCharCode(97 + parseInt(c, 16)));
+  const K3 = await testKey();
+  const store = proBuild(EXT, K3.jwk, 'ext-pro-store');
+  const p = path.join(store, 'lib', 'plan.js');
+  fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/export const STORE_ID = '[a-p]{32}';/, `export const STORE_ID = '${idOf(store)}';`));
+  const testNote = await K3.sign(note({ sub: 'test:acct_test' }));
+  const realNote = await K3.sign(note());
+  for (const [dir, isStore] of [[store, true], [proBuild(EXT, K3.jwk, 'ext-pro-test'), false]]) {
+    const T = await launch(dir);
+    await siteAt(T.ctx, 'https://viewtabatha.com');
+    const extId = new URL(T.sw.url()).host;
+    const pg = await T.ctx.newPage(); await pg.goto('https://viewtabatha.com/account');
+    const r1 = await ask(pg, extId, { type: 'tabatha-pro', note: testNote });
+    if (isStore) {
+      T.log('the store copy (its id = STORE_ID) refuses a test account\'s note', extId === idOf(store) && r1 && r1.ok === false, JSON.stringify({ extId, r1 }));
+      const r2 = await ask(pg, extId, { type: 'tabatha-pro', note: realNote });
+      T.log('…but takes a real account\'s note', r2 && r2.ok === true, JSON.stringify(r2));
+      // A test note stored earlier (by an unpacked build in this profile, say) doesn't count either.
+      await T.sw.evaluate((n) => chrome.storage.local.set({ licence: n }), testNote);
+      const own = await T.ctx.newPage(); await own.goto(await T.sw.evaluate(() => chrome.runtime.getURL('sweep.html')));
+      const on = await own.evaluate(async () => (await import(chrome.runtime.getURL('lib/plan.js'))).isPro());
+      T.log('…and a test note already stored doesn\'t turn Pro on there', on === false, String(on));
+    } else {
+      T.log('an unpacked test build takes a test account\'s note: Pro on', r1 && r1.ok === true, JSON.stringify(r1));
+    }
+    await T.close();
+  }
+}
