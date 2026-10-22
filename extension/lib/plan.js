@@ -16,6 +16,10 @@ export const LIMITS_FREE = Object.freeze({ closedDays: 7, closedMax: 200, sessio
 export const LIMITS_PRO = Object.freeze({ closedDays: 90, closedMax: 2000, sessions: 60, sessionDays: 90 });
 
 const LICENCE_KEY = 'licence'; // storage.local: the note
+// The Chrome Web Store copy's id. Test accounts' notes (a `sub` starting "test:", signed like any other) switch Pro on only in
+// copies that are not this one (unpacked test builds), so a test login never gives Pro to the published extension.
+export const STORE_ID = 'edjglhlabdmgacehahfdjjffapbkaekk';
+const isStoreCopy = () => { try { return chrome.runtime.id === STORE_ID; } catch { return false; } };
 const b64u = (s) => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 const canonical = (o) => JSON.stringify(Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]])));
 
@@ -34,6 +38,7 @@ export async function verifyLicence(note, key = PUBLIC_KEY) {
     if (body.v !== 1 || body.plan !== 'pro' || typeof body.sub !== 'string' || !body.sub || body.sub.length > 200) return null;
     if (typeof body.email !== 'string' || body.email.length > 254 || !Number.isFinite(body.iat)) return null;
     if (Object.keys(body).some((k) => !['v', 'sub', 'email', 'plan', 'iat'].includes(k))) return null; // nothing unsigned rides along
+    if (body.sub.startsWith('test:') && isStoreCopy()) return null; // a test account: never in the store copy
     const k = await crypto.subtle.importKey('jwk', key, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
     const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, b64u(sig), new TextEncoder().encode(canonical(body)));
     return ok ? body : null;
