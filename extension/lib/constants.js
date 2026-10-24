@@ -142,7 +142,9 @@ export const LIMITS = Object.freeze({
   WEEK_MAX_HOSTS: 300,          // sites kept per day (the longest)
   SESSIONS_MAX_BYTES: 1500000,  // Pro's past sessions together stay under this (storage.local holds 10 MB in all: previews 6, groups 2)
   CLOSED_LOG_MAX_BYTES: 1000000, // the closed-tab log stays under this, whatever its entry limit
+  CLOSED_LOG_BATCH_MS: 250,     // closed tabs are written to the log together, at most this long after the first one
   RESTORE_OWN_MS: 60000,        // while Tabatha brings windows back, the duplicate note stays quiet this long
+  RESTORE_AGAIN_MS: 60000,      // a window brought back this recently is not opened again by a second ask for it
   STARTUP_OPEN_MS: 3500,        // "Open Tabatha when Chrome starts" waits this long for Chrome to restore the tabs
   STARTUP_FOCUS_WAIT_MS: 60000, // ...and, if no Chrome window has focus then, opens when one gets it within this long
   OPEN_GRACE_MS: 3000,          // a switcher this young that hasn't had focus yet is still opening (lib/stale.js)

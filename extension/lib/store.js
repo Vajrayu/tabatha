@@ -302,21 +302,36 @@ export function forgetTabMeta(tabId) {
 }
 
 // A tab was closed: add it to the log (newest first, one entry per page).
-// `lim` may be a function returning the plan's limits (asked inside the queue, so the tab's note is read in order).
+// `lim` may be a function returning the plan's limits (asked when the log is written).
+// Closes are written in batches: closing 200 tabs at once used to read and write the whole log (up to 1 MB with Pro)
+// 200 times, holding up this queue (and with it the MRU order) for seconds. Each closed tab's note is still taken from
+// memory in order, here; the log itself is written once per CLOSED_LOG_BATCH_MS. Resolves once the tab is in the log.
+let closedPending = []; // entries waiting to be written, oldest first
+let closedFlush = null; // the write they wait for
 export function logClosedTab(tabId, lim = FREE_LOG) {
   lastMeta.delete(tabId);
   return serial(async () => {
-    if (typeof lim === 'function') lim = await lim().catch(() => FREE_LOG);
     const k = tabMetaKey(tabId);
     const m = (await S.get(k))[k];
-    if (!m) return; // never saw it (opened and closed instantly), or a blank/own page
+    if (!m) return null; // never saw it (opened and closed instantly), or a blank/own page
     await S.remove(k);
-    if (!m || typeof m !== 'object' || !isLoggableUrl(m.u)) return;
-    const key = normalizeUrl(m.u);
-    const log = cleanLog((await L.get(KEY.CLOSED_LOG))[KEY.CLOSED_LOG], lim).filter((e) => normalizeUrl(e.url) !== key);
-    log.unshift({ url: m.u, title: typeof m.ti === 'string' ? m.ti : '', favIconUrl: typeof m.f === 'string' ? m.f : '', closedAt: Date.now() });
-    await L.set({ [KEY.CLOSED_LOG]: cleanLog(log, lim) });
-  });
+    if (typeof m !== 'object' || !isLoggableUrl(m.u)) return null;
+    closedPending.push({ url: m.u, title: typeof m.ti === 'string' ? m.ti : '', favIconUrl: typeof m.f === 'string' ? m.f : '', closedAt: Date.now() });
+    if (!closedFlush) closedFlush = new Promise((r) => setTimeout(r, LIMITS.CLOSED_LOG_BATCH_MS)).then(() => serial(() => writeClosed(lim)));
+    return { wait: closedFlush }; // (boxed: returning the promise itself would make this queue step wait for a later one)
+  }).then((x) => x && x.wait);
+}
+async function writeClosed(lim) {
+  closedFlush = null;
+  const add = closedPending;
+  closedPending = [];
+  if (!add.length) return;
+  if (typeof lim === 'function') lim = await lim().catch(() => FREE_LOG);
+  const fresh = [];
+  const keys = new Set();
+  for (const e of add.reverse()) { const key = normalizeUrl(e.url); if (!keys.has(key)) { keys.add(key); fresh.push(e); } } // newest first, once each
+  const log = cleanLog((await L.get(KEY.CLOSED_LOG))[KEY.CLOSED_LOG], lim).filter((e) => !keys.has(normalizeUrl(e.url)));
+  await L.set({ [KEY.CLOSED_LOG]: cleanLog([...fresh, ...log], lim) });
 }
 
 // Run once at browser start and after install/update: drop entries past the plan's days, count and size.
@@ -647,9 +662,11 @@ export async function isOwnTab(id) {
 }
 const cleanDupes = (v) => {
   const o = v && typeof v === 'object' ? v : {};
-  const target = {};
-  if (o.target && typeof o.target === 'object') for (const [k, x] of Object.entries(o.target)) if (isId(+k) && isId(x)) target[k] = x;
-  return { shown: Array.isArray(o.shown) ? o.shown.filter(isId).slice(-1000) : [], pending: Array.isArray(o.pending) ? o.pending.filter(isId).slice(-1000) : [], target };
+  const shown = Array.isArray(o.shown) ? o.shown.filter(isId).slice(-1000) : [];
+  const keep = new Set(shown);
+  const target = {}; // only for notes still remembered as shown, so it can't outgrow `shown`
+  if (o.target && typeof o.target === 'object') for (const [k, x] of Object.entries(o.target)) if (isId(+k) && isId(x) && keep.has(+k)) target[k] = x;
+  return { shown, pending: Array.isArray(o.pending) ? o.pending.filter(isId).slice(-1000) : [], target };
 };
 export async function getDupes() { return cleanDupes((await S.get(KEY.DUPES))[KEY.DUPES]); }
 export function updateDupes(fn) {

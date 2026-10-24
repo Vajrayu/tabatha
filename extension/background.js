@@ -270,9 +270,10 @@ for (const ev of [chrome.tabs.onMoved, chrome.tabs.onAttached, chrome.tabs.onDet
 // Hosts only, on this computer only, and nothing shows it yet. Tabs Tabatha opens itself (restoring windows) and tabs Chrome
 // puts back while Tabatha waits at start-up are not "opened".
 async function weekWorld() {
-  const w = await chrome.windows.getLastFocused({ populate: true, windowTypes: ['normal'] }).catch(() => null);
+  // (Not populate: true — that lists every tab of the window, and this runs on every switch and close.)
+  const w = await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
   if (!w || !w.focused || w.incognito) return { focused: false, host: '' };
-  const tab = (w.tabs || []).find((x) => x.active);
+  const [tab] = await chrome.tabs.query({ active: true, windowId: w.id }).catch(() => []);
   return { focused: true, host: tab ? hostOf(tab.url || tab.pendingUrl || '') : '' };
 }
 const weekLook = () => weekWorld().then((world) => track(world)).catch(() => {});
@@ -289,25 +290,43 @@ chrome.runtime.onSuspend.addListener(() => { flushWeek().catch(() => {}); }); //
 
 // Bring back windows the switcher asked for: from the last session (the restore card) or the closed-windows list. Only
 // keys come from the switcher (and, with Pro, which tabs); the windows themselves are read here. Brought-back windows
-// leave the closed-windows list.
-async function restoreAsked(asks) {
+// leave the closed-windows list. Once each: restores run one after another, and a window brought back in the last
+// minute is not opened again (a second click, or a second switcher, asking while the first is still opening it). Such a
+// repeat counts as brought back only if the window may still be asked for (or it left the closed list by being brought back).
+let restoreChain = Promise.resolve();
+const restoredAt = new Map(); // winKey -> { at, closed }: when it was brought back, and whether it came off the closed list
+function restoreAsked(asks) {
+  const run = restoreChain.then(() => restoreOnce(asks));
+  restoreChain = run.catch(() => {});
+  return run;
+}
+async function restoreOnce(asks) {
+  const now = Date.now();
+  for (const [k, v] of restoredAt) if (now - v.at > LIMITS.RESTORE_AGAIN_MS) restoredAt.delete(k);
   const lim = await limits();
   const days = lim.closedDays;
   const proOn = (await planInfo()).pro;
   const earlier = (await getPastSessions()).flatMap((x) => x.wins);
-  const pool = new Map([...earlier, ...(await getPrevSession()), ...(await getClosedWins(days))].map((w) => [winKey(w), w]));
+  const closed = await getClosedWins(days);
+  const pool = new Map([...earlier, ...(await getPrevSession()), ...closed].map((w) => [winKey(w), w]));
+  const fromClosed = new Set(closed.map(winKey));
+  let again = 0;
   const wins = [];
   for (const a of asks.slice(0, 100)) {
-    const w = a && typeof a.key === 'string' && pool.get(a.key);
+    const key = a && typeof a.key === 'string' ? a.key : '';
+    const w = key && pool.get(key);
+    if (key && restoredAt.has(key)) { if (w || restoredAt.get(key).closed) again++; continue; }
     if (!w) continue;
     const pick = proOn && Array.isArray(a.pick) ? [...new Set(a.pick.filter((i) => Number.isInteger(i) && i >= 0 && i < w.tabs.length))] : null;
     wins.push(pick ? { ...w, pick } : w);
   }
+  if (!wins.length) return { windows: again, tabs: 0 };
   const say = (done, total) => chrome.runtime.sendMessage({ type: MSG.RESTORE_PROGRESS, done, total }).catch(() => {});
   const r = await restoreWindows(wins, { onProgress: say });
+  if (r.windows) for (const w of wins) restoredAt.set(winKey(w), { at: Date.now(), closed: fromClosed.has(winKey(w)) }); // (one ask at a time: none is in flight now)
   await removeClosedWins(wins.map(winKey), days).catch(() => {});
   queueSnapshot();
-  return r;
+  return { windows: r.windows + again, tabs: r.tabs };
 }
 
 // ------------------------------------------------------------- the "use Alt+Q" nudge

@@ -60,6 +60,8 @@ T.log('addDelta adds counts and seconds for the day', JSON.stringify(r.add) === 
 
 // ---------- the storage: the first write at once, the next within 30 s waits, a flush writes it
 const reset = () => T.sw.evaluate(async () => { await chrome.storage.local.remove('week'); await chrome.storage.session.remove(['weekPend', 'weekWrote', 'weekCur']); });
+// The steps below span 400 s of pretend time from now and must stay on one calendar day: close to midnight, wait it out.
+{ const d = new Date(); const left = new Date(d).setHours(24, 0, 0, 0) - d; if (left < 8 * 60e3) { console.log(`(waiting ${Math.ceil(left / 1000) + 5} s for midnight to pass)`); await new Promise((r) => setTimeout(r, left + 5000)); } }
 await reset();
 const q = await own.evaluate(async () => {
   const w = await import(chrome.runtime.getURL('lib/week.js'));

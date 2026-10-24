@@ -1030,7 +1030,7 @@ function renderWebStrip() {
   const text = $('webstrip-text');
   text.replaceChildren();
   const [pre, post] = (addr ? t('webOpen', '\u0000') : t('webSearch', '\u0000')).split('\u0000');
-  text.append(pre, h('b', '', addr ? q : q), post || '');
+  text.append(pre, h('b', '', q), post || '');
   $('webstrip-key').textContent = none ? 'Enter' : 'Shift+Enter';
   strip.classList.toggle('sel', none);
   strip.hidden = false;
