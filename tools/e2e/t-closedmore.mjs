@@ -32,6 +32,8 @@ const moreBtn = (f) => f.evaluate(() => { const b = document.querySelector('.clo
   T.log('…again: 29, and the button says "Show 1 more"', (await closedTitles(f())).length === 29 && (await moreBtn(f())) === 'Show 1 more');
   await f().evaluate(() => document.querySelector('.closedmore').click()); await sleep(300);
   T.log('…then all 30, and the button goes', (await closedTitles(f())).length === 30 && (await moreBtn(f())) === null);
+  const endLine = await f().evaluate(() => { const e = document.querySelector('.closedend'); return e && !e.hidden ? e.textContent : null; });
+  T.log('…and a line says that is everything Tabatha kept', endLine === 'That’s everything Tabatha kept.', String(endLine));
   await a.keyboard.type('page 2'); await sleep(400);
   T.log('searching still finds the old ones, with no "Show more"', (await closedTitles(f())).some((x) => /Closed page 2\d?/.test(x)) && (await moreBtn(f())) === null, JSON.stringify(await closedTitles(f())));
   await a.keyboard.press('Escape'); await sleep(200);
@@ -63,5 +65,11 @@ const moreBtn = (f) => f.evaluate(() => { const b = document.querySelector('.clo
   await f().evaluate(() => { const c = [...document.querySelectorAll('#closed-grid .card')].find((x) => /t2/.test(x.textContent)); c && c.click(); }); await sleep(900);
   const reopened = await T.sw.evaluate(async () => (await chrome.tabs.query({})).some((x) => /t2\.html/.test(x.url || x.pendingUrl || '')));
   T.log('…opening it opens the page in a new tab', reopened && (await T.sw.evaluate(async () => (await chrome.tabs.query({})).length)) === n0 + 1);
+  // Show more goes on into Chrome's history once Tabatha's own record runs out
+  await a.bringToFront(); await T.tap(a);
+  let guard = 0;
+  while ((await moreBtn(f())) && guard++ < 6) { await f().evaluate(() => document.querySelector('.closedmore').click()); await sleep(700); }
+  const histCards = await f().$$eval('#closed-grid .card', (n) => n.filter((c) => c.textContent.includes('In your history')).map((c) => c.querySelector('.title').textContent));
+  T.log('Pro: "Show more" goes on into Chrome\'s history once Tabatha\'s own record runs out', histCards.length >= 1, JSON.stringify(histCards));
   await T.close();
 }

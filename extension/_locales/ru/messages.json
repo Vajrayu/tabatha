@@ -173,6 +173,48 @@
  "mxS": {
   "message": "меньше минуты"
  },
+ "mxkTabs": {
+  "message": "Открыто вкладок"
+ },
+ "mxkToday": {
+  "message": "В интернете сегодня"
+ },
+ "mxkWeek": {
+  "message": "Открыто за неделю"
+ },
+ "mxkStale": {
+  "message": "Забытые вкладки"
+ },
+ "mxkDupes": {
+  "message": "Дубликаты"
+ },
+ "mxkSleep": {
+  "message": "Спят"
+ },
+ "mxTodayWait": {
+  "message": "Появится после нескольких минут в браузере"
+ },
+ "mxWeekWait": {
+  "message": "Считает вкладки, которые вы откроете дальше"
+ },
+ "mxSince": {
+  "message": "закрыто: $1 · с $2"
+ },
+ "mxDupesSub2": {
+  "message": "лишние копии открытых страниц"
+ },
+ "mxSee": {
+  "message": "Показать →"
+ },
+ "tsWeek": {
+  "message": "$1 за неделю"
+ },
+ "closedEnd": {
+  "message": "Это всё, что сохранила Tabatha."
+ },
+ "closedEndHist": {
+  "message": "Включите «Искать и в истории Chrome» в настройках, чтобы заглянуть дальше."
+ },
  "sortNameTitle": {
   "message": "По названию, от А до Я"
  },

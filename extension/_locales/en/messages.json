@@ -161,6 +161,48 @@
  "mxS": {
   "message": "under a minute"
  },
+ "mxkTabs": {
+  "message": "Tabs open"
+ },
+ "mxkToday": {
+  "message": "Time online today"
+ },
+ "mxkWeek": {
+  "message": "Opened this week"
+ },
+ "mxkStale": {
+  "message": "Forgotten tabs"
+ },
+ "mxkDupes": {
+  "message": "Duplicates"
+ },
+ "mxkSleep": {
+  "message": "Asleep"
+ },
+ "mxTodayWait": {
+  "message": "Shows after a few minutes of browsing"
+ },
+ "mxWeekWait": {
+  "message": "Counts the tabs you open from now on"
+ },
+ "mxSince": {
+  "message": "$1 closed · since $2"
+ },
+ "mxDupesSub2": {
+  "message": "extra copies of open pages"
+ },
+ "mxSee": {
+  "message": "See them →"
+ },
+ "tsWeek": {
+  "message": "$1 this week"
+ },
+ "closedEnd": {
+  "message": "That’s everything Tabatha kept."
+ },
+ "closedEndHist": {
+  "message": "Turn on “Search my Chrome history too” in Settings to go further back."
+ },
  "sortNameTitle": {
   "message": "By title, A to Z"
  },

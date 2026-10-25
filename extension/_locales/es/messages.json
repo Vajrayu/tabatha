@@ -161,6 +161,48 @@
  "mxS": {
   "message": "menos de un minuto"
  },
+ "mxkTabs": {
+  "message": "Pestañas abiertas"
+ },
+ "mxkToday": {
+  "message": "En línea hoy"
+ },
+ "mxkWeek": {
+  "message": "Abiertas esta semana"
+ },
+ "mxkStale": {
+  "message": "Pestañas olvidadas"
+ },
+ "mxkDupes": {
+  "message": "Duplicados"
+ },
+ "mxkSleep": {
+  "message": "Dormidas"
+ },
+ "mxTodayWait": {
+  "message": "Aparece tras unos minutos navegando"
+ },
+ "mxWeekWait": {
+  "message": "Cuenta las pestañas que abras a partir de ahora"
+ },
+ "mxSince": {
+  "message": "$1 cerradas · desde el $2"
+ },
+ "mxDupesSub2": {
+  "message": "copias de más de páginas abiertas"
+ },
+ "mxSee": {
+  "message": "Verlas →"
+ },
+ "tsWeek": {
+  "message": "$1 esta semana"
+ },
+ "closedEnd": {
+  "message": "Eso es todo lo que guardó Tabatha."
+ },
+ "closedEndHist": {
+  "message": "Activa «Buscar también en mi historial de Chrome» en Ajustes para ir más atrás."
+ },
  "sortNameTitle": {
   "message": "Por título, de la A a la Z"
  },

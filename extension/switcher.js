@@ -94,6 +94,7 @@ const state = {
   closedMore: 0,   // "Show more" under Recently closed: how many older entries are shown on top of the recent ones
   histOn: false,   // Pro: "Search my Chrome history too" (the optional history permission is granted)
   histHits: [],    // pages from Chrome's history that match the search (Pro, when histOn)
+  histRecent: null, // "Show more" past the closed-tab log: recent pages from Chrome's history (Pro, when histOn), read on demand
   week: {},        // "Your week" (lib/week.js): { 'YYYY-MM-DD': { o, c, s: { host: seconds } } }
   hostSecs: new Map(), // host -> seconds on it in the last 7 days (the Time spent sort, Pro)
   group: 'groups', // sections: 'groups' (Chrome tab groups) | 'site' | 'recent' (last used) | 'none'
@@ -342,12 +343,33 @@ function closedFor(q) {
     .filter((c) => c.kind !== 'window' || ++windows <= LIMITS.RECENTLY_CLOSED_WINDOWS)
     .slice(0, LIMITS.RECENTLY_CLOSED);
   if (!state.closedMore) return recent;
-  // "Show more": the recent ones, then older ones a few at a time, as far back as the plan keeps (7 days Free, 90 Pro).
+  // "Show more": the recent ones, then older ones a few at a time, as far back as the plan keeps (7 days Free, 90 Pro);
+  // then, for Pro with "Search my Chrome history too", pages from Chrome's history (state.histRecent).
   const seen = new Set(recent.map((c) => c.id));
-  return [...recent, ...state.closed.filter((c) => !seen.has(c.id)).slice(0, state.closedMore)];
+  return [...recent, ...state.closed.filter((c) => !seen.has(c.id)), ...(state.histRecent || [])].slice(0, recent.length + state.closedMore);
 }
-// How many closed entries "Show more" can still add (none while searching or under the Starred filter).
-const closedLeft = () => (state.query.trim() || state.starOnly ? 0 : Math.max(0, state.closed.length - closedFor('').length));
+const histMore = () => state.proOn && state.histOn && !!chrome.history;
+// How many entries "Show more" can still add (none while searching or under the Starred filter). With history and not
+// fetched yet: at least one more step (it is fetched on the click).
+function closedLeft() {
+  if (state.query.trim() || state.starOnly) return 0;
+  const have = state.closed.length + (state.histRecent ? state.histRecent.length : 0);
+  const left = Math.max(0, have - closedFor('').length);
+  return left || (histMore() && !state.histRecent ? LIMITS.CLOSED_MORE_STEP : 0);
+}
+// Pages from Chrome's history (90 days, newest first) that are neither open nor already in the closed list.
+async function loadHistRecent() {
+  const found = await chrome.history.search({ text: '', startTime: Date.now() - 90 * 86400e3, maxResults: 500 }).catch(() => []);
+  const have = new Set([...state.tabs.map((x) => normalizeUrl(urlOf(x))), ...state.closed.map((c) => normalizeUrl(c.url))]);
+  const out = [];
+  for (const v of found) {
+    const k = normalizeUrl(v.url);
+    if (!k || have.has(k) || !/^https?:/.test(v.url) || !isWorthReopening(v.url)) continue;
+    have.add(k);
+    out.push({ id: 'h' + v.id, kind: 'tab', url: v.url, title: v.title || hostOf(v.url), ts: v.lastVisitTime || 0, count: 1, session: null, fields: [[v.title, v.url]], preview: null, hist: true });
+  }
+  state.histRecent = out;
+}
 
 // Pro, "Search my Chrome history too": while the user types, pages from Chrome's history (90 days) that match and are
 // neither open nor already in the closed list come after the closed ones. Read when asked, kept in this page only.
@@ -784,6 +806,7 @@ function renderCard(entry, index) {
     if (tab.title && host && state.cardW >= 300) head.append(h('span', 'host', host.replace(/^www\./, '')));
     const tag = windowTag(tab);
     if (tag) head.append(tag);
+    if (state.sort === 'time' && state.proOn) { const secs = secsOf(tab); const ts = h('span', 'tag ts', secs ? dur(secs) : '—'); ts.title = secs ? t('tsWeek', dur(secs)) : ''; head.append(ts); } // Time spent: how much this week
     if (state.dupesView) { const goes = duplicates().some((x) => x.id === tab.id); head.append(h('span', 'tag ' + (goes ? 'goes' : 'stays'), t(goes ? 'dupeCloses' : 'dupeStays'))); }
     if (tab.pinned) { const b = h('span', 'badge'); b.innerHTML = ICON.pin; b.title = t('pinned'); head.append(b); }
     if (tab.audible || (tab.mutedInfo && tab.mutedInfo.muted)) { const b = h('span', 'badge'); b.innerHTML = tab.mutedInfo && tab.mutedInfo.muted ? ICON.muted : ICON.speaker; head.append(b); }
@@ -901,19 +924,23 @@ function renderSection(sec, startIndex) {
 // from "Your week" (counted on this computer, never sent), and what needs a hand now (forgotten tabs, duplicates), which
 // open those views. Numbers that need time to mean something say "Gathering data" until they do.
 const dur = (secs) => (secs < 60 ? t('mxS') : secs < 3600 ? t('mxM', Math.round(secs / 60)) : t('mxH', Math.floor(secs / 3600), Math.round((secs % 3600) / 60)));
-function mxCard(value, label, sub, { onClick = null, gather = false, wide = false } = {}) {
-  const c = h(onClick ? 'button' : 'div', 'mxcard' + (onClick ? ' act' : '') + (gather ? ' gather' : '') + (wide ? ' wide' : ''));
+// One metric: what it is (a small heading), the number, a line under it. Square cream cards with the ink pixel border of
+// the design system (like the Pro step's tiles). A card that opens something says so on hover ("See them →").
+function mxCard(kicker, value, sub, { onClick = null, waiting = '' } = {}) {
+  const c = h(onClick ? 'button' : 'div', 'mxcard' + (onClick ? ' mxgo' : '') + (waiting ? ' wait' : '')); // ('mxgo', not 'act': that is a toolbar button)
   if (onClick) { c.type = 'button'; c.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) onClick(); }); }
-  c.append(h('b', 'mxv', gather ? t('mxGather') : value), h('span', 'mxl', label), h('span', 'mxsub', gather ? t('mxGatherSub') : sub));
+  c.append(h('span', 'mxk', kicker), h('b', 'mxv', waiting ? t('mxGather') : value), h('span', 'mxsub', waiting || sub));
+  if (onClick) c.append(h('span', 'mxsee', t('mxSee')));
   return c;
 }
+const dayShort = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(uiLang(), { weekday: 'short', day: 'numeric', month: 'short' }); };
 function renderMetrics() {
   const box = $('metrics');
   box.hidden = !state.metrics;
   if (!state.metrics) return box.replaceChildren();
   box.setAttribute('aria-label', t('mxAria'));
   const n = state.tabs.length;
-  const cards = [mxCard(String(n), tn('mxTabs', n), tn('mxWins', state.windows.length || 1))];
+  const cards = [mxCard(t('mxkTabs'), String(n), tn('mxWins', state.windows.length || 1))];
   if (!state.proOn) {
     const call = h('div', 'mxcard mxpro');
     const head = h('div', 'mxph'); head.append(h('b', '', t('mxProHead')), proTag());
@@ -921,19 +948,22 @@ function renderMetrics() {
     cards.push(call);
   } else {
     const today = state.week[dayKey()] || { o: 0, c: 0, s: {} };
-    const secs = Object.values(today.s || {}).reduce((a, b) => a + b, 0);
-    const top = Object.entries(today.s || {}).sort((a, b) => b[1] - a[1])[0];
-    cards.push(mxCard(dur(secs), t('mxToday'), top ? t('mxTodayTop', top[0], dur(top[1])) : '', { gather: secs < 300 }));
+    const secs = Object.values(today.s || {}).reduce((x, y) => x + y, 0);
+    const top = Object.entries(today.s || {}).sort((x, y) => y[1] - x[1])[0];
+    cards.push(mxCard(t('mxkToday'), dur(secs), top ? t('mxTodayTop', top[0], dur(top[1])) : '', { waiting: secs < 300 ? t('mxTodayWait') : '' }));
+    // The week so far. Counting began when this Tabatha was installed: until it has a week, the line says since when.
     const since = dayKey(Date.now() - 6 * 86400e3);
+    const days = Object.keys(state.week).filter((d) => d >= since).sort();
     let o = 0, c = 0;
-    for (const [d, v] of Object.entries(state.week)) if (d >= since) { o += v.o || 0; c += v.c || 0; }
-    cards.push(mxCard(String(o), t('mxWeek'), t('mxWeekSub', c), { gather: o + c === 0 }));
+    for (const d of days) { o += state.week[d].o || 0; c += state.week[d].c || 0; }
+    const from = days.length && days[0] > since ? days[0] : '';
+    cards.push(mxCard(t('mxkWeek'), String(o), from ? t('mxSince', c, dayShort(from)) : t('mxWeekSub', c), { waiting: o + c === 0 ? t('mxWeekWait') : '' }));
     const stale = staleNow().length;
-    cards.push(mxCard(String(stale), t('mxStale'), t('mxStaleSub'), { onClick: stale ? () => setStale(true) : null }));
+    cards.push(mxCard(t('mxkStale'), String(stale), t('mxStaleSub'), { onClick: stale ? () => setStale(true) : null }));
     const d = duplicates().length;
-    cards.push(mxCard(String(d), t('mxDupes'), t('mxDupesSub'), { onClick: d ? () => dupesView(true) : null }));
+    cards.push(mxCard(t('mxkDupes'), String(d), t('mxDupesSub2'), { onClick: d ? () => dupesView(true) : null }));
     const asleep = state.tabs.filter((x) => x.discarded && state.slept.has(x.id)).length;
-    cards.push(mxCard(String(asleep), t('mxSleep'), t('mxSleepSub')));
+    cards.push(mxCard(t('mxkSleep'), String(asleep), t('mxSleepSub')));
   }
   box.replaceChildren(...cards);
 }
@@ -982,17 +1012,23 @@ function render({ follow = true } = {}) {
   if (!el.closedMore) {
     el.closedMore = h('button', 'closedmore');
     el.closedMore.type = 'button';
-    el.closedMore.addEventListener('click', (e) => {
+    el.closedMore.addEventListener('click', async (e) => {
       e.stopPropagation();
       if (!pointerAllowed()) return;
       state.closedMore += LIMITS.CLOSED_MORE_STEP;
-      refresh({ keepKey: state.entries[state.sel] ? state.entries[state.sel].key : '-', follow: false });
+      if (histMore() && !state.histRecent && closedFor('').length >= state.closed.length) await loadHistRecent();
+      if (!state.done) refresh({ keepKey: state.entries[state.sel] ? state.entries[state.sel].key : '-', follow: false });
     });
-    el.closedGrid.after(el.closedMore);
+    el.closedEnd = h('p', 'closedend');
+    el.closedGrid.after(el.closedMore, el.closedEnd);
   }
   const more = Math.min(LIMITS.CLOSED_MORE_STEP, closedLeft());
   el.closedMore.hidden = more === 0;
   el.closedMore.textContent = t('closedMore', more);
+  // Shown more and reached the end: say so (and, for Pro without history, where more is).
+  const end = !more && state.closedMore > 0 && !state.query.trim() && !state.starOnly;
+  el.closedEnd.hidden = !end;
+  if (end) el.closedEnd.textContent = t('closedEnd') + (state.proOn && !state.histOn ? ' ' + t('closedEndHist') : '');
   // While searching, "Recently closed" reaches back 7 days: say so, so nobody expects more.
   el.closedH.textContent = state.starOnly ? t('starredNotOpen') : state.query ? t(state.proOn ? 'closedSearchHPro' : 'closedSearchH') : t('recentlyClosed');
   el.openEmpty.textContent = state.starOnly && !state.query ? t('noStarredOpen') : t('noMatch');

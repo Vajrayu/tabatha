@@ -100,7 +100,7 @@ const clickIn = (f, sel, text) => f.evaluate(([s, tx]) => { const b = [...docume
   T.log('…its 3 lines', k && JSON.stringify(k.lines) === JSON.stringify(['Closed tabs and sessions kept 90 days', 'Every closed window, any time', 'New Pro features arrive with updates']), JSON.stringify(k && k.lines));
   T.log('…"Your account" and "What\'s coming"', k && JSON.stringify(k.links) === JSON.stringify(['Your account', 'What’s coming']), JSON.stringify(k && k.links));
   T.log('…no selling: no price, no Get Pro, no "Not ready yet", no "and more"', k && !k.price && !k.btn && !k.fine && !k.more && !/Get Pro|\$12|Not ready/.test(c.text));
-  T.log('…the other rows are the same as Free', c && c.rows.length === 2 && c.keys && c.lang);
+  T.log('…the same rows as Free, plus "Search my Chrome history too" (Pro, 25 Oct)', c && c.rows.length === 3 && c.keys && c.lang && !!c.text && c.text.includes('Search my Chrome history too'));
   await clickIn(f(), '.procard .row .lnk', 'Your account'); await sleep(800);
   T.log('"Your account" opens /account (from=extension-settings)', (await urls(T)).some((u) => /\/account\?from=extension-settings&/.test(u)), (await urls(T)).join(' '));
   await a.bringToFront(); await openSet(T, a);
