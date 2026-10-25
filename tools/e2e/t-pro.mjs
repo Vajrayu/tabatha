@@ -160,7 +160,7 @@ const ask = (page, extId, msg) => page.evaluate(([id, m]) => new Promise((res) =
   }
 }
 
-// ---------- the lime toolbar icon for Pro (1.3.7): set when a licence arrives, back to the standard icon when it goes.
+// ---------- the toolbar icon stays the standard one for Pro too (25 Oct: the lime Pro icon was dropped, the owner)
 {
   const fs = await import('node:fs'); const path = await import('node:path');
   const K4 = await testKey();
@@ -169,12 +169,10 @@ const ask = (page, extId, msg) => page.evaluate(([id, m]) => new Promise((res) =
   const extId = new URL(T.sw.url()).host;
   await T.sw.evaluate(() => { const set = chrome.action.setIcon.bind(chrome.action); self.__icons = []; chrome.action.setIcon = (d) => { self.__icons.push(d.path && d.path[16]); return set(d); }; });
   const pg = await T.ctx.newPage(); await pg.goto('https://viewtabatha.com/account');
-  const last = async () => { await new Promise((r) => setTimeout(r, 500)); return T.sw.evaluate(() => self.__icons[self.__icons.length - 1] || null); };
   await ask(pg, extId, { type: 'tabatha-pro', note: await K4.sign(note()) });
-  T.log('Pro on: the toolbar icon turns lime', (await last()) === 'icons/pro16.png', String(await T.sw.evaluate(() => JSON.stringify(self.__icons))));
-  await ask(pg, extId, { type: 'tabatha-signout' });
-  T.log('…signed out: back to the standard icon', (await last()) === 'icons/icon16.png', String(await T.sw.evaluate(() => JSON.stringify(self.__icons))));
-  const files = ['pro16.png', 'pro32.png', 'pro48.png', 'pro128.png'].every((f) => fs.existsSync(path.join(EXT, 'icons', f)));
-  T.log('…and the lime icon files ship in the extension', files);
+  await new Promise((r) => setTimeout(r, 600));
+  T.log('Pro on: the toolbar icon is not changed', (await T.sw.evaluate(() => self.__icons.length)) === 0, String(await T.sw.evaluate(() => JSON.stringify(self.__icons))));
+  const files = ['pro16.png', 'pro32.png', 'pro48.png', 'pro128.png'].some((f) => fs.existsSync(path.join(EXT, 'icons', f)));
+  T.log('…and no Pro icon files ship', !files);
   await T.close();
 }

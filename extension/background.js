@@ -93,15 +93,6 @@ Promise.resolve().then(() => chrome.action.setBadgeBackgroundColor({ color: '#1B
 Promise.resolve().then(() => chrome.action.setBadgeTextColor({ color: '#D2FF3C' })).catch(() => {});
 updateBadge();
 
-// Pro users get the lime toolbar icon (1.3.7). Set when the worker starts and whenever the licence is added or removed.
-// Only the toolbar icon changes: the store listing and chrome://extensions keep the standard one.
-async function updateIcon() {
-  const { pro: on } = await planInfo().catch(() => ({ pro: false }));
-  const name = on ? 'pro' : 'icon';
-  await chrome.action.setIcon({ path: { 16: `icons/${name}16.png`, 32: `icons/${name}32.png` } }).catch(() => {});
-}
-updateIcon();
-chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && c.licence) updateIcon(); });
 // A worker that has just started is not sweeping: clear a "running" flag a dead worker left behind.
 chrome.storage.session.get(KEY.SWEEP).then((o) => {
   if (o[KEY.SWEEP] && o[KEY.SWEEP].running && !isSweeping()) chrome.storage.session.set({ [KEY.SWEEP]: { running: false, done: 0, total: 0 } });
