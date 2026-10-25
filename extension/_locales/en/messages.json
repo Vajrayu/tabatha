@@ -194,6 +194,9 @@
  "mxSee": {
   "message": "See them →"
  },
+ "mxGoTo": {
+  "message": "Go to it →"
+ },
  "mxkClutter": {
   "message": "Clutter score"
  },
@@ -209,26 +212,8 @@
  "clChaos": {
   "message": "Gloriously chaotic"
  },
- "clHow": {
-  "message": "How it’s worked out"
- },
- "clPart": {
-  "message": "$1: $2% of tabs × $3 = $$4"
- },
- "clWin": {
-  "message": "Windows: $1 open, × $2 = $3"
- },
- "clDupes": {
-  "message": "Duplicates"
- },
- "clStale": {
-  "message": "Forgotten"
- },
- "clUngrouped": {
-  "message": "Not in a group"
- },
- "clNote": {
-  "message": "Just for fun: a score, not a judgement."
+ "clWhat": {
+  "message": "Goes up with duplicates, forgotten tabs, tabs outside groups and extra windows."
  },
  "mxkOldest": {
   "message": "Oldest open tab"
@@ -239,11 +224,11 @@
  "mxDays_other": {
   "message": "$1 days"
  },
- "mxToday0": {
-  "message": "Opened today"
+ "mxHrs": {
+  "message": "$1 h"
  },
  "mxAtLeast": {
-  "message": "at least $1"
+  "message": "$1+ days"
  },
  "mxAtLeastSub": {
   "message": "Counting since $1"
@@ -255,10 +240,10 @@
   "message": "today’s high: $1 · record set $2"
  },
  "mxkDay": {
-  "message": "Today"
+  "message": "Opened today"
  },
  "mxDaySub": {
-  "message": "opened · $1 closed"
+  "message": "$1 closed today"
  },
  "mxGrowUp": {
   "message": "$1 more than yesterday"

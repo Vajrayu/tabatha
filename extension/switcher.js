@@ -928,14 +928,57 @@ function renderSection(sec, startIndex) {
 // from "Your week" (counted on this computer, never sent), and what needs a hand now (forgotten tabs, duplicates), which
 // open those views. Numbers that need time to mean something say "Gathering data" until they do.
 const dur = (secs) => (secs < 60 ? t('mxS') : secs < 3600 ? t('mxM', Math.round(secs / 60)) : t('mxH', Math.floor(secs / 3600), Math.round((secs % 3600) / 60)));
-// One metric: what it is (a small heading), the number, a line under it. Square cream cards with the ink pixel border of
-// the design system (like the Pro step's tiles). A card that opens something says so on hover ("See them →").
-function mxCard(kicker, value, sub, { onClick = null, waiting = '' } = {}) {
+// Small pixel icons for the metric cards (12x12, ink), in the design system's pixel style like the Pro crown.
+// Each is a list of rects "x y w h"; `face` rects are drawn in the card's colour (eyes, cut-outs).
+const MX_ICON = {
+  tabs: ['1 2 4 2;6 3 4 1;1 4 10 1;1 4 1 7;10 4 1 7;1 10 10 1'],
+  opened: ['5 1 2 10;1 5 10 2'],
+  time: ['4 1 4 1;2 2 2 1;8 2 2 1;1 4 1 4;10 4 1 4;2 3 1 1;9 3 1 1;2 8 1 1;9 8 1 1;2 9 2 1;8 9 2 1;4 10 4 1;5 3 1 4;6 6 2 1'],
+  week: ['3 1 1 2;8 1 1 2;1 2 10 3;1 5 1 6;10 5 1 6;1 10 10 1;3 6 1 1;5 6 1 1;7 6 1 1;3 8 1 1;5 8 1 1'],
+  oldest: ['2 1 8 1;2 10 8 1;3 2 1 2;8 2 1 2;4 2 4 1;4 4 1 1;7 4 1 1;5 5 2 2;4 7 1 1;7 7 1 1;3 8 1 2;8 8 1 2;4 9 4 1'],
+  record: ['1 1 10 1;1 2 1 2;10 2 1 2;2 4 1 1;9 4 1 1;3 2 6 4;4 6 4 1;5 7 2 2;3 9 6 2'],
+  stale: ['4 1 4 1;3 2 6 1;2 3 8 7;2 10 2 1;5 10 2 1;8 10 2 1', '4 5 1 2;7 5 1 2'],
+  dupes: ['1 1 7 1;1 1 1 7;7 1 1 2;1 7 2 1;4 4 7 7'],
+  ungrouped: ['1 1 3 3;7 2 3 3;3 7 3 3;8 8 2 2'],
+  sleep: ['4 2 6 1;8 3 1 1;7 4 1 1;6 5 1 1;5 6 1 1;4 7 6 1;1 8 3 1;2 9 1 1;1 10 3 1'],
+};
+function mxIcon(name) {
+  const [ink, face = ''] = MX_ICON[name];
+  const rects = (list, fill) => list.split(';').filter(Boolean).map((r) => { const [x, y, w, hh] = r.split(' '); return `<rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="${fill}"/>`; }).join('');
+  const i = h('span', 'mxi');
+  i.innerHTML = `<svg viewBox="0 0 12 12" width="14" height="14" shape-rendering="crispEdges" aria-hidden="true">${rects(ink, '#1B2A4A')}${rects(face, 'var(--face)')}</svg>`;
+  return i;
+}
+// One metric: an icon and what it is (a small heading), the number, a line under it. Square cream cards with the ink pixel
+// border of the design system (like the Pro step's tiles). A card that opens something says so on hover ("See them →").
+function mxCard(icon, kicker, value, sub, { onClick = null, waiting = '', see = t('mxSee') } = {}) {
   const c = h(onClick ? 'button' : 'div', 'mxcard' + (onClick ? ' mxgo' : '') + (waiting ? ' wait' : '')); // ('mxgo', not 'act': that is a toolbar button)
   if (onClick) { c.type = 'button'; c.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) onClick(); }); }
-  c.append(h('span', 'mxk', kicker), h('b', 'mxv', waiting ? t('mxGather') : value), h('span', 'mxsub', waiting || sub));
-  if (onClick) c.append(h('span', 'mxsee', t('mxSee')));
+  const head = h('span', 'mxhd');
+  head.append(mxIcon(icon), h('span', 'mxk', kicker));
+  c.append(head, h('b', 'mxv', waiting ? t('mxGather') : value), h('span', 'mxsub', waiting || sub));
+  if (onClick) c.append(h('span', 'mxsee', see));
   return c;
+}
+// The clutter score: not a card but a meter across the strip (20 pixel blocks, lime to red), with a word and a line
+// saying what moves it. Just for fun; no sum is shown.
+function mxScore(cl) {
+  const word = cl.score <= 25 ? t('clTidy') : cl.score <= 50 ? t('clLived') : cl.score <= 75 ? t('clBusy') : t('clChaos');
+  const box = h('div', 'mxscore');
+  box.addEventListener('click', (e) => e.stopPropagation()); // (a click here is not a click outside Tabatha)
+  box.setAttribute('role', 'meter');
+  box.setAttribute('aria-valuemin', '0'); box.setAttribute('aria-valuemax', '100'); box.setAttribute('aria-valuenow', String(cl.score));
+  box.setAttribute('aria-label', t('mxkClutter') + ': ' + cl.score + '/100, ' + word);
+  const left = h('div', 'mxsl');
+  const num = h('b', 'mxsv', String(cl.score)); num.append(h('small', '', '/100'));
+  left.append(h('span', 'mxk', t('mxkClutter')), num, h('span', 'mxsw', word));
+  const right = h('div', 'mxsr');
+  const bar = h('div', 'mxbar');
+  const on = Math.round(cl.score / 5);
+  for (let i = 0; i < 20; i++) { const b = h('i', i < on ? 'on z' + Math.floor(i / 5) : ''); bar.append(b); }
+  right.append(bar, h('span', 'mxsub', t('clWhat')));
+  box.append(left, right);
+  return box;
 }
 const dayShort = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(uiLang(), { weekday: 'short', day: 'numeric', month: 'short' }); };
 function renderMetrics() {
@@ -949,77 +992,67 @@ function renderMetrics() {
     const call = h('div', 'mxcard mxpro');
     const head = h('div', 'mxph'); head.append(h('b', '', t('mxProHead')), proTag());
     call.append(head, h('p', '', t('mxProBody')), proLink(t('mxProLink'), () => goPro('metrics')));
-    return box.replaceChildren(mxCard(t('mxkTabs'), String(n), winsLine), call);
+    return box.replaceChildren(mxCard('tabs', t('mxkTabs'), String(n), winsLine), call);
   }
   const now = Date.now();
   const today = dayKey(now), yesterday = dayKey(now - 86400e3);
   const st = state.stats || { since: 0, days: {}, rec: null };
-  // Tabs open, and how that compares with the last count yesterday.
-  const y = st.days[yesterday];
-  const grow = y ? (n > y.n ? t('mxGrowUp', n - y.n) : n < y.n ? t('mxGrowDown', y.n - n) : t('mxGrowSame')) : '';
-  const cards = [mxCard(t('mxkTabs'), String(n), grow ? winsLine + ' · ' + grow : winsLine)];
-  // The clutter score: a click shows how it is worked out.
   const stale = staleNow().length;
   const dupes = duplicates();
   const ungrouped = state.tabs.filter((x) => !(x.groupId >= 0)).length;
-  const cl = clutter({ tabs: n, dupes: dupes.length, stale, ungrouped, windows: state.windows.length || 1 });
-  const word = cl.score <= 25 ? t('clTidy') : cl.score <= 50 ? t('clLived') : cl.score <= 75 ? t('clBusy') : t('clChaos');
-  const clCard = mxCard(t('mxkClutter'), cl.score + '/100', word, { onClick: () => clutterHow(clCard, cl) });
-  cards.push(clCard);
-  // The oldest open tab (as far as Tabatha has seen): a click goes to it.
-  let old = null;
-  for (const x of state.tabs) { const at = state.seen[normalizeUrl(urlOf(x))]; if (at && (!old || at < old.at)) old = { tab: x, at }; }
-  if (old) {
-    const days = Math.floor((now - old.at) / 86400e3);
-    const atLeast = st.since && old.at - st.since < 6 * 3600e3; // it was already open when Tabatha started counting
-    const v = days < 1 ? t('mxToday0') : atLeast ? t('mxAtLeast', tn('mxDays', days)) : tn('mxDays', days);
-    const c = mxCard(t('mxkOldest'), v, (old.tab.title || hostOf(urlOf(old.tab))), { onClick: () => goToTab(old.tab) });
-    if (atLeast && st.since) c.title = t('mxAtLeastSub', new Date(st.since).toLocaleDateString(uiLang(), { day: 'numeric', month: 'short' }));
-    cards.push(c);
-  }
-  // The record, and today's high.
-  if (st.rec) cards.push(mxCard(t('mxkRecord'), String(Math.max(st.rec.n, n)), t('mxRecordSub', Math.max((st.days[today] || { p: 0 }).p, n), new Date(st.rec.t).toLocaleDateString(uiLang(), { day: 'numeric', month: 'short' }))));
-  // Time online today, today's tabs, the week.
+  // The clutter score first, as a meter across the strip.
+  const out = [mxScore(clutter({ tabs: n, dupes: dupes.length, stale, ungrouped, windows: state.windows.length || 1 }))];
+  // Tabs open, and how that compares with the last count yesterday.
+  const y = st.days[yesterday];
+  const grow = y ? (n > y.n ? t('mxGrowUp', n - y.n) : n < y.n ? t('mxGrowDown', y.n - n) : t('mxGrowSame')) : '';
+  out.push(mxCard('tabs', t('mxkTabs'), String(n), grow ? winsLine + ' · ' + grow : winsLine));
+  // Opened today, time online today, the week.
   const td = state.week[today] || { o: 0, c: 0, s: {} };
+  out.push(mxCard('opened', t('mxkDay'), String(td.o || 0), t('mxDaySub', td.c || 0), { waiting: !(td.o || td.c) ? t('mxWeekWait') : '' }));
   const secs = Object.values(td.s || {}).reduce((x2, y2) => x2 + y2, 0);
   const top = Object.entries(td.s || {}).sort((x2, y2) => y2[1] - x2[1])[0];
-  cards.push(mxCard(t('mxkToday'), dur(secs), top ? t('mxTodayTop', top[0], dur(top[1])) : '', { waiting: secs < 300 ? t('mxTodayWait') : '' }));
-  cards.push(mxCard(t('mxkDay'), String(td.o || 0), t('mxDaySub', td.c || 0), { waiting: !(td.o || td.c) ? t('mxWeekWait') : '' }));
+  out.push(mxCard('time', t('mxkToday'), dur(secs), top ? t('mxTodayTop', top[0], dur(top[1])) : '', { waiting: secs < 300 ? t('mxTodayWait') : '' }));
   const since = dayKey(now - 6 * 86400e3);
   const days = Object.keys(state.week).filter((d) => d >= since).sort();
   let o = 0, c = 0;
   for (const d of days) { o += state.week[d].o || 0; c += state.week[d].c || 0; }
   const from = days.length && days[0] > since ? days[0] : '';
-  cards.push(mxCard(t('mxkWeek'), String(o), from ? t('mxSince', c, dayShort(from)) : t('mxWeekSub', c), { waiting: o + c === 0 ? t('mxWeekWait') : '' }));
-  // What needs a hand: forgotten tabs, duplicates (across how many sites), tabs outside any group; and the sleeping ones.
-  cards.push(mxCard(t('mxkStale'), String(stale), t('mxStaleSub'), { onClick: stale ? () => setStale(true) : null }));
-  const sites = new Set(dupes.map((x) => siteOf(urlOf(x)))).size;
-  cards.push(mxCard(t('mxkDupes'), String(dupes.length), dupes.length ? tn('mxDupesSites', sites) : t('mxDupesSub2'), { onClick: dupes.length ? () => dupesView(true) : null }));
-  cards.push(mxCard(t('mxkUngrouped'), String(ungrouped), t('mxUngroupedSub', n)));
-  const asleep = state.tabs.filter((x) => x.discarded && state.slept.has(x.id)).length;
-  cards.push(mxCard(t('mxkSleep'), String(asleep), t('mxSleepSub')));
-  box.replaceChildren(...cards);
-}
-// The clutter score's sum, in a small card under it.
-function clutterHow(anchor, cl) {
-  if (closeIfOpen(anchor)) return;
-  document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
-  const pop = h('div', 'pop clhow');
-  const label = { dupes: t('clDupes'), stale: t('clStale'), ungrouped: t('clUngrouped') };
-  pop.append(h('h4', '', t('clHow')));
-  for (const p of cl.parts) {
-    pop.append(h('p', '', p.key === 'windows' ? t('clWin', state.windows.length || 1, p.weight, p.points) : t('clPart', label[p.key], Math.round(p.share * 100), p.weight, p.points)));
+  out.push(mxCard('week', t('mxkWeek'), String(o), from ? t('mxSince', c, dayShort(from)) : t('mxWeekSub', c), { waiting: o + c === 0 ? t('mxWeekWait') : '' }));
+  // The oldest open tab (as far as Tabatha has seen): a click goes to it. Short values ("5 h", "12 days", "12+ days")
+  // so they fit the card; the tooltip says when counting began.
+  let old = null;
+  for (const x of state.tabs) { const at = state.seen[normalizeUrl(urlOf(x))]; if (at && (!old || at < old.at)) old = { tab: x, at }; }
+  if (old) {
+    const days2 = Math.floor((now - old.at) / 86400e3);
+    const atLeast = st.since && old.at - st.since < 6 * 3600e3; // it was already open when Tabatha started counting
+    const v = days2 < 1 ? t('mxHrs', Math.max(1, Math.floor((now - old.at) / 3600e3))) : atLeast ? t('mxAtLeast', days2) : tn('mxDays', days2);
+    const card = mxCard('oldest', t('mxkOldest'), v, (old.tab.title || hostOf(urlOf(old.tab))), { onClick: () => goToTab(old.tab), see: t('mxGoTo') });
+    if (atLeast && st.since) card.title = t('mxAtLeastSub', new Date(st.since).toLocaleDateString(uiLang(), { day: 'numeric', month: 'short' }));
+    out.push(card);
   }
-  pop.append(h('p', 'clsum', '= ' + cl.score + '/100'), h('p', 'pfine', t('clNote')));
-  pop.addEventListener('click', (e) => e.stopPropagation());
-  pop._anchor = anchor;
-  el.app.append(pop);
-  const r = anchor.getBoundingClientRect();
-  pop.style.left = Math.max(12, Math.min(window.innerWidth - pop.offsetWidth - 12, r.left)) + 'px';
-  pop.style.top = (r.bottom + 10) + 'px';
-  const close = (e) => { if (!pop.contains(e.target) && !anchor.contains(e.target)) { pop.remove(); document.removeEventListener('mousedown', close, true); } };
-  setTimeout(() => document.addEventListener('mousedown', close, true), 0);
+  // The record (all time), and today's high.
+  if (st.rec) out.push(mxCard('record', t('mxkRecord'), String(Math.max(st.rec.n, n)), t('mxRecordSub', Math.max((st.days[today] || { p: 0 }).p, n), new Date(st.rec.t).toLocaleDateString(uiLang(), { day: 'numeric', month: 'short' }))));
+  // What needs a hand: forgotten tabs, duplicates (across how many sites), tabs outside any group; and the sleeping ones.
+  out.push(mxCard('stale', t('mxkStale'), String(stale), t('mxStaleSub'), { onClick: stale ? () => setStale(true) : null }));
+  const sites = new Set(dupes.map((x) => siteOf(urlOf(x)))).size;
+  out.push(mxCard('dupes', t('mxkDupes'), String(dupes.length), dupes.length ? tn('mxDupesSites', sites) : t('mxDupesSub2'), { onClick: dupes.length ? () => dupesView(true) : null }));
+  out.push(mxCard('ungrouped', t('mxkUngrouped'), String(ungrouped), t('mxUngroupedSub', n)));
+  const asleep = state.tabs.filter((x) => x.discarded && state.slept.has(x.id)).length;
+  out.push(mxCard('sleep', t('mxkSleep'), String(asleep), t('mxSleepSub')));
+  box.replaceChildren(...out);
 }
+// Live: the worker counts opened and closed tabs in storage.session (weekPend) as they happen, so the open strip follows
+// (closing tabs from Tabatha moves "Opened today" and the week at once, not on the next open).
+let mxReload = 0;
+chrome.storage.onChanged.addListener((ch, area) => {
+  if (!state.proOn || !state.metrics) return;
+  if (!((area === 'session' && ch[KEY.WEEK_PEND]) || (area === 'local' && (ch[KEY.WEEK] || ch[KEY.TABSTATS])))) return;
+  clearTimeout(mxReload);
+  mxReload = setTimeout(async () => {
+    [state.week, state.stats] = await Promise.all([getWeek().catch(() => state.week), getTabStats().catch(() => state.stats)]);
+    renderMetrics();
+  }, 150);
+});
 // Switch to a tab (as Enter on its card would).
 async function goToTab(tab) {
   const i = state.entries.findIndex((e) => e.kind === 'tab' && e.tab.id === tab.id);

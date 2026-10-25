@@ -56,7 +56,9 @@ const closeIt = async (p) => { for (let i = 0; i < 3; i++) { await p.keyboard.pr
   await a.bringToFront(); await T.tap(a);
   let s = await strip(T.frame(a));
   const C = (k) => s.cards.find((c) => c.k === k) || {};
-  T.log('Pro: the cards, each headed by what it counts', !s.hidden && s.cards.map((c) => c.k).join('|') === 'Tabs open|Clutter score|Oldest open tab|Most tabs at once|Time online today|Today|Opened this week|Forgotten tabs|Duplicates|Not in a group|Asleep', JSON.stringify(s.cards.map((c) => c.k)));
+  T.log('Pro: the cards, each headed by what it counts', !s.hidden && s.cards.map((c) => c.k).join('|') === 'Tabs open|Opened today|Time online today|Opened this week|Oldest open tab|Most tabs at once|Forgotten tabs|Duplicates|Not in a group|Asleep', JSON.stringify(s.cards.map((c) => c.k)));
+  const icons = await T.frame(a).evaluate(() => [...document.querySelectorAll('#metrics .mxcard')].every((c) => c.querySelector('.mxhd .mxi svg rect')));
+  T.log('…each card has a pixel icon beside its heading', icons);
   const lay = await T.frame(a).evaluate(() => { const r = [...document.querySelectorAll('#metrics .mxcard')].map((c) => c.getBoundingClientRect()); const hits = []; for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) if (r[i].left < r[j].right - 1 && r[j].left < r[i].right - 1 && r[i].top < r[j].bottom - 1 && r[j].top < r[i].bottom - 1) hits.push([i, j]); return { hits, heights: r.map((x) => Math.round(x.height)) }; });
   T.log('…the cards sit side by side, none squashed or overlapping (the duplicates card once reused a toolbar class)', lay.hits.length === 0 && lay.heights.every((x) => x >= 80), JSON.stringify(lay));
   T.log('…with nothing counted yet, today and this week say "Gathering data" and what they wait for', C('Time online today').v === 'Gathering data' && C('Time online today').sub === 'Shows after a few minutes of browsing' && C('Opened this week').v === 'Gathering data' && C('Opened this week').sub === 'Counts the tabs you open from now on', JSON.stringify([C('Time online today'), C('Opened this week')]));
@@ -96,12 +98,28 @@ const closeIt = async (p) => { for (let i = 0; i < 3; i++) { await p.keyboard.pr
   T.log('Tabs open says how that compares with yesterday ("3 more than yesterday")', /in 1 window · 3 more than yesterday$/.test(C('Tabs open').sub), C('Tabs open').sub);
   T.log('Most tabs at once: the record 247, with today\'s high', C('Most tabs at once').v === '247' && /^today’s high: 5 · record set /.test(C('Most tabs at once').sub), JSON.stringify(C('Most tabs at once')));
   T.log('Oldest open tab: "40 days", the beta page', C('Oldest open tab').v === '40 days' && C('Oldest open tab').sub === 'beta page', JSON.stringify(C('Oldest open tab')));
-  T.log('Today: 12 opened, "7 closed"', C('Today').v === '12' && C('Today').sub === 'opened · 7 closed', JSON.stringify(C('Today')));
+  T.log('Opened today: 12, "7 closed today"', C('Opened today').v === '12' && C('Opened today').sub === '7 closed today', JSON.stringify(C('Opened today')));
   T.log('Not in a group: 5 of 5', C('Not in a group').v === '5' && C('Not in a group').sub === 'of 5 open tabs', JSON.stringify(C('Not in a group')));
-  T.log('Clutter score: a number out of 100 and a friendly word', /^\d+\/100$/.test(C('Clutter score').v) && ['Tidy', 'Lived-in', 'Busy', 'Gloriously chaotic'].includes(C('Clutter score').sub), JSON.stringify(C('Clutter score')));
-  const how = await T.frame(a).evaluate(async () => { [...document.querySelectorAll('#metrics .mxcard')].find((c) => c.querySelector('.mxk').textContent === 'Clutter score').click(); await new Promise((r) => setTimeout(r, 200)); const p = document.querySelector('.pop.clhow'); return p ? [...p.querySelectorAll('p')].map((x) => x.textContent) : null; });
-  T.log('…a click shows how it is worked out (each part, the sum, "just for fun")', !!how && how.some((x) => /^Duplicates: \d+% of tabs × 35 = \d+$/.test(x)) && how.some((x) => /^= \d+\/100$/.test(x)) && how.some((x) => /Just for fun/.test(x)), JSON.stringify(how));
-  await T.frame(a).evaluate(() => document.querySelectorAll('.pop').forEach((x) => x.remove()));
+  const sc = await T.frame(a).evaluate(async () => {
+    const m = document.querySelector('#metrics .mxscore');
+    if (!m) return null;
+    const r = { first: document.getElementById('metrics').firstElementChild === m, role: m.getAttribute('role'), now: +m.getAttribute('aria-valuenow'), v: m.querySelector('.mxsv').textContent, word: m.querySelector('.mxsw').textContent, blocks: m.querySelectorAll('.mxbar i').length, on: m.querySelectorAll('.mxbar i.on').length, card: m.classList.contains('mxcard') || m.tagName === 'BUTTON', wide: Math.round(m.getBoundingClientRect().width) >= Math.round(document.getElementById('metrics').getBoundingClientRect().width) - 60 };
+    m.click(); await new Promise((x) => setTimeout(x, 200)); r.pop = !!document.querySelector('.pop'); return r;
+  });
+  T.log('Clutter score: a meter across the top of the strip (not a card), a number out of 100, a word, 20 blocks lit by the score', !!sc && sc.first && sc.wide && !sc.card && sc.role === 'meter' && sc.v === sc.now + '/100' && ['Tidy', 'Lived-in', 'Busy', 'Gloriously chaotic'].includes(sc.word) && sc.blocks === 20 && sc.on === Math.round(sc.now / 5), JSON.stringify(sc));
+  T.log('…a click shows no sum', !!sc && !sc.pop);
+  // Live: closing a tab from Tabatha moves "Opened today" without reopening it
+  const before = C('Opened today').sub;
+  await T.frame(a).evaluate(() => { const c = [...document.querySelectorAll('#open-grid .card')].find((x) => /gamma/.test(x.textContent)); c.querySelector('.x').click(); });
+  await sleep(1200);
+  const after = await T.frame(a).evaluate(() => [...document.querySelectorAll('#metrics .mxcard')].find((c) => c.querySelector('.mxk').textContent === 'Opened today')?.querySelector('.mxsub').textContent);
+  T.log('…closing a tab in Tabatha updates "Opened today" at once (7 → 8 closed today)', before === '7 closed today' && after === '8 closed today', JSON.stringify([before, after]));
+  // Oldest open tab: short values that fit the card ("59+ days" when it was open before counting began, "3 h" today)
+  await T.sw.evaluate((u) => chrome.storage.local.get(['tabstats', 'seen']).then((o) => chrome.storage.local.set({ seen: { ...o.seen, [u]: o.tabstats.since + 3600e3 } })), `http://127.0.0.1:${port}/beta.html`);
+  await closeIt(a); await T.tap(a);
+  s = await strip(T.frame(a));
+  const fits = await T.frame(a).evaluate(() => { const v = [...document.querySelectorAll('#metrics .mxcard')].find((c) => c.querySelector('.mxk').textContent === 'Oldest open tab').querySelector('.mxv'); return v.scrollWidth <= v.clientWidth; });
+  T.log('Oldest open tab: "59+ days" when it was already open when counting began, and it fits', C('Oldest open tab').v === '59+ days' && fits, JSON.stringify(C('Oldest open tab')));
   await T.frame(a).evaluate(() => [...document.querySelectorAll('#metrics .mxcard')].find((c) => c.querySelector('.mxk').textContent === 'Oldest open tab').click()); await sleep(800);
   const act = await T.sw.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].url);
   T.log('…clicking Oldest open tab goes to it', /beta\.html$/.test(act), act);

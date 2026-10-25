@@ -194,6 +194,9 @@
  "mxSee": {
   "message": "Verlas →"
  },
+ "mxGoTo": {
+  "message": "Ir a ella →"
+ },
  "mxkClutter": {
   "message": "Índice de desorden"
  },
@@ -209,26 +212,8 @@
  "clChaos": {
   "message": "Gloriosamente caótico"
  },
- "clHow": {
-  "message": "Cómo se calcula"
- },
- "clPart": {
-  "message": "$1: $2% de las pestañas × $3 = $$4"
- },
- "clWin": {
-  "message": "Ventanas: $1 abiertas, × $2 = $3"
- },
- "clDupes": {
-  "message": "Duplicados"
- },
- "clStale": {
-  "message": "Olvidadas"
- },
- "clUngrouped": {
-  "message": "Fuera de grupos"
- },
- "clNote": {
-  "message": "Solo por diversión: una nota, no un juicio."
+ "clWhat": {
+  "message": "Sube con duplicados, pestañas olvidadas, pestañas sin grupo y ventanas de más."
  },
  "mxkOldest": {
   "message": "Pestaña más antigua"
@@ -239,11 +224,11 @@
  "mxDays_other": {
   "message": "$1 días"
  },
- "mxToday0": {
-  "message": "Abierta hoy"
+ "mxHrs": {
+  "message": "$1 h"
  },
  "mxAtLeast": {
-  "message": "al menos $1"
+  "message": "$1+ días"
  },
  "mxAtLeastSub": {
   "message": "Contando desde el $1"
@@ -255,10 +240,10 @@
   "message": "máximo de hoy: $1 · récord del $2"
  },
  "mxkDay": {
-  "message": "Hoy"
+  "message": "Abiertas hoy"
  },
  "mxDaySub": {
-  "message": "abiertas · $1 cerradas"
+  "message": "$1 cerradas hoy"
  },
  "mxGrowUp": {
   "message": "$1 más que ayer"
