@@ -806,29 +806,38 @@ html.solo .modal-back { background: transparent; }
 .dialog.restore .rcheck .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,209,102,.3); border-top-color: #FFD166; animation: cwspin .8s linear infinite; }
 @media (max-width: 520px) { .dialog.restore .rcard.open { grid-column: auto; } }
 
-/* ---------- the metrics strip (25 Oct): its icon in the toolbar, and a row of cards above the tabs ----------
-   Design system: square cream tiles with the 3px ink pixel border and a stepped ink shadow (the Pro step's tiles);
-   a small mono heading says what each number is; cards that open something lift and turn sun-yellow on hover. */
+/* ---------- the metrics strip (25 Oct): its icon in the toolbar, and a lime board of cards above the tabs ----------
+   The website's look (design system, Yuvsualy): the strip is a piece of lime paper with the 3px ink frame (cut pixel
+   corners) and a hard stepped shadow; on it, cream cards with the same frame and shadow and a dithered band along their
+   bottom edge. Cards that open something are sun-yellow on hover, lift 1px, and press down into their shadow. */
+:root { --dither-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Cg fill='white'%3E%3Crect x='0' y='0' width='4' height='4'/%3E%3Crect x='4' y='4' width='4' height='4'/%3E%3Crect x='12' y='4' width='4' height='4'/%3E%3Crect x='0' y='8' width='12' height='4'/%3E%3Crect x='0' y='12' width='16' height='4'/%3E%3C/g%3E%3C/svg%3E"); }
 .chip.icon { padding: 0 9px; }
 #metrics-btn[aria-pressed="true"] { color: #1B2A4A; background: #FFD166; border-color: #FFD166; }
-.mx { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 16px; margin: 6px 6px 24px 3px; }
-.mxcard { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; min-height: 86px; padding: 9px 12px 10px;
-  background: #FFF8E7; color: #1B2A4A; border: 0; border-radius: 0; text-align: left; font: inherit;
-  box-shadow: 0 -3px 0 #1B2A4A, 0 3px 0 #1B2A4A, -3px 0 0 #1B2A4A, 3px 0 0 #1B2A4A, 5px 6px 0 #1B2A4A; }
-.mxcard .mxk { font: 700 10.5px/1.3 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; color: #1B2A4A; opacity: .7; }
-.mxcard .mxv { font: 800 22px/1.1 ui-monospace, "SF Mono", Menlo, monospace; color: #1B2A4A; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-.mxcard .mxsub { font-size: 11.5px; line-height: 1.3; color: #1B2A4A; opacity: .75; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.mx { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 20px; margin: 10px 14px 34px 6px; padding: 18px 20px 26px;
+  background: #D2FF3C; box-shadow: 0 -3px 0 #1B2A4A, 0 3px 0 #1B2A4A, -3px 0 0 #1B2A4A, 3px 0 0 #1B2A4A, 8px 8px 0 #0d1526; }
+.mx::after { content: ''; position: absolute; inset: auto 0 0 0; height: 12px; pointer-events: none; background: #A8CC1F;
+  -webkit-mask: var(--dither-mask) repeat-x 0 0 / 12px 12px; mask: var(--dither-mask) repeat-x 0 0 / 12px 12px; }
+.mxcard { --face: #FFF8E7; --band: #E8D7AF; position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; min-height: 92px;
+  padding: 10px 12px 16px; background: var(--face); color: #1B2A4A; border: 0; border-radius: 0; text-align: left; font: inherit;
+  box-shadow: 0 -3px 0 #1B2A4A, 0 3px 0 #1B2A4A, -3px 0 0 #1B2A4A, 3px 0 0 #1B2A4A, 6px 6px 0 #1B2A4A; }
+.mxcard::after { content: ''; position: absolute; inset: auto 0 0 0; height: 8px; pointer-events: none; background: var(--band);
+  -webkit-mask: var(--dither-mask) repeat-x 0 0 / 8px 8px; mask: var(--dither-mask) repeat-x 0 0 / 8px 8px; }
+.mxcard .mxk { font: 800 10.5px/1.3 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; color: #1B2A4A; opacity: .72; }
+.mxcard .mxv { font: 800 23px/1.1 ui-monospace, "SF Mono", Menlo, monospace; color: #1B2A4A; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+.mxcard .mxsub { font-size: 11.5px; line-height: 1.3; color: #1B2A4A; opacity: .78; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .mxcard.wait .mxv { font-size: 14px; font-weight: 700; padding: 6px 0 2px; opacity: .55; }
 .mxcard.mxgo { cursor: pointer; transition: transform .08s; }
-.mxcard.mxgo .mxsee { margin-top: auto; padding-top: 4px; font-size: 11.5px; font-weight: 700; color: #1B2A4A; opacity: 0; }
-.mxcard.mxgo:hover, .mxcard.mxgo:focus-visible { background: #FFD166; outline: 0; transform: translate(-1px, -1px); }
+.mxcard.mxgo .mxsee { margin-top: auto; padding-top: 4px; font-size: 11.5px; font-weight: 800; color: #1B2A4A; opacity: 0; }
+.mxcard.mxgo:hover, .mxcard.mxgo:focus-visible { --face: #FFD166; --band: #E08A00; outline: 0; transform: translate(-1px, -1px);
+  box-shadow: 0 -3px 0 #1B2A4A, 0 3px 0 #1B2A4A, -3px 0 0 #1B2A4A, 3px 0 0 #1B2A4A, 7px 7px 0 #1B2A4A; }
 .mxcard.mxgo:hover .mxsee, .mxcard.mxgo:focus-visible .mxsee { opacity: 1; }
-.mxcard.mxgo:active { transform: translate(3px, 4px); box-shadow: 0 -3px 0 #1B2A4A, 0 3px 0 #1B2A4A, -3px 0 0 #1B2A4A, 3px 0 0 #1B2A4A; }
-.mxcard.mxpro { grid-column: span 3; background: #EBFFA6; gap: 6px; }
+.mxcard.mxgo:active { transform: translate(4px, 4px); box-shadow: 0 -3px 0 #1B2A4A, 0 3px 0 #1B2A4A, -3px 0 0 #1B2A4A, 3px 0 0 #1B2A4A; }
+.mxcard.mxpro { --face: #1B2A4A; --band: #3a4b6e; color: #FFF8E7; grid-column: span 3; gap: 6px; }
 .mxcard.mxpro .mxph { display: flex; align-items: center; gap: 8px; }
-.mxcard.mxpro .mxph b { font-size: 16px; }
-.mxcard.mxpro p { margin: 0; font-size: 12.5px; line-height: 1.45; }
-.mxcard.mxpro .lnk { color: #1B2A4A; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; padding: 0; }
+.mxcard.mxpro .mxph b { font-size: 16px; color: #D2FF3C; }
+.mxcard.mxpro p { margin: 0; font-size: 12.5px; line-height: 1.45; color: #FFF8E7; opacity: .9; }
+.mxcard.mxpro .lnk { color: #D2FF3C; font-weight: 800; text-decoration: none; padding: 0; }
+.mxcard.mxpro .lnk:hover { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 760px) { .mxcard.mxpro { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: reduce) { .mxcard.mxgo { transition: none; } }
 /* Sort → Time spent: each card says its site's time this week */
