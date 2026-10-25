@@ -67,6 +67,8 @@ export const KEY = Object.freeze({
   CLOSED_WINS: 'closedwins',  // storage.local: windows that closed, as in lastSession plus { closedAt } (7 days Free, 90 Pro)
   WEEK: 'week',               // storage.local: { 'YYYY-MM-DD': { o, c, s: { host: seconds } } } "Your week" counts, 56 days (lib/week.js)
   WEEK_PEND: 'weekPend',      // storage.session: the same shape, counted since the last write
+  TABSTATS: 'tabstats',       // storage.local: { since, days: { day: { p, n } }, rec: { n, t } } tab counts per day and the record (lib/tabstats.js)
+  SEEN: 'seen',               // storage.local: { normalizedUrl: firstSeenMs } when Tabatha first saw each open page ("oldest open tab")
   WEEK_WROTE: 'weekWrote',    // storage.session: when WEEK was last written
   WEEK_CUR: 'weekCur',        // storage.session: { host, since } the stretch being timed now
   SESSIONS: 'sessions',       // storage.local, Pro only (pro/sessions.js): [{ b, t, name?, wins }] past sessions, newest first
@@ -140,6 +142,10 @@ export const LIMITS = Object.freeze({
   CLOSED_WINS_MAX: 60,          // closed windows kept (and SESSION_MAX_BYTES)
   WEEK_DAYS: 56,                // "Your week" keeps this many days
   WEEK_WRITE_MS: 30000,         // ...written to disk at most this often
+  TABSTATS_DAYS: 56,            // tab counts per day kept this long
+  TABSTATS_WRITE_MS: 30000,     // ...written at most this often (a new peak at once)
+  SEEN_MAX: 5000,               // first-seen times kept for at most this many pages
+  SEEN_EVERY_MS: 5000,          // the open pages' first-seen times are brought up to date at most this often
   WEEK_STRETCH_S: 1800,         // one stretch on a site counts at most this long (the user probably walked away)
   WEEK_MAX_HOSTS: 300,          // sites kept per day (the longest)
   SESSIONS_MAX_BYTES: 1500000,  // Pro's past sessions together stay under this (storage.local holds 10 MB in all: previews 6, groups 2)

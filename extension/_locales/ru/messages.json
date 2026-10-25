@@ -206,6 +206,105 @@
  "mxSee": {
   "message": "Показать →"
  },
+ "mxkClutter": {
+  "message": "Индекс беспорядка"
+ },
+ "clTidy": {
+  "message": "Порядок"
+ },
+ "clLived": {
+  "message": "Обжито"
+ },
+ "clBusy": {
+  "message": "Многовато"
+ },
+ "clChaos": {
+  "message": "Великолепный хаос"
+ },
+ "clHow": {
+  "message": "Как считается"
+ },
+ "clPart": {
+  "message": "$1: $2% вкладок × $3 = $$4"
+ },
+ "clWin": {
+  "message": "Окна: открыто $1, × $2 = $3"
+ },
+ "clDupes": {
+  "message": "Дубликаты"
+ },
+ "clStale": {
+  "message": "Забытые"
+ },
+ "clUngrouped": {
+  "message": "Вне групп"
+ },
+ "clNote": {
+  "message": "Просто для интереса: это оценка, а не приговор."
+ },
+ "mxkOldest": {
+  "message": "Самая старая вкладка"
+ },
+ "mxDays_one": {
+  "message": "$1 день"
+ },
+ "mxDays_few": {
+  "message": "$1 дня"
+ },
+ "mxDays_many": {
+  "message": "$1 дней"
+ },
+ "mxDays_other": {
+  "message": "$1 дня"
+ },
+ "mxToday0": {
+  "message": "Открыта сегодня"
+ },
+ "mxAtLeast": {
+  "message": "не меньше $1"
+ },
+ "mxAtLeastSub": {
+  "message": "Считаю с $1"
+ },
+ "mxkRecord": {
+  "message": "Больше всего вкладок"
+ },
+ "mxRecordSub": {
+  "message": "максимум сегодня: $1 · рекорд $2"
+ },
+ "mxkDay": {
+  "message": "Сегодня"
+ },
+ "mxDaySub": {
+  "message": "открыто · закрыто: $1"
+ },
+ "mxGrowUp": {
+  "message": "на $1 больше, чем вчера"
+ },
+ "mxGrowDown": {
+  "message": "на $1 меньше, чем вчера"
+ },
+ "mxGrowSame": {
+  "message": "как вчера"
+ },
+ "mxkUngrouped": {
+  "message": "Вне групп"
+ },
+ "mxUngroupedSub": {
+  "message": "из $1 открытых"
+ },
+ "mxDupesSites_one": {
+  "message": "лишние копии, на $1 сайте"
+ },
+ "mxDupesSites_few": {
+  "message": "лишние копии, на $1 сайтах"
+ },
+ "mxDupesSites_many": {
+  "message": "лишние копии, на $1 сайтах"
+ },
+ "mxDupesSites_other": {
+  "message": "лишние копии, на $1 сайта"
+ },
  "tsWeek": {
   "message": "$1 за неделю"
  },

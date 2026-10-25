@@ -194,6 +194,93 @@
  "mxSee": {
   "message": "See them →"
  },
+ "mxkClutter": {
+  "message": "Clutter score"
+ },
+ "clTidy": {
+  "message": "Tidy"
+ },
+ "clLived": {
+  "message": "Lived-in"
+ },
+ "clBusy": {
+  "message": "Busy"
+ },
+ "clChaos": {
+  "message": "Gloriously chaotic"
+ },
+ "clHow": {
+  "message": "How it’s worked out"
+ },
+ "clPart": {
+  "message": "$1: $2% of tabs × $3 = $$4"
+ },
+ "clWin": {
+  "message": "Windows: $1 open, × $2 = $3"
+ },
+ "clDupes": {
+  "message": "Duplicates"
+ },
+ "clStale": {
+  "message": "Forgotten"
+ },
+ "clUngrouped": {
+  "message": "Not in a group"
+ },
+ "clNote": {
+  "message": "Just for fun: a score, not a judgement."
+ },
+ "mxkOldest": {
+  "message": "Oldest open tab"
+ },
+ "mxDays_one": {
+  "message": "$1 day"
+ },
+ "mxDays_other": {
+  "message": "$1 days"
+ },
+ "mxToday0": {
+  "message": "Opened today"
+ },
+ "mxAtLeast": {
+  "message": "at least $1"
+ },
+ "mxAtLeastSub": {
+  "message": "Counting since $1"
+ },
+ "mxkRecord": {
+  "message": "Most tabs at once"
+ },
+ "mxRecordSub": {
+  "message": "today’s high: $1 · record set $2"
+ },
+ "mxkDay": {
+  "message": "Today"
+ },
+ "mxDaySub": {
+  "message": "opened · $1 closed"
+ },
+ "mxGrowUp": {
+  "message": "$1 more than yesterday"
+ },
+ "mxGrowDown": {
+  "message": "$1 fewer than yesterday"
+ },
+ "mxGrowSame": {
+  "message": "same as yesterday"
+ },
+ "mxkUngrouped": {
+  "message": "Not in a group"
+ },
+ "mxUngroupedSub": {
+  "message": "of $1 open tabs"
+ },
+ "mxDupesSites_one": {
+  "message": "extra copies, on $1 site"
+ },
+ "mxDupesSites_other": {
+  "message": "extra copies, across $1 sites"
+ },
  "tsWeek": {
   "message": "$1 this week"
  },

@@ -35,6 +35,7 @@ import { snapshotOf, getLastSession, setLastSession, getPrevSession, rotateSessi
 import { restoreWindows } from './lib/restore.js';
 import { hostOf, track, bump, flushWeek } from './lib/week.js';
 import { peekRows, PALETTE } from './lib/ybit.js';
+import { noteCount, noteSeen } from './lib/tabstats.js';
 
 // With use_dynamic_url this is a per-session random origin, so pages can't
 // probe for the extension's permanent id.
@@ -66,10 +67,27 @@ function updateBadge() {
   clearTimeout(badgeTimer);
   badgeTimer = setTimeout(async () => {
     try {
-      const n = (await chrome.tabs.query({ windowType: 'normal' })).length;
+      const tabs = await chrome.tabs.query({ windowType: 'normal' });
+      const n = tabs.length;
       await chrome.action.setBadgeText({ text: n > 999 ? '999+' : String(n) });
+      noteCount(tabs.filter((x) => !x.incognito).length).catch(() => {}); // the metrics strip's record and growth (lib/tabstats.js)
+      queueSeen();
     } catch {}
   }, 300);
+}
+// When Tabatha first saw each open page ("oldest open tab"): brought up to date a few seconds after tabs change. Pages no
+// longer open are dropped, but not in the first minute after Chrome starts (it may still be putting tabs back).
+let seenTimer = null;
+function queueSeen() {
+  if (seenTimer) return;
+  seenTimer = setTimeout(async () => {
+    seenTimer = null;
+    try {
+      const tabs = (await chrome.tabs.query({ windowType: 'normal' })).filter((x) => !x.incognito);
+      const boot = (await chrome.storage.session.get(KEY.BOOT_AT))[KEY.BOOT_AT] || 0;
+      await noteSeen(tabs.map((x) => x.url || x.pendingUrl || '').filter((u) => /^(https?|file):/.test(u)), { prune: Date.now() - boot > LIMITS.CLEANUP_BOOT_DELAY_MS });
+    } catch {}
+  }, LIMITS.SEEN_EVERY_MS);
 }
 Promise.resolve().then(() => chrome.action.setBadgeBackgroundColor({ color: '#1B2A4A' })).catch(() => {});
 Promise.resolve().then(() => chrome.action.setBadgeTextColor({ color: '#D2FF3C' })).catch(() => {});
@@ -186,6 +204,7 @@ async function dupeAnswer(msg, sender) {
 chrome.tabs.onCreated.addListener((tab) => { rememberTab(tab).catch(() => {}); quietAt = Date.now(); updateBadge(); });
 
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
+  if (info.url) queueSeen();
   if (info.url || info.title || info.favIconUrl) rememberTab(tab).catch(() => {});
   // Chrome unloaded (or reloaded) this tab while we were running: that's a real "Sleeping" tab.
   if (typeof info.discarded === 'boolean') markDiscarded(tabId, info.discarded).catch(() => {});

@@ -194,6 +194,93 @@
  "mxSee": {
   "message": "Verlas →"
  },
+ "mxkClutter": {
+  "message": "Índice de desorden"
+ },
+ "clTidy": {
+  "message": "Ordenado"
+ },
+ "clLived": {
+  "message": "Con vida"
+ },
+ "clBusy": {
+  "message": "Ajetreado"
+ },
+ "clChaos": {
+  "message": "Gloriosamente caótico"
+ },
+ "clHow": {
+  "message": "Cómo se calcula"
+ },
+ "clPart": {
+  "message": "$1: $2% de las pestañas × $3 = $$4"
+ },
+ "clWin": {
+  "message": "Ventanas: $1 abiertas, × $2 = $3"
+ },
+ "clDupes": {
+  "message": "Duplicados"
+ },
+ "clStale": {
+  "message": "Olvidadas"
+ },
+ "clUngrouped": {
+  "message": "Fuera de grupos"
+ },
+ "clNote": {
+  "message": "Solo por diversión: una nota, no un juicio."
+ },
+ "mxkOldest": {
+  "message": "Pestaña más antigua"
+ },
+ "mxDays_one": {
+  "message": "$1 día"
+ },
+ "mxDays_other": {
+  "message": "$1 días"
+ },
+ "mxToday0": {
+  "message": "Abierta hoy"
+ },
+ "mxAtLeast": {
+  "message": "al menos $1"
+ },
+ "mxAtLeastSub": {
+  "message": "Contando desde el $1"
+ },
+ "mxkRecord": {
+  "message": "Más pestañas a la vez"
+ },
+ "mxRecordSub": {
+  "message": "máximo de hoy: $1 · récord del $2"
+ },
+ "mxkDay": {
+  "message": "Hoy"
+ },
+ "mxDaySub": {
+  "message": "abiertas · $1 cerradas"
+ },
+ "mxGrowUp": {
+  "message": "$1 más que ayer"
+ },
+ "mxGrowDown": {
+  "message": "$1 menos que ayer"
+ },
+ "mxGrowSame": {
+  "message": "igual que ayer"
+ },
+ "mxkUngrouped": {
+  "message": "Fuera de grupos"
+ },
+ "mxUngroupedSub": {
+  "message": "de $1 abiertas"
+ },
+ "mxDupesSites_one": {
+  "message": "copias de más, en $1 sitio"
+ },
+ "mxDupesSites_other": {
+  "message": "copias de más, en $1 sitios"
+ },
  "tsWeek": {
   "message": "$1 esta semana"
  },

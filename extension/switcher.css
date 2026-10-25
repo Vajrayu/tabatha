@@ -811,13 +811,13 @@ html.solo .modal-back { background: transparent; }
    a small mono heading says what each number is; cards that open something lift and turn sun-yellow on hover. */
 .chip.icon { padding: 0 9px; }
 #metrics-btn[aria-pressed="true"] { color: #1B2A4A; background: #FFD166; border-color: #FFD166; }
-.mx { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px 18px; margin: 6px 6px 26px 3px; }
-.mxcard { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; min-height: 104px; padding: 11px 13px 12px;
+.mx { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 16px; margin: 6px 6px 24px 3px; }
+.mxcard { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; min-height: 86px; padding: 9px 12px 10px;
   background: #FFF8E7; color: #1B2A4A; border: 0; border-radius: 0; text-align: left; font: inherit;
   box-shadow: 0 -3px 0 #1B2A4A, 0 3px 0 #1B2A4A, -3px 0 0 #1B2A4A, 3px 0 0 #1B2A4A, 5px 6px 0 #1B2A4A; }
 .mxcard .mxk { font: 700 10.5px/1.3 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; color: #1B2A4A; opacity: .7; }
-.mxcard .mxv { font: 800 26px/1.1 ui-monospace, "SF Mono", Menlo, monospace; color: #1B2A4A; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-.mxcard .mxsub { font-size: 12px; line-height: 1.35; color: #1B2A4A; opacity: .75; max-width: 100%; }
+.mxcard .mxv { font: 800 22px/1.1 ui-monospace, "SF Mono", Menlo, monospace; color: #1B2A4A; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.mxcard .mxsub { font-size: 11.5px; line-height: 1.3; color: #1B2A4A; opacity: .75; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .mxcard.wait .mxv { font-size: 14px; font-weight: 700; padding: 6px 0 2px; opacity: .55; }
 .mxcard.mxgo { cursor: pointer; transition: transform .08s; }
 .mxcard.mxgo .mxsee { margin-top: auto; padding-top: 4px; font-size: 11.5px; font-weight: 700; color: #1B2A4A; opacity: 0; }
@@ -839,3 +839,8 @@ html.solo .modal-back { background: transparent; }
 .closedmore:hover, .closedmore:focus-visible { border-color: #FFD166; color: var(--fg); outline: 0; }
 .closedmore[hidden], .closedend[hidden] { display: none; }
 .closedend { margin: 10px 0 0; text-align: center; font-size: 12.5px; color: var(--fg-3); }
+/* The clutter score's sum (25 Oct) */
+.pop.clhow { width: 290px; }
+.pop.clhow h4 { margin: 0 0 8px; }
+.pop.clhow p { margin: 0 0 4px; font-size: 12.5px; color: var(--fg-2); font-variant-numeric: tabular-nums; }
+.pop.clhow .clsum { margin-top: 6px; font-weight: 800; color: var(--fg); }
