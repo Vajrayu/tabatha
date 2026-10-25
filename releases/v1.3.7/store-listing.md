@@ -8,6 +8,8 @@ The source text for the listing. `DASHBOARD-FILL-IN.md` (this folder) says where
 
 Only what changed is listed; the old wording is quoted so nothing is lost. The full 1.3.2 listing is in `../v1.3.2/store-listing.md`.
 
+- **25 Oct (before submitting 1.3.7), all three languages:** WHAT YOU GET: "Recently closed" adds "Show more"; two new bullets after "Bring back your windows" (Filters with pinned tabs first; Your numbers, the chart icon); the Pro bullet lists what Pro adds now (history in search, more filters, choosing what to bring back, the numbers). PRIVATE BY DESIGN: a Chrome history line (optional, Pro). FAQ "Is there a paid version?" updated. "click a window chip" → "click a window in the list on the left" (the chips went in 1.3.3). Before: the Pro bullet ended "adds a longer memory: closed tabs and windows for 90 days, and earlier sessions."; the FAQ said "adds a longer memory for closed tabs and windows".
+
 **1.3.7** (22 Oct 2026, update). Name, summary: unchanged.
 - **Description, all three languages:** three new bullets in WHAT YOU GET, after "Recently closed" (the double tap, searching the web, bringing windows back after a restart); the "Free, with a small Buy Me a Coffee button" bullet became two (everything above stays free; an optional one-time Pro adds a longer memory; the coffee button); one new PRIVATE BY DESIGN bullet (open windows written down on the computer, a simple count of tabs and time per site for 8 weeks, never uploaded); "No accounts" became "No account needed (Pro uses one on the website)" and "the Pro waitlist" became "Pro" in the list of buttons; the FAQ answer "Is there a paid version?" now says what Pro is. The website address is viewtabatha.com. Before:
   - en: `• Free, with a small Buy Me a Coffee button in the corner if you want to say thanks.` / `- Is there a paid version? No. Tabatha is free. A Pro version with extras for heavy tab users is being considered: the button in the corner adds you to the waitlist.` / `• No accounts, no analytics, no tracking, no ads. … Its buttons (Help, Feedback, the Pro waitlist, Buy Me a Coffee) …`
@@ -55,11 +57,13 @@ WHAT YOU GET
 • Close duplicates: one click closes pages you have open twice, keeping one of each.
 • Sort your way: most recently used (like Alt+Tab), newest, oldest, A–Z, or by site, with each site in its own section. Collapse any section with a click.
 • Stars: star a page to find it with the Starred filter, even after you close it.
-• All your windows: tabs from every Chrome window in one view, each labelled with its site and window. Press Alt+W (or click a window chip) to narrow it to one window.
-• Recently closed: reopen tabs and windows you closed in the last few hours, with a preview of what they looked like. Search reaches back 7 days, further than Chrome's own list.
+• All your windows: tabs from every Chrome window in one view, each labelled with its site and window. Press Alt+W (or click a window in the list on the left) to narrow it to one window.
+• Recently closed: reopen tabs and windows you closed in the last few hours, with a preview of what they looked like. Search reaches back 7 days, further than Chrome's own list. "Show more" goes further back.
 • Back in a blink: tap Alt+Q twice, fast, and you jump straight back to the tab you were just on.
 • Search the web: nothing matches? Press Enter to search with your own Chrome search engine, or type an address to open it.
 • Bring back your windows: if Chrome starts without the windows you had, Tabatha offers to bring them back, tab for tab and asleep so nothing loads at once. Windows you close are listed on the left.
+• Filters: one click shows the tabs you haven't used in a week, ready to close or put to sleep. Pinned tabs come first.
+• Your numbers: the chart icon in the toolbar shows how many tabs and windows you have open.
 • Side panel: saved tab groups and your Chrome bookmarks, side by side with your tabs. Drag a tab onto a bookmark folder, rename or move bookmarks, or open one and take it out of your bookmarks.
 • Tab groups (optional): your Chrome tab groups appear as sections, with their names and colours. Close a group, or its whole window, and Tabatha keeps it in the side panel until you remove it; one click brings it back as a real tab group. Turn it on from the toolbar: Chrome then asks for one extra permission.
 • Capture previews: Chrome only lets extensions screenshot the tab on screen, so a tab you haven't looked at has no preview yet. Capture one from its card, or click "Capture" in the toolbar to flip through the rest for a few seconds and come back where you were.
@@ -69,7 +73,7 @@ WHAT YOU GET
 • In English, Russian and Spanish, following your browser's language.
 • A short tour the first time you open Tabatha, and a "How it works" button whenever you want it again.
 • Help when you need it: the manual, answers and a feedback form at https://viewtabatha.com (links in the switcher's footer).
-• Free for everything above, and what is free stays free. An optional Tabatha Pro (one-time purchase, from the website) adds a longer memory: closed tabs and windows for 90 days, and earlier sessions.
+• Free for everything above, and what is free stays free. An optional Tabatha Pro (one-time purchase, from the website) adds a longer memory (closed tabs and windows for 90 days, earlier sessions, and if you want, your Chrome history in search), more filters, choosing which windows and tabs to bring back, and your numbers: time per site, tabs opened today and this week, forgotten tabs, duplicates and a playful clutter score, all counted on your computer.
 • A small Buy Me a Coffee button in the corner if you want to say thanks.
 • Works everywhere: on pages extensions can't draw on (New Tab, Chrome settings, the Web Store) Tabatha opens in its own small window instead.
 
@@ -94,6 +98,7 @@ PRIVATE BY DESIGN
 • Saved tab groups and starred pages also stay on your computer, until you remove them.
 • The windows you have open are written down on your computer (never uploaded) so Tabatha can offer them back after a restart. A simple count of tabs opened and closed, and of time per site, is kept there too, for the last 8 weeks.
 • Bookmarks (optional) stay in Chrome: Tabatha shows and changes them when you ask, and keeps no copy.
+• Chrome history (optional, Pro): searched only if you turn it on in Settings. Tabatha keeps no copy and never changes it.
 • Old previews and entries are deleted automatically, and uninstalling Tabatha removes them.
 • No account needed (Pro uses one on the website), no analytics, no tracking, no ads. The extension is blocked from making any network requests at all. Its buttons (Help, Feedback, Pro, Buy Me a Coffee) simply open a web page in a new tab when you click them, and nothing is sent unless you choose to send it there.
 • Tabatha does not run in Incognito windows.
@@ -105,7 +110,7 @@ QUESTIONS
 - Does Tabatha send my tabs or screenshots anywhere? No. Everything stays on your computer, and the extension is blocked from making network requests.
 - Why does a tab have no preview? Chrome only lets extensions screenshot the tab that is on screen, so a tab gets its preview the first time you look at it. Capture one from its card, or use "Capture" in the toolbar for the rest. If no tab ever gets one, check chrome://extensions > Tabatha > Site access is "On all sites"; Tabatha tells you if it isn't.
 - Why are tab groups and bookmarks separate permissions? They are optional, so Tabatha works fully without them. Chrome only asks when you turn them on.
-- Is there a paid version? Tabatha is free, and everything it does today stays free. An optional Pro (one-time purchase) adds a longer memory for closed tabs and windows; the Pro button in the corner tells you more.
+- Is there a paid version? Tabatha is free, and everything it does today stays free. An optional Pro (one-time purchase) adds a longer memory, more filters and your browsing numbers, all kept on your computer; the Pro button in the corner tells you more.
 - How do I change the Alt+Q shortcut? Open chrome://extensions/shortcuts.
 - Does it work on a Mac? Yes. Alt is the Option key.
 
@@ -132,12 +137,14 @@ Chrome сообщит, что Tabatha может «читать и изменя�
 • Дубликаты: один клик закрывает страницы, открытые дважды, оставляя по одной.
 • Сортировка: по недавнему использованию (как Alt+Tab), новые, старые, А–Я или по сайтам — каждый сайт в своём разделе. Любой раздел сворачивается одним кликом.
 • Избранное: отметьте страницу звёздочкой, чтобы найти её через фильтр «Избранное», даже после закрытия.
-• Все окна: вкладки из всех окон Chrome на одном экране. Alt+W (или кнопка окна) оставляет одно окно.
-• Недавно закрытые: возвращайте вкладки и окна, закрытые за последние часы, с превью. Поиск охватывает 7 дней — больше, чем собственный список Chrome.
+• Все окна: вкладки из всех окон Chrome на одном экране. Alt+W (или клик по окну в списке слева) оставляет одно окно.
+• Недавно закрытые: возвращайте вкладки и окна, закрытые за последние часы, с превью. Поиск охватывает 7 дней — больше, чем собственный список Chrome. «Показать ещё» уходит дальше в прошлое.
 • Боковая панель: сохранённые группы вкладок и закладки Chrome рядом с вкладками. Перетащите вкладку в папку закладок, переименуйте или переместите закладку, откройте её и уберите из закладок.
 • Назад в мгновение: дважды быстро нажмите Alt+Q — и вы сразу на вкладке, где были до этого.
 • Поиск в интернете: ничего не нашлось? Enter ищет через вашу поисковую систему Chrome, а адрес откроется сразу.
 • Вернуть окна: если Chrome запустился без ваших окон, Tabatha предложит вернуть их — вкладка в вкладку, спящими, чтобы ничего не загружалось разом. Закрытые окна — в списке слева.
+• Фильтры: один клик показывает вкладки, которыми вы не пользовались неделю, чтобы закрыть их или усыпить. Закреплённые вкладки идут первыми.
+• Ваши цифры: значок графика на панели показывает, сколько вкладок и окон открыто.
 • Группы вкладок (по желанию): группы Chrome становятся разделами с их названиями и цветами. Закройте группу или всё окно — Tabatha сохранит её в боковой панели, пока вы её не удалите; один клик вернёт настоящую группу. Включается в панели инструментов: Chrome попросит одно дополнительное разрешение.
 • Превью: Chrome разрешает расширениям снимать только видимую вкладку, поэтому у непросмотренной вкладки превью ещё нет. Снимите его с карточки или нажмите «Снять» на панели — Tabatha за несколько секунд пролистает остальные и вернёт вас обратно.
 • Быстрая уборка: Delete (Cmd+Backspace на Mac) или клик средней кнопкой закрывает вкладки прямо из переключателя.
@@ -146,7 +153,7 @@ Chrome сообщит, что Tabatha может «читать и изменя�
 • На русском, английском и испанском — по языку браузера.
 • Короткий тур при первом запуске и кнопка «Как это работает», когда захотите повторить.
 • Помощь: руководство, ответы и форма обратной связи на https://viewtabatha.com (ссылки внизу переключателя).
-• Всё перечисленное бесплатно и останется бесплатным. Необязательный Tabatha Pro (разовая покупка на сайте) добавляет долгую память: закрытые вкладки и окна за 90 дней и прошлые сеансы.
+• Всё перечисленное бесплатно и останется бесплатным. Необязательный Tabatha Pro (разовая покупка на сайте) добавляет долгую память (закрытые вкладки и окна за 90 дней, прошлые сеансы и, по желанию, историю Chrome в поиске), больше фильтров, выбор окон и вкладок для возврата и ваши цифры: время на сайтах, вкладки, открытые сегодня и за неделю, забытые вкладки, дубликаты и шуточный индекс беспорядка. Всё считается на вашем компьютере.
 • В углу есть небольшая кнопка «Угостить кофе», если захотите сказать спасибо.
 • Работает везде: на страницах, где расширениям нельзя рисовать (новая вкладка, настройки Chrome, Web Store), Tabatha открывается в своём маленьком окне.
 
@@ -171,6 +178,7 @@ Ctrl+F: перейти к поиску
 • Сохранённые группы и избранное тоже остаются на компьютере, пока вы их не удалите.
 • Открытые окна записываются на вашем компьютере (никуда не загружаются), чтобы Tabatha могла предложить их после перезапуска. Простой счёт открытых и закрытых вкладок и времени на сайтах хранится там же за последние 8 недель.
 • Закладки (по желанию) остаются в Chrome: Tabatha показывает и меняет их по вашей просьбе и не хранит копий.
+• История Chrome (по желанию, Pro): ищется, только если вы включите это в настройках. Tabatha не хранит копию и ничего в ней не меняет.
 • Старые превью и записи удаляются автоматически, а при удалении Tabatha удаляется всё.
 • Без аккаунта (для Pro он нужен на сайте), без аналитики, слежки и рекламы. Расширению запрещено делать какие-либо сетевые запросы. Его кнопки (Помощь, Отзыв, Pro, кофе) просто открывают страницу в новой вкладке, и ничего не отправляется, пока вы сами этого не решите.
 • Tabatha не работает в окнах инкогнито.
@@ -182,7 +190,7 @@ Chrome позволяет сделать скриншот вкладки и по
 - Отправляет ли Tabatha мои вкладки или скриншоты? Нет. Всё остаётся на компьютере, а сетевые запросы расширению запрещены.
 - Почему у вкладки нет превью? Chrome разрешает снимать только видимую вкладку, поэтому превью появляется, когда вы впервые на неё посмотрите. Снимите его с карточки или нажмите «Снять» на панели. Если превью не появляется ни у одной вкладки, проверьте chrome://extensions > Tabatha > «Доступ к сайтам» — «На всех сайтах»; Tabatha подскажет, если это не так.
 - Почему группы вкладок и закладки — отдельные разрешения? Они необязательны, Tabatha полностью работает и без них. Chrome спросит только тогда, когда вы их включите.
-- Есть ли платная версия? Tabatha бесплатна, и всё, что она умеет сейчас, останется бесплатным. Необязательный Pro (разовая покупка) добавляет долгую память для закрытых вкладок и окон; кнопка Pro в углу расскажет подробнее.
+- Есть ли платная версия? Tabatha бесплатна, и всё, что она умеет сейчас, останется бесплатным. Необязательный Pro (разовая покупка) добавляет долгую память, больше фильтров и ваши цифры; всё хранится на вашем компьютере. Кнопка Pro в углу расскажет подробнее.
 - Как изменить Alt+Q? Откройте chrome://extensions/shortcuts.
 - Работает ли на Mac? Да. Alt — это Option.
 
@@ -210,11 +218,13 @@ QUÉ OBTIENES
 • Ordena a tu manera: por uso reciente (como Alt+Tab), más nuevas, más antiguas, A–Z o por sitio, cada sitio en su sección. Contrae cualquier sección con un clic.
 • Destacadas: destaca una página para encontrarla con el filtro Destacadas, incluso después de cerrarla.
 • Todas tus ventanas: pestañas de todas las ventanas de Chrome en una sola vista. Alt+W (o un clic en una ventana) deja solo una.
-• Cerradas recientemente: recupera pestañas y ventanas cerradas en las últimas horas, con su vista previa. La búsqueda llega a 7 días, más que la lista de Chrome.
+• Cerradas recientemente: recupera pestañas y ventanas cerradas en las últimas horas, con su vista previa. La búsqueda llega a 7 días, más que la lista de Chrome. «Mostrar más» llega más atrás.
 • Panel lateral: grupos guardados y tus marcadores de Chrome, junto a tus pestañas. Arrastra una pestaña a una carpeta, cambia el nombre o mueve marcadores, o abre uno y quítalo de tus marcadores.
 • De vuelta en un parpadeo: pulsa Alt+Q dos veces, rápido, y vuelves a la pestaña donde estabas.
 • Busca en la web: ¿nada coincide? Enter busca con tu buscador de Chrome, y una dirección se abre directamente.
 • Recupera tus ventanas: si Chrome arranca sin las ventanas que tenías, Tabatha ofrece traerlas de vuelta, pestaña por pestaña y dormidas para que nada cargue a la vez. Las ventanas que cierras aparecen a la izquierda.
+• Filtros: un clic muestra las pestañas que no usas desde hace una semana, listas para cerrar o dormir. Las fijadas van primero.
+• Tus números: el icono de gráfico de la barra muestra cuántas pestañas y ventanas tienes abiertas.
 • Grupos de pestañas (opcional): tus grupos de Chrome aparecen como secciones, con su nombre y color. Cierra un grupo, o su ventana entera, y Tabatha lo guarda en el panel lateral hasta que lo quites; un clic lo recupera como grupo real. Se activa desde la barra de herramientas: Chrome pedirá un permiso más.
 • Vistas previas: Chrome solo deja a las extensiones capturar la pestaña visible, así que una pestaña que no has mirado aún no tiene vista previa. Captúrala desde su tarjeta, o pulsa «Capturar» en la barra para recorrer el resto en unos segundos y volver a donde estabas.
 • Ordena rápido: Supr (Cmd+Retroceso en Mac) o clic central cierra pestañas desde el cambiador.
@@ -223,7 +233,7 @@ QUÉ OBTIENES
 • En español, inglés y ruso, según el idioma de tu navegador.
 • Un recorrido breve la primera vez y un botón «Cómo funciona» cuando quieras repetirlo.
 • Ayuda cuando la necesites: el manual, respuestas y un formulario de comentarios en https://viewtabatha.com (enlaces al pie del cambiador).
-• Gratis todo lo anterior, y lo gratis seguirá siendo gratis. Un Tabatha Pro opcional (pago único, en el sitio web) añade más memoria: pestañas y ventanas cerradas durante 90 días y sesiones anteriores.
+• Gratis todo lo anterior, y lo gratis seguirá siendo gratis. Un Tabatha Pro opcional (pago único, en el sitio web) añade más memoria (pestañas y ventanas cerradas durante 90 días, sesiones anteriores y, si quieres, tu historial de Chrome en la búsqueda), más filtros, elegir qué ventanas y pestañas recuperar, y tus números: tiempo por sitio, pestañas abiertas hoy y esta semana, pestañas olvidadas, duplicadas y un índice de desorden en broma, todo contado en tu ordenador.
 • Un pequeño botón «Invítame a un café» en la esquina si quieres dar las gracias.
 • Funciona en todas partes: en las páginas donde las extensiones no pueden dibujar (Nueva pestaña, ajustes de Chrome, Web Store) Tabatha se abre en su propia ventana pequeña.
 
@@ -248,6 +258,7 @@ PRIVADA POR DISEÑO
 • Las ventanas que tienes abiertas se anotan en tu ordenador (nunca se suben) para que Tabatha pueda ofrecértelas tras un reinicio. Un simple recuento de pestañas abiertas y cerradas y del tiempo por sitio se guarda también ahí, durante las últimas 8 semanas.
 • Los grupos guardados y las páginas destacadas también se quedan en tu ordenador hasta que los quites.
 • Los marcadores (opcional) se quedan en Chrome: Tabatha los muestra y cambia cuando se lo pides, y no guarda copia.
+• El historial de Chrome (opcional, Pro): solo se busca si lo activas en Ajustes. Tabatha no guarda copia y nunca lo cambia.
 • Las vistas previas y entradas antiguas se borran solas, y al desinstalar Tabatha se elimina todo.
 • Sin cuenta (Pro usa una en el sitio web), sin analítica, sin rastreo, sin anuncios. La extensión tiene prohibido hacer cualquier petición de red. Sus botones (Ayuda, Comentarios, Pro, el café) solo abren una página en una pestaña nueva al pulsarlos, y no se envía nada salvo lo que tú decidas enviar allí.
 • Tabatha no funciona en ventanas de incógnito.
@@ -259,7 +270,7 @@ PREGUNTAS
 - ¿Tabatha envía mis pestañas o capturas a algún sitio? No. Todo se queda en tu ordenador, y la extensión no puede hacer peticiones de red.
 - ¿Por qué una pestaña no tiene vista previa? Chrome solo deja capturar la pestaña visible, así que la vista previa aparece la primera vez que la miras. Captúrala desde su tarjeta o usa «Capturar» en la barra. Si ninguna pestaña la consigue, comprueba en chrome://extensions > Tabatha que «Acceso a sitios» está en «En todos los sitios»; Tabatha te avisa si no.
 - ¿Por qué los grupos y los marcadores son permisos aparte? Son opcionales: Tabatha funciona del todo sin ellos. Chrome solo pregunta cuando los activas.
-- ¿Hay una versión de pago? Tabatha es gratis, y todo lo que hace hoy seguirá siendo gratis. Un Pro opcional (pago único) añade más memoria para pestañas y ventanas cerradas; el botón Pro de la esquina te cuenta más.
+- ¿Hay una versión de pago? Tabatha es gratis, y todo lo que hace hoy seguirá siendo gratis. Un Pro opcional (pago único) añade más memoria, más filtros y tus números, todo guardado en tu ordenador; el botón Pro de la esquina te cuenta más.
 - ¿Cómo cambio el atajo Alt+Q? Abre chrome://extensions/shortcuts.
 - ¿Funciona en Mac? Sí. Alt es la tecla Opción.
 
