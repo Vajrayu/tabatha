@@ -33,6 +33,7 @@ export const FRAME_MSG = Object.freeze({ LAUNCH: 'launch', READY: 'ready', CLOSE
 
 export const KEY = Object.freeze({
   MRU: 'mru',                 // number[] tab ids, most recent first
+  START_RAN: 'startRan',      // storage.session: the browser start was handled (onStartup, or the worker noticed it: background.js)
   BOOT_AT: 'bootAt',          // storage.session: when this browser session started (set on onStartup)
   PREVIEW_CLEAN: 'pvclean',   // storage.local: when preview cleanup last ran
   SLEPT: 'slept',             // storage.session: number[] ids of tabs we saw Chrome discard in this browser session
@@ -137,6 +138,7 @@ export const LIMITS = Object.freeze({
   SESSION_MAX_BYTES: 1000000,   // a snapshot, and the closed-windows log, stay under this (storage.local holds 10 MB in all)
   SESSION_BACK_RATIO: 0.6,      // a window counts as back when this share of its pages is open again
   RESTORE_WAIT_MS: 20000,       // at start-up, how long Chrome gets to put its own windows back before Tabatha offers
+  START_FALLBACK_MS: 4000,      // a fresh storage.session with no onStartup/onInstalled by then: the worker checks for a browser start itself
   RESTORE_ANSWER_MS: 60000,     // the restore card closes after this long even if the worker never answers
   RESTORE_STABLE_MS: 2500,      // ...but it stops waiting once no new tab has appeared for this long (Chrome isn't restoring, or is done)
   SNAP_HOLD_MS: 120000,         // the snapshot waits at most this long for the start-up check (focus wait + RESTORE_WAIT_MS + room)

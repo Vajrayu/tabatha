@@ -476,7 +476,27 @@ async function setup({ fresh = false } = {}) {
   queueSnapshot(); // held at start-up until Chrome has put the last session back
 }
 
-chrome.runtime.onStartup.addListener(async () => {
+chrome.runtime.onStartup.addListener(() => browserStarted('onStartup'));
+// Chrome doesn't always say it started: after a crash or a forced quit (when it shows its own "Restore pages?" bubble)
+// Tabatha's restore card never came (the owner, 25 Oct). So a worker that finds storage.session empty (it is cleared only
+// when Chrome starts, or when Tabatha is reloaded, updated or switched back on) and no onStartup/onInstalled within a few
+// seconds checks for itself: windows written down last time and not open now → the same start-up as onStartup.
+let startHandled = false, installedNow = false;
+chrome.storage.session.get(KEY.START_RAN).then((o) => {
+  if (o[KEY.START_RAN]) return;
+  setTimeout(async () => {
+    if (startHandled || installedNow) return;
+    const tabs = await chrome.tabs.query({ windowType: 'normal' }).catch(() => []);
+    const last = await getLastSession().catch(() => []);
+    if (last.length && missingWindows(last, openKeysOf(tabs)).length) browserStarted('no onStartup');
+    else chrome.storage.session.set({ [KEY.START_RAN]: Date.now() }).catch(() => {});
+  }, LIMITS.START_FALLBACK_MS);
+}).catch(() => {});
+async function browserStarted(how) {
+  if (startHandled) return;
+  startHandled = true;
+  console.info('[Tabatha] browser start (' + how + ')');
+  await chrome.storage.session.set({ [KEY.START_RAN]: Date.now() }).catch(() => {});
   await markBoot().catch(() => {}); // start of a browser session: tab ids and the "slept" list are new
   // The windows written down last time become prevSession before anything of this session is written. Until the
   // start-up check below has seen what Chrome put back, no snapshot is written (a half-restored Chrome would overwrite
@@ -486,7 +506,7 @@ chrome.runtime.onStartup.addListener(async () => {
   await setup();
   // Once Chrome has put the tabs back: offer the windows it didn't, or (Settings) show them all.
   setTimeout(() => startupOpen().catch(() => {}), LIMITS.STARTUP_OPEN_MS);
-});
+}
 
 // The start-up open (1.3.6). After a cold boot Chrome often starts without focus (the user is elsewhere): a switcher
 // opened then never got focus, never closed, and answered every Alt+Q from behind other windows. So it opens only
@@ -568,6 +588,7 @@ chrome.windows.onFocusChanged.addListener(async (windowId) => {
   } catch {}
 });
 chrome.runtime.onInstalled.addListener(async (details) => {
+  if (details.reason === 'install' || details.reason === 'update') { installedNow = true; chrome.storage.session.set({ [KEY.START_RAN]: Date.now() }).catch(() => {}); }
   await setup({ fresh: true });
   if (details.reason === 'install') {
     await updateOnboard({ at: Date.now(), flyout: false, tour: false, step: '', wel: false }).catch(() => {});

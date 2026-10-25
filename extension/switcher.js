@@ -1310,7 +1310,7 @@ function webNothing() { return state.entries.length === 0; }
 function renderWebStrip() {
   const q = state.query.trim();
   const strip = $('webstrip');
-  if (!q) { strip.hidden = true; return; }
+  if (!q) { strip.hidden = true; return roomForStrip(); }
   const addr = looksLikeAddress(q);
   const none = webNothing();
   const text = $('webstrip-text');
@@ -1320,6 +1320,17 @@ function renderWebStrip() {
   $('webstrip-key').textContent = none ? 'Enter' : 'Shift+Enter';
   strip.classList.toggle('sel', none);
   strip.hidden = false;
+  roomForStrip();
+}
+// The strip hangs below the search box: the toolbar moves down by as much while it shows, so it never covers the sort and
+// the other buttons (25 Oct: in the window it hid them during a search). The cards follow (setTop).
+function roomForStrip() {
+  const strip = $('webstrip');
+  el.tools.style.paddingTop = '';
+  // (its resting place, from layout: while it slides in, its on-screen box is still up behind the search box)
+  const over = strip.hidden || !strip.offsetParent ? 0 : Math.ceil(strip.offsetParent.getBoundingClientRect().top + strip.offsetTop + strip.offsetHeight - el.tools.getBoundingClientRect().top);
+  if (over > 0) el.tools.style.paddingTop = (over + 10) + 'px';
+  setTop();
 }
 // Run it: an address opens in a tab, anything else goes to the user's own Chrome search engine. Next to the
 // current tab, or in it when it is empty (a New Tab page or a blank page).

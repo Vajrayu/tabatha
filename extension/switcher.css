@@ -601,6 +601,8 @@ html.window .foot { bottom: 16px; }
 .dialog.manual .dots { flex-wrap: wrap; max-width: 70px; }
 .dialog.manual .stepof { font: 700 13px ui-monospace, "SF Mono", Menlo, monospace; color: #1B2A4A; opacity: .7; }
 #acts:has(.acts-btns[hidden]) .grow { display: none; }
+/* Only "Select all N matching tabs" in it: the same room on every side of the button (it was 20px left, 10px right). */
+#acts:has(#acts-n[hidden]):has(.acts-btns[hidden]) { padding: 7px; }
 
 /* A tab being closed: its card shrinks and fades before it goes, so the close is visible. */
 .card.closing { transition: opacity .18s ease-in, transform .18s ease-in; opacity: 0; transform: scale(.92); pointer-events: none; }
