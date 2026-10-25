@@ -1589,6 +1589,18 @@
  "rsWelcome": {
   "message": "С возвращением."
  },
+ "rsChecking": {
+  "message": "Проверяю, какие окна Chrome вернул сам…"
+ },
+ "rsAllBack": {
+  "message": "Chrome вернул все ваши окна."
+ },
+ "rsChooseTabs": {
+  "message": "Выбрать вкладки"
+ },
+ "rsHideTabs": {
+  "message": "Скрыть вкладки"
+ },
  "rsHad": {
   "message": "Когда Chrome закрылся, у вас было: $1, $2."
  },

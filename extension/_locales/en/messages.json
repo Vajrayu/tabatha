@@ -1379,6 +1379,18 @@
  "rsWelcome": {
   "message": "Welcome back."
  },
+ "rsChecking": {
+  "message": "Checking which windows Chrome brought back…"
+ },
+ "rsAllBack": {
+  "message": "Chrome brought all your windows back."
+ },
+ "rsChooseTabs": {
+  "message": "Choose tabs"
+ },
+ "rsHideTabs": {
+  "message": "Hide tabs"
+ },
  "rsHad": {
   "message": "When Chrome closed you had $1 and $2."
  },

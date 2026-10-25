@@ -28,7 +28,7 @@ import { hasGroupsApi, syncGroups, getSavedGroups, removeSavedGroup, reopenGroup
 import { isOwnUrl, normalizeUrl, isWorthReopening, isCapturableUrl, cmpVersion } from './lib/ext.js';
 import { looksLikeAddress, addressUrl, isEmptyTab } from './lib/websearch.js';
 import { pro, planInfo, limits } from './lib/plan.js';
-import { getPrevSession, getClosedWins, removeClosedWins, missingWindows, openKeysOf, isBack, tabCount, winKey, getPastSessions } from './lib/session.js';
+import { getPrevSession, getClosedWins, removeClosedWins, snapshotState, missingWindows, openKeysOf, isBack, tabCount, winKey, getPastSessions } from './lib/session.js';
 import { staleTabs } from './lib/filters.js';
 import { proTag, proLink, priceTag, peekIcon, upgradeBtn, freeNote } from './lib/promo.js';
 import { mentionAllowed, withMention, withPeek, peekDue, stepDue, withStepShown, withQuiet } from './lib/promo-rules.js';
@@ -3130,7 +3130,7 @@ const sessionCount = (wins) => `${tn('rsWins', wins.length)} · ${tn('tabs', tab
 // `source`: an earlier session picked in the list below (Pro): its windows are offered instead of the last session's.
 async function showRestoreCard(source = null) {
   const prev = source ? source.wins : await getPrevSession().catch(() => []);
-  const missing = missingWindows(prev, openKeysOf(state.tabs));
+  let missing = missingWindows(prev, openKeysOf(state.tabs));
   if (!missing.length) { // Chrome brought them back meanwhile; an earlier session whose windows are all open: say so
     if (!source) return finish('cancel');
     return toast(t('rsAllOpen'));
@@ -3139,17 +3139,23 @@ async function showRestoreCard(source = null) {
   const go = h('button', 'btn primary');
   go.type = 'button';
   const later = button(t('rsLater'), 'quiet', () => finish('cancel'));
-  const picker = state.proOn && pro.restore ? pro.restore.picker(missing, { h, t, tn, favicon, rowParts, winKey, onChange: () => updateGo() }) : null;
-  const chosen = () => (picker ? picker.picks() : missing.map((w) => ({ key: winKey(w) })));
+  // One card per window that didn't come back, in a grid (25 Oct: it was a list that ran off the card). Pro can tick
+  // windows and, inside a card, single tabs; Free brings back all of them.
+  const picker = state.proOn && pro.restore ? pro.restore.picker(missing, { h, t, tn, favicon, rowParts, cardParts, winKey, onChange: () => updateGo() }) : null;
+  const grid = h('div', 'rgrid');
+  if (picker) grid.append(...picker.nodes);
+  else for (const w of missing) { const c = h('div', 'rcard'); c.dataset.key = winKey(w); c.append(...cardParts(w)); grid.append(c); }
+  const keysLeft = () => new Set([...grid.querySelectorAll('.rcard')].map((c) => c.dataset.key));
+  const chosen = () => (picker ? picker.picks() : [...keysLeft()].map((key) => ({ key })));
+  const left = () => missing.filter((w) => keysLeft().has(winKey(w)));
   const updateGo = () => {
     const n = chosen().length;
-    go.replaceChildren(tn('rsRestore', n), h('span', 'bmeta', tn('tabs', picker ? picker.tabCount() : tabCount(missing))));
+    go.replaceChildren(tn('rsRestore', n), h('span', 'bmeta', tn('tabs', picker ? picker.tabCount() : tabCount(left()))));
     go.disabled = !n;
   };
   updateGo();
   const rows = h('div', 'rows');
-  if (picker) rows.append(...picker.nodes);
-  else for (const w of missing) { const r = h('div', 'rrow'); r.append(h('span', 'rdot'), ...rowParts(w)); rows.append(r); }
+  rows.append(grid);
   // Free: what Pro would add here, as quiet lines (never a button, never blurred), once a day at most and not while Pro is quiet.
   let showPro = false;
   if (!state.proOn) {
@@ -3202,6 +3208,44 @@ async function showRestoreCard(source = null) {
     setTimeout(() => { asking = false; finish('cancel'); }, 2600);
   });
   showDialog('restore', kids);
+  if (!source) watchRestore({ prev, grid, picker, said, go, later, updateGo });
+}
+// While Chrome is still putting its own windows back (the start-up check holds the snapshot), the card says it is checking
+// and drops the windows that come back. Once Chrome is done: nothing left → "Chrome brought all your windows back." and
+// the card goes; otherwise the card stays as it is.
+async function watchRestore({ prev, grid, picker, said, go, later, updateGo }) {
+  const line = h('p', 'rcheck');
+  line.append(h('span', 'spin'), h('span', '', t('rsChecking')));
+  const until = Date.now() + 25000;
+  let shown = false;
+  for (;;) {
+    if (state.done || !grid.isConnected) return;
+    const held = (await snapshotState().catch(() => 'free')) === 'held';
+    const tabs = await chrome.tabs.query({ windowType: 'normal' }).catch(() => []);
+    const gone = new Set(prev.filter((w) => !missingWindows([w], openKeysOf(tabs)).length).map(winKey));
+    for (const c of [...grid.querySelectorAll('.rcard')]) if (gone.has(c.dataset.key)) { c.remove(); if (picker && picker.drop) picker.drop(c.dataset.key); }
+    updateGo();
+    if (!grid.querySelector('.rcard')) {
+      line.replaceChildren(h('span', '', t('rsAllBack')));
+      if (!line.isConnected) said.after(line);
+      go.disabled = true; later.disabled = true;
+      return void setTimeout(() => finish('cancel'), 1800);
+    }
+    if (!held || Date.now() > until) { line.remove(); return; }
+    if (!shown) { shown = true; said.after(line); }
+    await new Promise((r) => setTimeout(r, 700));
+  }
+}
+// A window's card: its name and tab count, the icons of its sites, the sites by name.
+function cardParts(w) {
+  const sites = new Map();
+  for (const x of w.tabs) { const st = siteOf(x.u); if (!st) continue; if (!sites.has(st)) sites.set(st, { n: 0, u: x.u }); sites.get(st).n++; }
+  const top = [...sites].sort((a, b) => b[1].n - a[1].n);
+  const head = h('div', 'rchead');
+  head.append(h('b', 'rname', winName(w)), h('span', 'rcount', tn('tabs', w.tabs.length)));
+  const icons = h('div', 'ricons');
+  for (const [, x] of top.slice(0, 8)) { const img = h('img'); img.src = favicon(x.u); img.alt = ''; icons.append(img); }
+  return [head, icons, h('div', 'rsites', top.slice(0, 4).map(([st]) => st).join(', '))];
 }
 
 // Runs once per open, after the first render.
@@ -3484,6 +3528,7 @@ function listen() {
   hadFocus = document.hasFocus();
   window.addEventListener('focus', () => { hadFocus = true; altDown = false; onSeen(); });
   window.addEventListener('blur', () => setTimeout(() => {
+    if (CTX.via === 'restore') return; // the restore card is its own window and waits for an answer, wherever the user goes meanwhile
     if (hadFocus && !asking && !document.hasFocus()) finish('blur');
   }, 80));
   watchStale();
@@ -3512,6 +3557,10 @@ function listen() {
       return;
     }
     if (!msg || msg.type !== MSG.CYCLE) return;
+    if (CTX.via === 'restore') { // Alt+Q while the restore card waits for an answer: bring it to the front
+      chrome.windows.getCurrent().then((w) => chrome.windows.update(w.id, { focused: true })).catch(() => {});
+      return void respond({ ok: true });
+    }
     const dir = msg.dir === -1 ? -1 : 1;
     const facts = { hasFocus: document.hasFocus(), hadFocus, ageMs: performance.now() - bootedAt, overlay: CTX.mode === 'overlay', visible: visibleSince > 0, asking };
     const yes = () => { qPress(dir); respond({ ok: true }); };
@@ -3543,6 +3592,7 @@ async function activeInFocusedWindow() {
 // The safety net: while it has never had focus, a copy nobody can see (a hidden window or tab, or an overlay Chrome
 // reports as not visible) for 10 s in a row closes itself. One that is on screen stays: the user may click it.
 function watchStale() {
+  if (CTX.via === 'restore') return; // the restore card waits for its answer (it is a window of its own)
   let hiddenFrom = 0;
   const timer = setInterval(() => {
     if (state.done || hadFocus) return void clearInterval(timer); // once it had focus, the blur rule takes over for good

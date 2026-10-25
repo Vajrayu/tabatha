@@ -717,7 +717,7 @@ html.window .foot { bottom: 16px; }
    mostly opaque background (a hostile page under it must not show through clearly). */
 html.solo #app > :not(#modal):not(#toast) { visibility: hidden; }
 html.solo .modal-back { background: transparent; }
-.dialog.restore { width: min(560px, 100%); max-height: calc(100vh - 40px); overflow: auto; }
+.dialog.restore { width: min(940px, 100%); max-height: calc(100vh - 32px); overflow: auto; }
 .dialog.restore .ryb { line-height: 0; margin-bottom: 8px; }
 .dialog.restore .ryb svg { image-rendering: pixelated; }
 .dialog.restore .rows { display: grid; gap: 6px; margin: 4px 0 12px; }
@@ -783,3 +783,25 @@ html.solo .modal-back { background: transparent; }
 .wins .cwrow .wmore { position: static; flex: none; margin-right: 2px; }
 .wins .cwrow:hover .wmore, .wins .cwrow:focus-within .wmore { opacity: 1; }
 @media (max-width: 1000px) { .wins .cwrow .wmore, .wins .cwgo { display: none; } }
+
+/* ---------- the restore card's grid (25 Oct): one card per window that didn't come back ---------- */
+.dialog.restore .rgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; align-items: start; }
+.dialog.restore .rcard { position: relative; display: grid; gap: 8px; padding: 12px; border-radius: 10px; background: var(--fill); border: 2px solid transparent; min-width: 0; }
+.dialog.restore .rcard.rpick { cursor: pointer; border-color: var(--line); }
+.dialog.restore .rcard.rpick.on { border-color: #FFD166; background: rgba(255,209,102,.07); }
+.dialog.restore .rcard.rpick:hover { background: var(--fill-2); }
+.dialog.restore .rctop { display: grid; gap: 8px; }
+.dialog.restore .rcard .rbox { position: absolute; top: 12px; right: 12px; accent-color: #FFD166; width: 16px; height: 16px; margin: 0; }
+.dialog.restore .rchead { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding-right: 22px; }
+.dialog.restore .rchead .rname { font-size: 14px; font-weight: 700; white-space: nowrap; }
+.dialog.restore .rchead .rcount { color: var(--fg-3); font-size: 12px; white-space: nowrap; }
+.dialog.restore .rcard .ricons { display: flex; flex-wrap: wrap; gap: 4px; min-height: 18px; }
+.dialog.restore .rcard .ricons img { width: 18px; height: 18px; border-radius: 4px; }
+.dialog.restore .rcard .rsites { color: var(--fg-3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dialog.restore .rcard .rexp { justify-self: start; width: auto; height: auto; padding: 3px 8px; font: inherit; font-size: 12px; font-weight: 600; color: var(--fg-2); }
+.dialog.restore .rcard .rexp:hover { color: var(--fg); }
+.dialog.restore .rcard .rtabs { margin: 0; max-height: 220px; }
+.dialog.restore .rcard.open { grid-column: span 2; }
+.dialog.restore .rcheck { display: flex; align-items: center; gap: 10px; margin: -4px 0 10px; color: #FFD166; font-size: 13px; font-weight: 600; }
+.dialog.restore .rcheck .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,209,102,.3); border-top-color: #FFD166; animation: cwspin .8s linear infinite; }
+@media (max-width: 520px) { .dialog.restore .rcard.open { grid-column: auto; } }

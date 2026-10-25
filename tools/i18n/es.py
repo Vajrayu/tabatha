@@ -318,6 +318,7 @@ M = {
  "pcAccount": "Tu cuenta",
  "pcComing": "Lo que viene",
  "rsWelcome": "Bienvenido de nuevo.",
+ "rsChecking": "Comprobando qué ventanas recuperó Chrome…", "rsAllBack": "Chrome recuperó todas tus ventanas.", "rsChooseTabs": "Elegir pestañas", "rsHideTabs": "Ocultar pestañas",
  "rsHad": "Cuando Chrome se cerró tenías $1 y $2.",
  "rsWins_one": "$1 ventana",
  "rsWins_other": "$1 ventanas",

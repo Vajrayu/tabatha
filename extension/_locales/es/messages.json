@@ -1379,6 +1379,18 @@
  "rsWelcome": {
   "message": "Bienvenido de nuevo."
  },
+ "rsChecking": {
+  "message": "Comprobando qué ventanas recuperó Chrome…"
+ },
+ "rsAllBack": {
+  "message": "Chrome recuperó todas tus ventanas."
+ },
+ "rsChooseTabs": {
+  "message": "Elegir pestañas"
+ },
+ "rsHideTabs": {
+  "message": "Ocultar pestañas"
+ },
  "rsHad": {
   "message": "Cuando Chrome se cerró tenías $1 y $2."
  },

@@ -134,6 +134,7 @@ export const LIMITS = Object.freeze({
   SESSION_MAX_BYTES: 1000000,   // a snapshot, and the closed-windows log, stay under this (storage.local holds 10 MB in all)
   SESSION_BACK_RATIO: 0.6,      // a window counts as back when this share of its pages is open again
   RESTORE_WAIT_MS: 20000,       // at start-up, how long Chrome gets to put its own windows back before Tabatha offers
+  RESTORE_STABLE_MS: 2500,      // ...but it stops waiting once no new tab has appeared for this long (Chrome isn't restoring, or is done)
   SNAP_HOLD_MS: 120000,         // the snapshot waits at most this long for the start-up check (focus wait + RESTORE_WAIT_MS + room)
   CLOSED_WINS_MAX: 60,          // closed windows kept (and SESSION_MAX_BYTES)
   WEEK_DAYS: 56,                // "Your week" keeps this many days

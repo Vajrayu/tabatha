@@ -40,7 +40,7 @@ const card = (f) => f.evaluate(() => {
   const go = d.querySelector('.row .btn.primary');
   return {
     text: d.textContent, h3: d.querySelector('h3').textContent, p: d.querySelector('h3 + p').textContent,
-    rows: [...d.querySelectorAll('.rrow')].map((r) => r.querySelector('.rname').textContent),
+    rows: [...d.querySelectorAll('.rcard')].map((r) => r.querySelector('.rname').textContent + ' · ' + r.querySelector('.rcount').textContent),
     go: go && { label: go.firstChild.textContent, meta: go.querySelector('.bmeta').textContent },
     boxes: d.querySelectorAll('input[type=checkbox]').length, pickpro: d.querySelector('.pickpro')?.textContent || '',
     earlier: d.querySelector('.earlier')?.textContent || '', solo: document.documentElement.classList.contains('solo'),
@@ -235,8 +235,10 @@ const win = (T, wid, urls, o = {}) => ({ wid, t: Date.now() - 3600e3, b: 111, k:
   T.log('a second card the same day: the same windows, no Pro lines (once a day)', c && c.rows.length === 2 && !c.pickpro && !c.earlier, JSON.stringify(c));
   if (fr) await fr.evaluate(() => [...document.querySelectorAll('#dialog .row .btn')].find((b) => b.textContent === 'Not now').click());
   await sleep(800);
-  cw = await local(T, 'closedwins');
-  T.log('"Not now" closes; the windows stay in the closed-windows list', !swFrame(T) && cw.filter((x) => x.b === 111).length === 2);
+  const closedNow = !swFrame(T);
+  // (the card opens before Chrome is done: the missing windows are written down once the check settles, a moment later)
+  for (let i = 0; i < 20 && (cw = await local(T, 'closedwins') || []).filter((x) => x.b === 111).length < 2; i++) await sleep(300);
+  T.log('"Not now" closes; the windows stay in the closed-windows list', closedNow && cw.filter((x) => x.b === 111).length === 2, JSON.stringify(cw.map((x) => x.wid)));
 
   // Chrome never got focus: the hold runs out, and the next snapshot settles
   await T.sw.evaluate(async (p) => {
@@ -266,12 +268,12 @@ const win = (T, wid, urls, o = {}) => ({ wid, t: Date.now() - 3600e3, b: 111, k:
   T.log('Pro card: "…Pick what comes back:", a box per window, no Pro lines', c && /6 tabs\. Pick what comes back:$/.test(c.p) && c.boxes === 2 + 2 + 2 && !c.pickpro && !c.earlier, JSON.stringify(c));
   // untick Window 3, open Window 2's tabs and untick t3
   await fr.evaluate(() => {
-    const rows = [...document.querySelectorAll('#dialog .rrow')];
-    rows[1].querySelector('input').click();
+    const rows = [...document.querySelectorAll('#dialog .rcard')];
+    rows[1].querySelector('.rbox').click();
     rows[0].querySelector('.rexp').click();
     [...document.querySelectorAll('#dialog .rtab')].find((l) => /t3/.test(l.textContent)).querySelector('input').click();
   });
-  const g = await fr.evaluate(() => { const b = document.querySelector('#dialog .row .btn.primary'); return { label: b.firstChild.textContent, meta: b.querySelector('.bmeta').textContent, half: document.querySelector('#dialog .rrow input').indeterminate }; });
+  const g = await fr.evaluate(() => { const b = document.querySelector('#dialog .row .btn.primary'); return { label: b.firstChild.textContent, meta: b.querySelector('.bmeta').textContent, half: document.querySelector('#dialog .rcard .rbox').indeterminate }; });
   T.log('…▸ lists a window\'s tabs; unticking changes the button ("Restore 1 window", "1 tab")', g.label === 'Restore 1 window' && g.meta === '1 tab' && g.half === true, JSON.stringify(g));
   const before = new Set(await T.sw.evaluate(async () => (await chrome.windows.getAll()).map((w) => w.id)));
   await fr.evaluate(() => document.querySelector('#dialog .row .btn.primary').click());
@@ -304,5 +306,56 @@ const win = (T, wid, urls, o = {}) => ({ wid, t: Date.now() - 3600e3, b: 111, k:
   T.log('…each window came back once', wa.length === 2 && wa.includes('t3.html') && wa.includes('t1.html'), JSON.stringify(wa));
   const left = await T.frame(a).evaluate(() => ({ rows: document.querySelectorAll('#wins .cwrow').length, busy: document.querySelectorAll('#wins .cwrow.busy').length })).catch(() => null);
   T.log('…and the list then shows only the one still closed', !!left && left.rows === 1 && left.busy === 0, JSON.stringify(left));
+  await T.close();
+}
+
+// ---------- 25 Oct (hand test): the card comes at once, in its own window, and says it is still checking
+// Real timings here (no fastWait): Chrome gets up to 20 s, but Tabatha stops waiting once no new tab has appeared for
+// 2.5 s. Before, nothing showed for the whole wait, and an overlay card vanished when the user went to another tab.
+{
+  const T = await launch(EXT);
+  const [a] = await T.open(['alpha']);
+  await T.skipFirstRun();
+  await stubDiscard(T);
+  const home = { page: a, win: await T.sw.evaluate(async () => (await chrome.windows.getLastFocused()).id) };
+  const cardPage = () => T.ctx.pages().find((p) => !p.isClosed() && p.url().includes('switcher.html'));
+  const shownCard = async (ms = 15000) => { const until = Date.now() + ms; while (Date.now() < until) { const p = cardPage(); if (p && await p.evaluate(() => document.getElementById('dialog').classList.contains('restore')).catch(() => false)) return p; await sleep(150); } return null; };
+  const cardState = (p) => p.evaluate(() => ({ names: [...document.querySelectorAll('#dialog .rcard .rname')].map((x) => x.textContent), check: document.querySelector('#dialog .rcheck')?.textContent || '' })).catch(() => null);
+  const prev = [win(T, 1, ['alpha']), win(T, 2, ['t2', 't3']), win(T, 3, ['t1', 'delta'])];
+
+  let t0 = Date.now();
+  await restart(T, prev, { home });
+  let p = await shownCard();
+  const took = Date.now() - t0;
+  let s = p && await cardState(p);
+  T.log('the card opens in its own window (not over a page), a few seconds after Chrome has focus', !!p && !(await T.isOpen(a)) && took < 9000, `${took} ms`);
+  T.log('…while Chrome may still be restoring it says "Checking which windows Chrome brought back…", Windows 2 and 3 as cards', !!s && /Checking which windows Chrome brought back/.test(s.check) && JSON.stringify(s.names) === '["Window 2","Window 3"]', JSON.stringify(s));
+  await T.sw.evaluate(async (urls) => { await chrome.windows.create({ url: urls, focused: false }); }, [T.url('t1'), T.url('delta')]); // Chrome brings Window 3 back
+  await sleep(2000);
+  s = p && await cardState(p);
+  T.log('…a window Chrome brings back meanwhile drops off the card', !!s && JSON.stringify(s.names) === '["Window 2"]', JSON.stringify(s));
+  await sleep(4500);
+  s = p && await cardState(p);
+  T.log('…once Chrome is done, the "Checking" line goes and the card stays with what is still missing', !!s && s.check === '' && JSON.stringify(s.names) === '["Window 2"]', JSON.stringify(s));
+  await T.sw.evaluate((w) => chrome.windows.update(w, { focused: true }), home.win); await home.page.bringToFront(); await sleep(1200);
+  T.log('…going to another window does not close it (it waits for an answer)', !!cardPage());
+  // (headless Chromium doesn't move window focus for real: what can be checked is that the card answers Alt+Q, which makes
+  // it focus its own window, and that no second switcher opens over the page)
+  const answer = await T.sw.evaluate(() => chrome.runtime.sendMessage({ type: 'tabatha:cycle', dir: 1 }).catch((e) => String(e)));
+  await home.page.keyboard.down('Alt'); await home.page.keyboard.press('KeyQ'); await home.page.keyboard.up('Alt'); await sleep(1200);
+  const switchers = T.ctx.pages().filter((x) => !x.isClosed() && x.url().includes('switcher.html')).length;
+  T.log('…and Alt+Q is answered by the card (it comes to the front) instead of opening a switcher over the page', JSON.stringify(answer) === '{"ok":true}' && switchers === 1 && !(await T.isOpen(a)) && !!cardPage(), JSON.stringify({ answer, switchers }));
+  if (cardPage()) await cardPage().evaluate(() => [...document.querySelectorAll('#dialog .row .btn')].find((b) => b.textContent === 'Not now').click()).catch(() => {});
+  await sleep(800);
+
+  // everything comes back while it checks: it says so and goes
+  const prev2 = [win(T, 11, ['alpha']), win(T, 12, ['t2', 't3'])].map((w) => ({ ...w, b: 222 }));
+  await restart(T, prev2, { home });
+  p = await shownCard();
+  await T.sw.evaluate(async (urls) => { await chrome.windows.create({ url: urls, focused: false }); }, [T.url('t2'), T.url('t3')]);
+  let said = '';
+  for (let i = 0; i < 20 && p && !p.isClosed(); i++) { const x = await cardState(p); if (x && /brought all your windows back/.test(x.check)) { said = x.check; break; } await sleep(200); }
+  await sleep(2500);
+  T.log('if Chrome brings everything back while it checks: "Chrome brought all your windows back.", then the card goes', !!p && said === 'Chrome brought all your windows back.' && !cardPage(), JSON.stringify({ said, open: !!cardPage() }));
   await T.close();
 }

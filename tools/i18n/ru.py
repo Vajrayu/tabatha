@@ -361,6 +361,7 @@ M = {
  "pcAccount": "Ваш аккаунт",
  "pcComing": "Что будет дальше",
  "rsWelcome": "С возвращением.",
+ "rsChecking": "Проверяю, какие окна Chrome вернул сам…", "rsAllBack": "Chrome вернул все ваши окна.", "rsChooseTabs": "Выбрать вкладки", "rsHideTabs": "Скрыть вкладки",
  "rsHad": "Когда Chrome закрылся, у вас было: $1, $2.",
  "rsWins_one": "$1 окно",
  "rsWins_few": "$1 окна",

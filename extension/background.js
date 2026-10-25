@@ -503,20 +503,31 @@ async function startupDecide() {
   const prev = await getPrevSession().catch(() => []);
   const now = prefs.startup && (!prefs.restoreOffer || !prev.length) && !(await openedSinceBoot()); // no card can come: don't wait
   if (now) trigger(1, null, 'startup');
+  // Windows missing at the first look: the restore card opens at once (its own window) and says it is still checking;
+  // windows Chrome brings back meanwhile drop off it by themselves. Before 25 Oct the card came only after the whole
+  // wait, up to 20 s of nothing on screen.
+  let shown = false;
+  if (!now && prefs.restoreOffer && prev.length && !(await openedSinceBoot())) {
+    const tabs = await chrome.tabs.query({ windowType: 'normal' }).catch(() => []);
+    if (missingWindows(prev, openKeysOf(tabs)).length) { shown = true; trigger(1, null, 'restore'); }
+  }
   const missing = await waitForChrome(prev);
   await settleStartup(missing);
-  if (now || await openedSinceBoot()) return;
+  if (now || shown || await openedSinceBoot()) return;
   if (missing.length && prefs.restoreOffer) return trigger(1, null, 'restore');
   if (prefs.startup) trigger(1, null, 'startup');
 }
-// The windows of `prev` that are still not back after Chrome has had RESTORE_WAIT_MS (or [] as soon as all are).
+// The windows of `prev` that are still not back once Chrome is done putting its own windows back: all of them back, or no
+// new tab for RESTORE_STABLE_MS (Chrome isn't restoring, or has finished), or RESTORE_WAIT_MS at most.
 async function waitForChrome(prev) {
-  const until = Date.now() + LIMITS.RESTORE_WAIT_MS;
-  let missing = prev;
+  const start = Date.now();
+  const until = start + LIMITS.RESTORE_WAIT_MS;
+  let missing = prev, seen = -1, stableFrom = start;
   while (prev.length) {
     const tabs = await chrome.tabs.query({ windowType: 'normal' }).catch(() => []);
     missing = missingWindows(prev, openKeysOf(tabs));
-    if (!missing.length || Date.now() >= until) break;
+    if (tabs.length !== seen) { seen = tabs.length; stableFrom = Date.now(); }
+    if (!missing.length || Date.now() >= until || Date.now() - stableFrom >= LIMITS.RESTORE_STABLE_MS) break;
     await new Promise((r) => setTimeout(r, 500));
   }
   return missing;
@@ -792,7 +803,8 @@ async function openSwitcher(dir, fromTab, via = 'key', mine = null, extra = {}) 
   //    can't inject (chrome://, New Tab, Web Store) or the overlay fails.
   //    A site that filtered or covered the overlay before (dark-mode extensions) goes straight to the window:
   //    drawing the overlay first, waiting for Chrome to call it visible and then moving costs a second or two.
-  if (INJECTABLE.test(tab.url || '') && !(await isCovered(originOf(tab.url)))) {
+  // The restore card is its own window: it must not vanish when the user goes to another tab before answering.
+  if (via !== 'restore' && INJECTABLE.test(tab.url || '') && !(await isCovered(originOf(tab.url)))) {
     try {
       const token = await createLaunch({ ...ctx, mode: 'overlay' });
       await setOverlayTab(tab.id);
@@ -811,7 +823,7 @@ async function openSwitcher(dir, fromTab, via = 'key', mine = null, extra = {}) 
       await clearOverlayTab();
     }
   }
-  await openPopupWindow(win, await createLaunch({ ...ctx, mode: 'window' }));
+  await openPopupWindow(win, await createLaunch({ ...ctx, mode: 'window' }), via === 'restore' ? { w: 1000, h: 720 } : undefined);
 }
 
 // Some pages block the overlay's scripts (e.g. a "Content-Security-Policy:
@@ -839,11 +851,11 @@ function disarmWatchdog() {
   watchdog = null;
 }
 
-async function openPopupWindow(win, token) {
+async function openPopupWindow(win, token, max = { w: 1440, h: 900 }) {
   const url = SWITCHER_URL + '?t=' + token;
   const W = win.width || 1280, H = win.height || 800;
-  const w = Math.round(Math.min(1440, W - 40)); // most of the window: room for the panel and several cards a row
-  const h = Math.round(Math.min(900, H - 40));
+  const w = Math.round(Math.min(max.w, W - 40)); // most of the window: room for the panel and several cards a row
+  const h = Math.round(Math.min(max.h, H - 40));
   try {
     await chrome.windows.create({
       url, type: 'popup', focused: true, width: w, height: h,

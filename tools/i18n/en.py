@@ -329,6 +329,7 @@ M = {
  "pcAccount": "Your account",
  "pcComing": "What’s coming",
  "rsWelcome": "Welcome back.",
+ "rsChecking": "Checking which windows Chrome brought back…", "rsAllBack": "Chrome brought all your windows back.", "rsChooseTabs": "Choose tabs", "rsHideTabs": "Hide tabs",
  "rsHad": "When Chrome closed you had $1 and $2.",
  "rsWins_one": "$1 window",
  "rsWins_other": "$1 windows",

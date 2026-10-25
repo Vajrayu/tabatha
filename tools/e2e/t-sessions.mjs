@@ -32,7 +32,7 @@ const card = (f) => f.evaluate(() => {
   const d = document.getElementById('dialog');
   if (document.getElementById('modal').hidden || !d.classList.contains('restore')) return null;
   return {
-    h3: d.querySelector('h3').textContent, p: d.querySelector('h3 + p').textContent, rows: [...d.querySelectorAll('.rrow')].map((r) => r.querySelector('.rname').textContent),
+    h3: d.querySelector('h3').textContent, p: d.querySelector('h3 + p').textContent, rows: [...d.querySelectorAll('.rcard')].map((r) => r.querySelector('.rname').textContent + ' · ' + r.querySelector('.rcount').textContent),
     go: d.querySelector('.row .btn.primary')?.textContent || '', back: [...d.querySelectorAll(':scope > .lnk')].map((x) => x.textContent),
     earlierH: d.querySelector('.earlier h4')?.textContent || '', srows: [...d.querySelectorAll('.earlier .srow')].map((r) => [r.querySelector('b').textContent, r.querySelector('span').textContent]),
     earlierLink: d.querySelector('.earlier .lnk')?.textContent || '', pickpro: d.querySelector('.pickpro')?.textContent || '',
