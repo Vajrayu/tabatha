@@ -316,9 +316,13 @@ async function restoreOnce(asks) {
   const lim = await limits();
   const days = lim.closedDays;
   const proOn = (await planInfo()).pro;
-  const earlier = (await getPastSessions()).flatMap((x) => x.wins);
+  const earlier = proOn ? (await getPastSessions()).flatMap((x) => x.wins) : [];
   const closed = await getClosedWins(days);
-  const pool = new Map([...earlier, ...(await getPrevSession()), ...closed].map((w) => [winKey(w), w]));
+  const prev = await getPrevSession();
+  // Free brings back at most lim.restoreWins windows from each list, the same ones the switcher offers: the first of the
+  // last session's windows that are still missing, and the most recent closed windows.
+  const missing = proOn ? prev : missingWindows(prev, openKeysOf(await chrome.tabs.query({ windowType: 'normal' }).catch(() => [])));
+  const pool = new Map([...earlier, ...missing.slice(0, lim.restoreWins), ...closed.slice(0, lim.restoreWins)].map((w) => [winKey(w), w]));
   const fromClosed = new Set(closed.map(winKey));
   let again = 0;
   const wins = [];
@@ -327,7 +331,7 @@ async function restoreOnce(asks) {
     const w = key && pool.get(key);
     if (key && restoredAt.has(key)) { if (w || restoredAt.get(key).closed) again++; continue; }
     if (!w) continue;
-    const pick = proOn && Array.isArray(a.pick) ? [...new Set(a.pick.filter((i) => Number.isInteger(i) && i >= 0 && i < w.tabs.length))] : null;
+    const pick = Array.isArray(a.pick) ? [...new Set(a.pick.filter((i) => Number.isInteger(i) && i >= 0 && i < w.tabs.length))] : null;
     wins.push(pick ? { ...w, pick } : w);
   }
   if (!wins.length) return { windows: again, tabs: 0 };

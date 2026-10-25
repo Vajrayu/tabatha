@@ -85,7 +85,7 @@ WHAT YOU GET
 • Recently closed: reopen tabs and windows you closed in the last few hours, with a preview of what they looked like. Search reaches back 7 days, further than Chrome's own list. "Show more" goes further back.
 • Back in a blink: tap Alt+Q twice, fast, and you jump straight back to the tab you were just on.
 • Search the web: nothing matches? Press Enter to search with your own Chrome search engine, or type an address to open it.
-• Bring back your windows: if Chrome starts without the windows you had, Tabatha offers to bring them back, tab for tab and asleep so nothing loads at once. Windows you close are listed on the left.
+• Bring back your windows: if Chrome starts without the windows you had, Tabatha offers to bring them back, tab for tab and asleep so nothing loads at once. Pick the windows and tabs you want (two windows free). Your two latest closed windows are listed on the left.
 • Filters: one click shows the tabs you haven't used in a week, ready to close or put to sleep. Pinned tabs come first.
 • Your numbers: the chart icon in the toolbar shows how many tabs and windows you have open.
 • Side panel: saved tab groups and your Chrome bookmarks, side by side with your tabs. Drag a tab onto a bookmark folder, rename or move bookmarks, or open one and take it out of your bookmarks.
@@ -97,7 +97,7 @@ WHAT YOU GET
 • In English, Russian and Spanish, following your browser's language.
 • A short tour the first time you open Tabatha, and a "How it works" button whenever you want it again.
 • Help when you need it: the manual, answers and a feedback form at https://viewtabatha.com (links in the switcher's footer).
-• Free for everything above, and what is free stays free. An optional Tabatha Pro (one-time purchase, from the website) adds a longer memory (closed tabs and windows for 90 days, earlier sessions, and if you want, your Chrome history in search), more filters, choosing which windows and tabs to bring back, and your numbers: time per site, tabs opened today and this week, forgotten tabs, duplicates and a playful clutter score, all counted on your computer.
+• Free for everything above, and what is free stays free. An optional Tabatha Pro (one-time purchase, from the website) adds a longer memory (closed tabs and windows for 90 days, earlier sessions, and if you want, your Chrome history in search), more filters, bringing back every window you had (not just two), and your numbers: time per site, tabs opened today and this week, forgotten tabs, duplicates and a playful clutter score, all counted on your computer.
 • A small Buy Me a Coffee button in the corner if you want to say thanks.
 • Works everywhere: on pages extensions can't draw on (New Tab, Chrome settings, the Web Store) Tabatha opens in its own small window instead.
 
@@ -166,7 +166,7 @@ Chrome сообщит, что Tabatha может «читать и изменя�
 • Боковая панель: сохранённые группы вкладок и закладки Chrome рядом с вкладками. Перетащите вкладку в папку закладок, переименуйте или переместите закладку, откройте её и уберите из закладок.
 • Назад в мгновение: дважды быстро нажмите Alt+Q — и вы сразу на вкладке, где были до этого.
 • Поиск в интернете: ничего не нашлось? Enter ищет через вашу поисковую систему Chrome, а адрес откроется сразу.
-• Вернуть окна: если Chrome запустился без ваших окон, Tabatha предложит вернуть их — вкладка в вкладку, спящими, чтобы ничего не загружалось разом. Закрытые окна — в списке слева.
+• Вернуть окна: если Chrome запустился без ваших окон, Tabatha предложит вернуть их — вкладка в вкладку, спящими, чтобы ничего не загружалось разом. Выберите нужные окна и вкладки (два окна бесплатно). Два последних закрытых окна — в списке слева.
 • Фильтры: один клик показывает вкладки, которыми вы не пользовались неделю, чтобы закрыть их или усыпить. Закреплённые вкладки идут первыми.
 • Ваши цифры: значок графика на панели показывает, сколько вкладок и окон открыто.
 • Группы вкладок (по желанию): группы Chrome становятся разделами с их названиями и цветами. Закройте группу или всё окно — Tabatha сохранит её в боковой панели, пока вы её не удалите; один клик вернёт настоящую группу. Включается в панели инструментов: Chrome попросит одно дополнительное разрешение.
@@ -177,7 +177,7 @@ Chrome сообщит, что Tabatha может «читать и изменя�
 • На русском, английском и испанском — по языку браузера.
 • Короткий тур при первом запуске и кнопка «Как это работает», когда захотите повторить.
 • Помощь: руководство, ответы и форма обратной связи на https://viewtabatha.com (ссылки внизу переключателя).
-• Всё перечисленное бесплатно и останется бесплатным. Необязательный Tabatha Pro (разовая покупка на сайте) добавляет долгую память (закрытые вкладки и окна за 90 дней, прошлые сеансы и, по желанию, историю Chrome в поиске), больше фильтров, выбор окон и вкладок для возврата и ваши цифры: время на сайтах, вкладки, открытые сегодня и за неделю, забытые вкладки, дубликаты и шуточный индекс беспорядка. Всё считается на вашем компьютере.
+• Всё перечисленное бесплатно и останется бесплатным. Необязательный Tabatha Pro (разовая покупка на сайте) добавляет долгую память (закрытые вкладки и окна за 90 дней, прошлые сеансы и, по желанию, историю Chrome в поиске), больше фильтров, возврат всех ваших окон (а не двух) и ваши цифры: время на сайтах, вкладки, открытые сегодня и за неделю, забытые вкладки, дубликаты и шуточный индекс беспорядка. Всё считается на вашем компьютере.
 • В углу есть небольшая кнопка «Угостить кофе», если захотите сказать спасибо.
 • Работает везде: на страницах, где расширениям нельзя рисовать (новая вкладка, настройки Chrome, Web Store), Tabatha открывается в своём маленьком окне.
 
@@ -246,7 +246,7 @@ QUÉ OBTIENES
 • Panel lateral: grupos guardados y tus marcadores de Chrome, junto a tus pestañas. Arrastra una pestaña a una carpeta, cambia el nombre o mueve marcadores, o abre uno y quítalo de tus marcadores.
 • De vuelta en un parpadeo: pulsa Alt+Q dos veces, rápido, y vuelves a la pestaña donde estabas.
 • Busca en la web: ¿nada coincide? Enter busca con tu buscador de Chrome, y una dirección se abre directamente.
-• Recupera tus ventanas: si Chrome arranca sin las ventanas que tenías, Tabatha ofrece traerlas de vuelta, pestaña por pestaña y dormidas para que nada cargue a la vez. Las ventanas que cierras aparecen a la izquierda.
+• Recupera tus ventanas: si Chrome arranca sin las ventanas que tenías, Tabatha ofrece traerlas de vuelta, pestaña por pestaña y dormidas para que nada cargue a la vez. Elige las ventanas y pestañas que quieras (dos ventanas gratis). Tus dos últimas ventanas cerradas aparecen a la izquierda.
 • Filtros: un clic muestra las pestañas que no usas desde hace una semana, listas para cerrar o dormir. Las fijadas van primero.
 • Tus números: el icono de gráfico de la barra muestra cuántas pestañas y ventanas tienes abiertas.
 • Grupos de pestañas (opcional): tus grupos de Chrome aparecen como secciones, con su nombre y color. Cierra un grupo, o su ventana entera, y Tabatha lo guarda en el panel lateral hasta que lo quites; un clic lo recupera como grupo real. Se activa desde la barra de herramientas: Chrome pedirá un permiso más.
@@ -257,7 +257,7 @@ QUÉ OBTIENES
 • En español, inglés y ruso, según el idioma de tu navegador.
 • Un recorrido breve la primera vez y un botón «Cómo funciona» cuando quieras repetirlo.
 • Ayuda cuando la necesites: el manual, respuestas y un formulario de comentarios en https://viewtabatha.com (enlaces al pie del cambiador).
-• Gratis todo lo anterior, y lo gratis seguirá siendo gratis. Un Tabatha Pro opcional (pago único, en el sitio web) añade más memoria (pestañas y ventanas cerradas durante 90 días, sesiones anteriores y, si quieres, tu historial de Chrome en la búsqueda), más filtros, elegir qué ventanas y pestañas recuperar, y tus números: tiempo por sitio, pestañas abiertas hoy y esta semana, pestañas olvidadas, duplicadas y un índice de desorden en broma, todo contado en tu ordenador.
+• Gratis todo lo anterior, y lo gratis seguirá siendo gratis. Un Tabatha Pro opcional (pago único, en el sitio web) añade más memoria (pestañas y ventanas cerradas durante 90 días, sesiones anteriores y, si quieres, tu historial de Chrome en la búsqueda), más filtros, recuperar todas tus ventanas (no solo dos), y tus números: tiempo por sitio, pestañas abiertas hoy y esta semana, pestañas olvidadas, duplicadas y un índice de desorden en broma, todo contado en tu ordenador.
 • Un pequeño botón «Invítame a un café» en la esquina si quieres dar las gracias.
 • Funciona en todas partes: en las páginas donde las extensiones no pueden dibujar (Nueva pestaña, ajustes de Chrome, Web Store) Tabatha se abre en su propia ventana pequeña.
 

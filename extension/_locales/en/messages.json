@@ -1622,11 +1622,17 @@
  "rsRow": {
   "message": "$1 · $2"
  },
- "rsChoose": {
-  "message": "Choose which windows and tabs come back"
+ "rsMoreWins_one": {
+  "message": "You have $1 more window."
  },
- "rsUpgrade": {
-  "message": "Upgrade →"
+ "rsMoreWins_other": {
+  "message": "You have $1 more windows."
+ },
+ "rsMoreLink": {
+  "message": "Choose from all of them with Pro →"
+ },
+ "rsLate": {
+  "message": "Still bringing your windows back. They’ll appear in a moment."
  },
  "rsAsleep": {
   "message": "Tabs come back asleep, so Chrome stays fast."

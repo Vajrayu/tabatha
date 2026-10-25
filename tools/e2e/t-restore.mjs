@@ -3,14 +3,15 @@
 //   1 MB in all, no popups / incognito / New Tab pages), and the start-up rotation lastSession → prevSession.
 // - The snapshot in real Chrome (windows, pinned, active, tab groups), and a closed window going into `closedwins`
 //   while the snapshot waits 10 s before dropping it.
-// - The left list: "Closed windows". Free: the latest one + a quiet "N more closed windows" line (then a Pro link, no
+// - The left list: "Closed windows". Free: the latest two + a quiet "N more closed windows" line (then a Pro link, no
 //   blur); a window mostly open again is left out; a click brings it back asleep (pinned, its group, the tab it showed
 //   awake) and the duplicate note leaves its pages alone. Pro: all of them.
 // - The start-up card. The harness can't restart Chrome or fire runtime.onStartup (see t-update), so each "restart"
 //   is set up by hand the way onStartup leaves things (a new bootAt, the snapshot hold, prevSession) and the real
 //   entry point runs: the start-up focus wait (storage.session startupWait) and a real focus change. Chrome's 20 s
-//   to restore its own windows is 3 s in this copy (RESTORE_WAIT_MS). Free: only the missing windows, all brought
-//   back, the Pro lines once a day. Settings off: no card. Pro: choose windows and tabs. The snapshot is held (not
+//   to restore its own windows is 3 s in this copy (RESTORE_WAIT_MS). Free: only the missing windows, the first two
+//   offered with windows and tabs to tick, "You have N more windows" for the rest; the worker brings back no others
+//   (25 Oct, the owner); the Pro line once a day. Settings off: no card. Pro: choose windows and tabs. The snapshot is held (not
 //   written) until the check is done, and a hold that runs out without the check settles on the next snapshot.
 // Chrome's real discard kills Playwright's page, so chrome.tabs.discard is stubbed in the worker and recorded.
 import fs from 'node:fs';
@@ -156,8 +157,8 @@ const win = (T, wid, urls, o = {}) => ({ wid, t: Date.now() - 3600e3, b: 111, k:
   const f = () => T.frame(a);
   const list = await f().evaluate(() => ({ head: document.querySelector('#wins .whead')?.textContent, rows: [...document.querySelectorAll('#wins .cwin')].map((b) => b.textContent), more: document.querySelector('#wins .cwmore')?.textContent, blur: [...document.querySelectorAll('#wins *')].some((x) => /blur/.test(getComputedStyle(x).filter)) }));
   T.log('left list: "Closed windows" under the open ones', list.head === 'Closed windows', JSON.stringify(list));
-  T.log('…Free: only the latest one (Window 2 · 4 tabs)', list.rows.length === 1 && /^Window 2/.test(list.rows[0]) && /4 tabs/.test(list.rows[0]));
-  T.log('…a quiet "2 more closed windows" (the one mostly open again is not counted), no blur', list.more === '2 more closed windows' && !list.blur);
+  T.log('…Free: the latest two (Window 2 · 4 tabs first)', list.rows.length === 2 && /^Window 2/.test(list.rows[0]) && /4 tabs/.test(list.rows[0]), JSON.stringify(list.rows));
+  T.log('…a quiet "1 more closed window" (the one mostly open again is not counted), no blur', list.more === '1 more closed window' && !list.blur, list.more);
   await f().evaluate(() => document.querySelector('#wins .cwmore').click()); await sleep(200);
   const pl = await f().evaluate(() => ({ link: document.querySelector('#wins .more-pro .lnk')?.textContent, btn: !!document.querySelector('#wins .more-pro .pixbtn') }));
   T.log('…clicking it says "Bring back any closed window with Pro →" (a link, not a button)', pl.link === 'Bring back any closed window with Pro →' && !pl.btn, JSON.stringify(pl));
@@ -190,10 +191,10 @@ const win = (T, wid, urls, o = {}) => ({ wid, t: Date.now() - 3600e3, b: 111, k:
   let fr = await waitFrame(T);
   let c = fr && await card(fr);
   T.log('the restore card opens by itself, alone over the page', !!c && c.solo && c.h3 === 'Welcome back.', JSON.stringify(c));
-  T.log('…"When Chrome closed you had 3 windows and 7 tabs."', c && c.p === 'When Chrome closed you had 3 windows and 7 tabs.');
+  T.log('…"When Chrome closed you had 3 windows and 7 tabs. Pick what comes back:"', c && c.p === 'When Chrome closed you had 3 windows and 7 tabs. Pick what comes back:', c && c.p);
   T.log('…lists only the missing windows (Window 1 is back: its pages are open)', c && JSON.stringify(c.rows) === JSON.stringify(['Window 2 · 2 tabs', 'Window 3 · 3 tabs']), JSON.stringify(c && c.rows));
-  T.log('…"Restore 2 windows" with "5 tabs" in small text; nothing to tick (Free)', c && c.go.label === 'Restore 2 windows' && c.go.meta === '5 tabs' && c.boxes === 0, JSON.stringify(c && c.go));
-  T.log('…the quiet Pro lines: "Choose which windows and tabs come back · PRO · Upgrade →", "Earlier sessions · Go back further with Pro →"', c && c.pickpro === 'Choose which windows and tabs come back' + 'PRO' + 'Upgrade →' && c.earlier === 'Earlier sessions' + 'Go back further with Pro →' && !c.blur, `${c && c.pickpro} | ${c && c.earlier}`);
+  T.log('…"Restore 2 windows" with "5 tabs" in small text; Free ticks windows and tabs too (2 windows + 5 tabs)', c && c.go.label === 'Restore 2 windows' && c.go.meta === '5 tabs' && c.boxes === 7, JSON.stringify(c && [c.go, c.boxes]));
+  T.log('…two windows missing: no "more windows" line; the quiet "Earlier sessions · Go back further with Pro →"', c && c.pickpro === '' && c.earlier === 'Earlier sessions' + 'Go back further with Pro →' && !c.blur, `${c && c.pickpro} | ${c && c.earlier}`);
   cw = await local(T, 'closedwins');
   last = await local(T, 'lastSession');
   T.log('the missing windows went into the closed-windows list, and snapshots run again', cw.filter((x) => x.b === 111).map((x) => x.wid).sort().join() === '2,3' && !last.some((x) => x.wid === 999), JSON.stringify([cw.map((x) => x.wid), last.map((x) => x.wid)]));
@@ -250,6 +251,32 @@ const win = (T, wid, urls, o = {}) => ({ wid, t: Date.now() - 3600e3, b: 111, k:
   await sleep(4500);
   cw = await local(T, 'closedwins'); last = await local(T, 'lastSession');
   T.log('no focus at start-up: once the hold runs out, the next snapshot notes the missing windows, then writes', cw.filter((x) => x.b === 111).length === 2 && !last.some((x) => x.wid === 999), JSON.stringify([cw.map((x) => x.wid), last.map((x) => x.wid)]));
+  // Free with four windows missing: the first two are offered, "You have 2 more windows."; the worker brings back no other
+  const B = { b: 222 }; // (its own boot: the worker remembers windows it brought back a minute ago by boot + id)
+  const prev4 = [win(T, 1, ['alpha', 'beta'], B), ...[2, 3, 4, 5].map((k) => win(T, k, [T.url('t2') + '?w=' + k], B))];
+  await restart(T, prev4, { home });
+  fr = await waitFrame(T);
+  c = fr && await card(fr);
+  T.log('Free, 4 windows missing: two cards (Window 2, Window 3) and "You have 2 more windows. PRO Choose from all of them with Pro →"', c && JSON.stringify(c.rows) === JSON.stringify(['Window 2 · 1 tab', 'Window 3 · 1 tab']) && c.pickpro === 'You have 2 more windows.' + 'PRO' + 'Choose from all of them with Pro →', JSON.stringify(c && [c.rows, c.pickpro]));
+  const tick = fr && await fr.evaluate(async () => { const box = document.querySelector('#dialog .rcard .rbox'); box.click(); await new Promise((r) => setTimeout(r, 100)); const g = document.querySelector('#dialog .row .btn.primary'); return g.firstChild.textContent; });
+  T.log('…unticking one: "Restore 1 window"', tick === 'Restore 1 window', String(tick));
+  for (let i = 0; i < 20 && ((await local(T, 'closedwins')) || []).filter((x) => x.b === 222).length < 4; i++) await sleep(300);
+  const asked = fr && await fr.evaluate(async () => {
+    const { MSG } = await import('./lib/constants.js'); const { winKey } = await import('./lib/session.js');
+    const p = (await chrome.storage.local.get('prevSession')).prevSession;
+    const n0 = (await chrome.windows.getAll()).length;
+    const third = await chrome.runtime.sendMessage({ type: MSG.RESTORE, wins: [{ key: winKey(p[3]) }, { key: winKey(p[4]) }] });
+    const n1 = (await chrome.windows.getAll()).length;
+    const first = await chrome.runtime.sendMessage({ type: MSG.RESTORE, wins: [{ key: winKey(p[1]) }] });
+    return { third, first, n0, n1 };
+  });
+  T.log('the worker: Free asking for the 3rd and 4th missing windows brings back nothing (also from the closed list)', asked && asked.third.windows === 0 && asked.n1 === asked.n0, JSON.stringify(asked));
+  T.log('…asking for the first one brings it back', asked && asked.first.windows === 1, JSON.stringify(asked && asked.first));
+  if (fr) await fr.evaluate(() => [...document.querySelectorAll('#dialog .row .btn')].find((b) => b.textContent === 'Not now')?.click()).catch(() => {});
+  await sleep(800);
+  await T.sw.evaluate(async () => { for (const w of await chrome.windows.getAll({ populate: true })) if (w.tabs.some((x) => /t2\.html\?w=/.test(x.url || x.pendingUrl || ''))) await chrome.windows.remove(w.id).catch(() => {}); });
+  await sleep(4000); // (let the start-up check and the restore finish before the next set-up)
+
   await T.close();
 }
 

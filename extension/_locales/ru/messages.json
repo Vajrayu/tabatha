@@ -1862,11 +1862,23 @@
  "rsRow": {
   "message": "$1 · $2"
  },
- "rsChoose": {
-  "message": "Выбирать, какие окна и вкладки вернуть"
+ "rsMoreWins_one": {
+  "message": "Есть ещё $1 окно."
  },
- "rsUpgrade": {
-  "message": "Перейти на Pro →"
+ "rsMoreWins_few": {
+  "message": "Есть ещё $1 окна."
+ },
+ "rsMoreWins_many": {
+  "message": "Есть ещё $1 окон."
+ },
+ "rsMoreWins_other": {
+  "message": "Есть ещё $1 окна."
+ },
+ "rsMoreLink": {
+  "message": "Выбирайте из всех с Pro →"
+ },
+ "rsLate": {
+  "message": "Окна всё ещё возвращаются. Они появятся через мгновение."
  },
  "rsAsleep": {
   "message": "Вкладки вернутся спящими, чтобы Chrome не тормозил."

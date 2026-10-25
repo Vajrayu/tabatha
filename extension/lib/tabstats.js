@@ -70,8 +70,14 @@ export function noteSeen(urls, { prune = false, now = Date.now() } = {}) {
   return withLock('seen', async () => {
     const cur = (await L.get(KEY.SEEN))[KEY.SEEN];
     const next = withSeen(cur && typeof cur === 'object' ? cur : {}, urls, now, { prune });
-    if (JSON.stringify(next) !== JSON.stringify(cur)) await L.set({ [KEY.SEEN]: next });
+    if (!sameTimes(next, cur)) await L.set({ [KEY.SEEN]: next });
   });
+}
+// Same pages and times, whatever the key order (the order follows the tabs, so JSON text would differ on every tab move).
+function sameTimes(a, b) {
+  if (!b || typeof b !== 'object') return false;
+  const ka = Object.keys(a);
+  return ka.length === Object.keys(b).length && ka.every((k) => b[k] === a[k]);
 }
 export async function getTabStats(now = Date.now()) { return cleanStats((await L.get(KEY.TABSTATS))[KEY.TABSTATS], now); }
 export async function getSeen() { const v = (await L.get(KEY.SEEN))[KEY.SEEN]; return v && typeof v === 'object' ? v : {}; }

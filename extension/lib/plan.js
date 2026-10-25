@@ -11,9 +11,11 @@ import { pro } from '../pro/index.js';
 export const PUBLIC_KEY = { kty: 'EC', crv: 'P-256', x: 'HnSv0xHSEqp1gq9DlD1wk_2OUDY_whGsnspfdAm4u3g', y: 'GIgV3mZRwZV3mDUmAtNkQrZg05xVBiDDVaJa1g00vkE' };
 
 // closedDays / closedMax: how far back and how many entries the closed-tab log keeps (and closedDays the closed windows);
-// sessions / sessionDays: how many past sessions Pro keeps, and for how long (Free keeps only the previous one, prevSession).
-export const LIMITS_FREE = Object.freeze({ closedDays: 7, closedMax: 200, sessions: 1, sessionDays: 0 });
-export const LIMITS_PRO = Object.freeze({ closedDays: 90, closedMax: 2000, sessions: 60, sessionDays: 90 });
+// sessions / sessionDays: how many past sessions Pro keeps, and for how long (Free keeps only the previous one, prevSession);
+// restoreWins: how many windows can be brought back: of those missing after a restart (the first ones), and of the closed
+// windows (the most recent ones). Free 2 (the owner, 25 Oct), Pro all.
+export const LIMITS_FREE = Object.freeze({ closedDays: 7, closedMax: 200, sessions: 1, sessionDays: 0, restoreWins: 2 });
+export const LIMITS_PRO = Object.freeze({ closedDays: 90, closedMax: 2000, sessions: 60, sessionDays: 90, restoreWins: 1e6 });
 
 const LICENCE_KEY = 'licence'; // storage.local: the note
 // The Chrome Web Store copy's id. Test accounts' notes (a `sub` starting "test:", signed like any other) switch Pro on only in

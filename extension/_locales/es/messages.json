@@ -1622,11 +1622,17 @@
  "rsRow": {
   "message": "$1 · $2"
  },
- "rsChoose": {
-  "message": "Elegir qué ventanas y pestañas vuelven"
+ "rsMoreWins_one": {
+  "message": "Tienes $1 ventana más."
  },
- "rsUpgrade": {
-  "message": "Mejorar a Pro →"
+ "rsMoreWins_other": {
+  "message": "Tienes $1 ventanas más."
+ },
+ "rsMoreLink": {
+  "message": "Elige entre todas con Pro →"
+ },
+ "rsLate": {
+  "message": "Tus ventanas siguen volviendo. Aparecerán en un momento."
  },
  "rsAsleep": {
   "message": "Las pestañas vuelven dormidas, así Chrome sigue rápido."

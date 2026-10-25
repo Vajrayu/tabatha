@@ -135,6 +135,16 @@ const closeIt = async (p) => { for (let i = 0; i < 3; i++) { await p.keyboard.pr
     const seen3 = m.withSeen(seen2, ['https://c.com/'], 3000, { prune: true });
     return { st, seen2, seen3, c0: m.clutter({ tabs: 0, dupes: 0, stale: 0, ungrouped: 0, windows: 1 }).score, c1: m.clutter({ tabs: 100, dupes: 100, stale: 100, ungrouped: 100, windows: 30 }).score, c2: m.clutter({ tabs: 100, dupes: 20, stale: 10, ungrouped: 100, windows: 3 }) };
   });
+  // noteSeen with the same pages in another order (tabs moved) must not write again
+  const writes = await own.evaluate(async () => {
+    const m = await import(chrome.runtime.getURL('lib/tabstats.js'));
+    await chrome.storage.local.set({ seen: {} });
+    await m.noteSeen(['https://a.com/', 'https://b.com/'], { prune: true, now: 1000 });
+    let n = 0; const on = (c) => { if (c.seen) n++; }; chrome.storage.onChanged.addListener(on);
+    await m.noteSeen(['https://b.com/', 'https://a.com/'], { prune: true, now: 2000 });
+    await new Promise((r) => setTimeout(r, 300)); chrome.storage.onChanged.removeListener(on); return n;
+  });
+  T.log('rules: the same open pages in another order are not written again', writes === 0, String(writes));
   const dk = Object.keys(u.st.days).sort();
   T.log('rules: a day keeps its high and its last count; the record is the highest ever', u.st.days[dk[0]].p === 30 && u.st.days[dk[0]].n === 20 && u.st.days[dk[1]].p === 25 && u.st.rec.n === 30, JSON.stringify(u.st));
   T.log('rules: a page keeps its first-seen time (#fragment ignored); pruning drops pages no longer open', u.seen2['https://a.com/x'] === 1000 && u.seen2['https://c.com/'] === 2000 && JSON.stringify(Object.keys(u.seen3)) === '["https://c.com/"]', JSON.stringify([u.seen2, u.seen3]));

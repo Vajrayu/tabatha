@@ -27,7 +27,8 @@ import * as marks from './lib/bookmarks.js';
 import { hasGroupsApi, syncGroups, getSavedGroups, removeSavedGroup, reopenGroup, updateSavedGroup, recordFor, GROUP_COLORS } from './lib/groups.js';
 import { isOwnUrl, normalizeUrl, isWorthReopening, isCapturableUrl, cmpVersion } from './lib/ext.js';
 import { looksLikeAddress, addressUrl, isEmptyTab } from './lib/websearch.js';
-import { pro, planInfo, limits, clearLicence } from './lib/plan.js';
+import { pro, planInfo, limits, clearLicence, LIMITS_FREE } from './lib/plan.js';
+import { picker as pickerOf } from './lib/picker.js';
 import { getPrevSession, getClosedWins, removeClosedWins, snapshotState, missingWindows, openKeysOf, isBack, tabCount, winKey, getPastSessions } from './lib/session.js';
 import { staleTabs } from './lib/filters.js';
 import { proTag, proLink, priceTag, peekIcon, upgradeBtn, freeNote } from './lib/promo.js';
@@ -579,11 +580,11 @@ function renderWindows() {
   if (closed) el.wins.append(...closedWinRows());
 }
 
-// "Closed windows" under the open ones. A click brings the window back, asleep. Free: the latest one and a quiet line
-// "N more closed windows" (a click on it says Pro brings back any of them). Pro: all of them (90 days).
+// "Closed windows" under the open ones. A click brings the window back, asleep. Free: the latest two (LIMITS_FREE.restoreWins)
+// and a quiet line "N more closed windows" (a click on it says Pro brings back any of them). Pro: all of them (90 days).
 const winName = (w) => t('windowN', w.k); // names you give windows aren't written down (memory only)
 function closedWinRows() {
-  const list = state.proOn ? state.closedWins : state.closedWins.slice(0, 1);
+  const list = state.proOn ? state.closedWins : state.closedWins.slice(0, LIMITS_FREE.restoreWins);
   const out = [h('div', 'whead', t('cwHead'))];
   for (const w of list) {
     // A row like an open window's: the button brings it back (the arrow says so), ⋯ has the rest. While it is coming
@@ -1042,11 +1043,11 @@ function renderMetrics() {
   box.replaceChildren(...out);
 }
 // Live: the worker counts opened and closed tabs in storage.session (weekPend) as they happen, so the open strip follows
-// (closing tabs from Tabatha moves "Opened today" and the week at once, not on the next open).
+// (closing tabs from Tabatha moves "Opened today" and the week at once, not on the next open). Only the session area is
+// listened to: a storage.local listener would be handed every preview image saved while Tabatha is open.
 let mxReload = 0;
-chrome.storage.onChanged.addListener((ch, area) => {
-  if (!state.proOn || !state.metrics) return;
-  if (!((area === 'session' && ch[KEY.WEEK_PEND]) || (area === 'local' && (ch[KEY.WEEK] || ch[KEY.TABSTATS])))) return;
+chrome.storage.session.onChanged.addListener((ch) => {
+  if (!state.proOn || !state.metrics || !ch[KEY.WEEK_PEND]) return;
   clearTimeout(mxReload);
   mxReload = setTimeout(async () => {
     [state.week, state.stats] = await Promise.all([getWeek().catch(() => state.week), getTabStats().catch(() => state.stats)]);
@@ -3385,7 +3386,8 @@ function settingsProCard(isP, email) {
 }
 
 // ---- The restore card (1.3.7): after a restart, the windows Chrome didn't bring back, shown alone over the page (the
-// worker opens Tabatha with via 'restore'). Free brings back all of them; Pro (pro/restore.js) picks windows and tabs.
+// worker opens Tabatha with via 'restore'). Everyone ticks windows and tabs (lib/picker.js); Free is offered the first two
+// windows and a line saying how many more Pro would offer (25 Oct; it used to bring back all of them, without choosing).
 // Tabs come back asleep. "Not now" closes: the windows stay under "Closed windows" in the left list.
 function rowParts(w) {
   const sites = new Map();
@@ -3421,35 +3423,36 @@ async function showRestoreCard(source = null) {
   const go = h('button', 'btn primary');
   go.type = 'button';
   const later = button(t('rsLater'), 'quiet', () => finish('cancel'));
-  // One card per window that didn't come back, in a grid (25 Oct: it was a list that ran off the card). Pro can tick
-  // windows and, inside a card, single tabs; Free brings back all of them.
-  const picker = state.proOn && pro.restore ? pro.restore.picker(missing, { h, t, tn, favicon, rowParts, cardParts, winKey, onChange: () => updateGo() }) : null;
+  // One card per window that didn't come back, in a grid; tick windows and, inside a card, single tabs. Free: the first
+  // two (the worker holds to the same rule), and "You have N more windows" with the way to Pro.
+  const offer = state.proOn ? missing : missing.slice(0, LIMITS_FREE.restoreWins);
+  const extra = missing.length - offer.length;
+  const picker = pickerOf.make(offer, { h, t, tn, favicon, rowParts, cardParts, winKey, onChange: () => updateGo() });
   const grid = h('div', 'rgrid');
-  if (picker) grid.append(...picker.nodes);
-  else for (const w of missing) { const c = h('div', 'rcard'); c.dataset.key = winKey(w); c.append(...cardParts(w)); grid.append(c); }
-  const keysLeft = () => new Set([...grid.querySelectorAll('.rcard')].map((c) => c.dataset.key));
-  const chosen = () => (picker ? picker.picks() : [...keysLeft()].map((key) => ({ key })));
-  const left = () => missing.filter((w) => keysLeft().has(winKey(w)));
+  grid.append(...picker.nodes);
+  const chosen = () => picker.picks();
   const updateGo = () => {
     const n = chosen().length;
-    go.replaceChildren(tn('rsRestore', n), h('span', 'bmeta', tn('tabs', picker ? picker.tabCount() : tabCount(left()))));
+    go.replaceChildren(tn('rsRestore', n), h('span', 'bmeta', tn('tabs', picker.tabCount())));
     go.disabled = !n;
   };
   updateGo();
   const rows = h('div', 'rows');
   rows.append(grid);
-  // Free: what Pro would add here, as quiet lines (never a button, never blurred), once a day at most and not while Pro is quiet.
+  // Free with more than two windows missing: how many more, and that Pro chooses from all of them. Always said (it is about
+  // the user's own windows, at the moment they need them), as a quiet line, never a button.
+  if (extra > 0) { const more = h('div', 'pickpro rsmore'); more.append(h('span', '', tn('rsMoreWins', extra)), proTag(), proLink(t('rsMoreLink'), () => goPro('restore'))); rows.append(more); }
+  // Free: what else Pro adds here (earlier sessions), once a day at most and not while Pro is quiet.
   let showPro = false;
   if (!state.proOn) {
     const pr = await getPromo().catch(() => null);
     showPro = !pr || mentionAllowed(pr, 'restore');
     if (showPro) updatePromo((x) => withMention(x, 'restore')).catch(() => {});
   }
-  if (showPro) { const pick = h('div', 'pickpro'); pick.append(h('span', '', t('rsChoose')), proTag(), proLink(t('rsUpgrade'), () => goPro('restore'))); rows.append(pick); }
   const note = h('p', 'note', t('rsAsleep'));
   const yb = h('div', 'ryb');
   yb.append(ybit('happy', 3));
-  const said = h('p', '', (source ? t('rsSessHad', sessionLabel(source), tn('rsWins', prev.length), tn('tabs', tabCount(prev))) : t('rsHad', tn('rsWins', prev.length), tn('tabs', tabCount(prev)))) + (picker ? ' ' + t('rsPickPro') : ''));
+  const said = h('p', '', (source ? t('rsSessHad', sessionLabel(source), tn('rsWins', prev.length), tn('tabs', tabCount(prev))) : t('rsHad', tn('rsWins', prev.length), tn('tabs', tabCount(prev)))) + ' ' + t('rsPickPro'));
   const row = h('div', 'row');
   row.append(go, later);
   const kids = [yb, h('h3', '', t('rsWelcome')), said, rows, note, row];
@@ -3482,12 +3485,17 @@ async function showRestoreCard(source = null) {
     bar.append(state.restoreBar);
     note.replaceWith(bar);
     asking = true; // the windows opening must not count as the user leaving Tabatha
-    const r = await chrome.runtime.sendMessage({ type: MSG.RESTORE, wins: asks }).catch(() => null);
+    // The card is done once the worker answers. It never waits forever: a worker that dies or hangs mid-way (Chrome under
+    // heavy load) would otherwise leave a card with both buttons off and no way to close it.
+    const r = await Promise.race([
+      chrome.runtime.sendMessage({ type: MSG.RESTORE, wins: asks }).catch(() => null),
+      new Promise((res) => setTimeout(() => res({ late: true }), LIMITS.RESTORE_ANSWER_MS)),
+    ]);
     state.restoreBar = null;
     const ok = !!(r && r.ok && r.windows);
     closeDialog();
-    toast(ok ? tn('rsDone', r.windows) : t('rsFailed'), !ok);
-    setTimeout(() => { asking = false; finish('cancel'); }, 2600);
+    toast(ok ? tn('rsDone', r.windows) : r && r.late ? t('rsLate') : t('rsFailed'), !ok);
+    setTimeout(() => { asking = false; finish('cancel'); }, 1400);
   });
   showDialog('restore', kids);
   if (!source) watchRestore({ prev, grid, picker, said, go, later, updateGo });
@@ -3508,6 +3516,8 @@ async function watchRestore({ prev, grid, picker, said, go, later, updateGo }) {
     for (const c of [...grid.querySelectorAll('.rcard')]) if (gone.has(c.dataset.key)) { c.remove(); if (picker && picker.drop) picker.drop(c.dataset.key); }
     updateGo();
     if (!grid.querySelector('.rcard')) {
+      // Free saw only the first two: if others are still missing, the card is drawn again with the next ones.
+      if (prev.some((w) => !gone.has(winKey(w)))) return showRestoreCard();
       line.replaceChildren(h('span', '', t('rsAllBack')));
       if (!line.isConnected) said.after(line);
       go.disabled = true; later.disabled = true;
