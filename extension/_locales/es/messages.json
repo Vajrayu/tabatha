@@ -1595,6 +1595,15 @@
  "pcAccount": {
   "message": "Tu cuenta"
  },
+ "pcRemove": {
+  "message": "Quitar Pro de este Chrome"
+ },
+ "pcRemoveSure": {
+  "message": "¿Quitar Pro de este Chrome? Pulsa otra vez"
+ },
+ "pcRemoved": {
+  "message": "Pro está desactivado en este Chrome. Inicia sesión en viewtabatha.com para volver a activarlo."
+ },
  "pcComing": {
   "message": "Lo que viene"
  },

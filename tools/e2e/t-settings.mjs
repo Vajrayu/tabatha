@@ -106,5 +106,15 @@ const clickIn = (f, sel, text) => f.evaluate(([s, tx]) => { const b = [...docume
   await a.bringToFront(); await openSet(T, a);
   await clickIn(f(), '.procard .row .lnk', 'coming'); await sleep(800);
   T.log('"What\'s coming" opens /pro#coming', (await urls(T)).some((u) => /\/pro\?from=extension-settings&.*#coming$/.test(u)), (await urls(T)).join(' '));
+  // 25 Oct (the owner): signing out on the website leaves Pro in this Chrome; taking it off is here, with a second click.
+  await a.bringToFront(); await openSet(T, a);
+  const rm1 = await f().evaluate(async () => { const b = document.querySelector('.procard .pcremove'); if (!b) return null; const before = b.textContent; b.click(); await new Promise((r) => setTimeout(r, 200)); return { before, after: b.textContent }; });
+  const still = await T.sw.evaluate(() => chrome.storage.local.get('licence').then((o) => !!o.licence));
+  T.log('Pro card: "Remove Pro from this Chrome"; the first click only asks', !!rm1 && rm1.before === 'Remove Pro from this Chrome' && /Click again$/.test(rm1.after) && still, JSON.stringify(rm1));
+  await f().evaluate(() => document.querySelector('.procard .pcremove').click()); await sleep(900);
+  const gone = await T.sw.evaluate(() => chrome.storage.local.get('licence').then((o) => !o.licence));
+  const toast = await f().evaluate(() => document.body.textContent.includes('Pro is off in this Chrome'));
+  const top = await f().evaluate(() => document.getElementById('pro').textContent.trim());
+  T.log('…the second click removes it: the licence is gone, a note says so, Tabatha is Free again', gone && toast && /Get Pro|Pro/.test(top), JSON.stringify({ gone, toast, top }));
   await T.close();
 }

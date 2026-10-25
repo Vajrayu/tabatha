@@ -27,7 +27,7 @@ import * as marks from './lib/bookmarks.js';
 import { hasGroupsApi, syncGroups, getSavedGroups, removeSavedGroup, reopenGroup, updateSavedGroup, recordFor, GROUP_COLORS } from './lib/groups.js';
 import { isOwnUrl, normalizeUrl, isWorthReopening, isCapturableUrl, cmpVersion } from './lib/ext.js';
 import { looksLikeAddress, addressUrl, isEmptyTab } from './lib/websearch.js';
-import { pro, planInfo, limits } from './lib/plan.js';
+import { pro, planInfo, limits, clearLicence } from './lib/plan.js';
 import { getPrevSession, getClosedWins, removeClosedWins, snapshotState, missingWindows, openKeysOf, isBack, tabCount, winKey, getPastSessions } from './lib/session.js';
 import { staleTabs } from './lib/filters.js';
 import { proTag, proLink, priceTag, peekIcon, upgradeBtn, freeNote } from './lib/promo.js';
@@ -3327,7 +3327,20 @@ function settingsProCard(isP, email) {
     const row = h('div', 'row');
     row.append(proLink(t('pcAccount'), () => openUrl(siteUrl('/account', 'extension-settings'))),
       proLink(t('pcComing'), () => openUrl(siteUrl('/pro', 'extension-settings', '#coming'))));
-    card.append(head, h('p', 'pcsub', t('pcProSub', email)), ul, row);
+    // Signing out on the website leaves Pro in this Chrome (like an activated app; 25 Oct, the owner). Taking it off this
+    // Chrome (a shared or work computer) is here, with a second click to confirm. Signing in again puts it back.
+    const rm = h('button', 'lnk pcremove', t('pcRemove'));
+    rm.type = 'button';
+    rm.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (!pointerAllowed()) return;
+      if (!armed('pc-remove')) { rm.textContent = t('pcRemoveSure'); setTimeout(() => { if (rm.isConnected) rm.textContent = t('pcRemove'); }, 3500); return; }
+      await clearLicence().catch(() => {});
+      document.querySelectorAll('.pop').forEach((x) => x.remove());
+      toast(t('pcRemoved'));
+      reload();
+    });
+    card.append(head, h('p', 'pcsub', t('pcProSub', email)), ul, row, rm);
   } else {
     const more = h('li', 'more');
     more.append(proLink(t('pcMore'), () => goPro('extension-settings')));

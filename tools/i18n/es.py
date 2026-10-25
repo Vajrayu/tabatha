@@ -384,7 +384,7 @@ M = {
  "pcPro1": "Pestañas y sesiones cerradas guardadas 90 días",
  "pcPro2": "Cualquier ventana cerrada, cuando quieras",
  "pcPro3": "Las nuevas funciones Pro llegan con las actualizaciones",
- "pcAccount": "Tu cuenta",
+ "pcAccount": "Tu cuenta", "pcRemove": "Quitar Pro de este Chrome", "pcRemoveSure": "¿Quitar Pro de este Chrome? Pulsa otra vez", "pcRemoved": "Pro está desactivado en este Chrome. Inicia sesión en viewtabatha.com para volver a activarlo.",
  "pcComing": "Lo que viene",
  "rsWelcome": "Bienvenido de nuevo.",
  "rsChecking": "Comprobando qué ventanas recuperó Chrome…", "rsAllBack": "Chrome recuperó todas tus ventanas.", "rsChooseTabs": "Elegir pestañas", "rsHideTabs": "Ocultar pestañas",

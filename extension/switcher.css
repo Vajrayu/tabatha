@@ -853,3 +853,5 @@ html.solo .modal-back { background: transparent; }
 .pop.clhow h4 { margin: 0 0 8px; }
 .pop.clhow p { margin: 0 0 4px; font-size: 12.5px; color: var(--fg-2); font-variant-numeric: tabular-nums; }
 .pop.clhow .clsum { margin-top: 6px; font-weight: 800; color: var(--fg); }
+.procard .pcremove { justify-self: start; margin-top: 10px; padding: 0; border: 0; background: none; color: var(--fg-3); font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.procard .pcremove:hover { color: #ff9b8a; }

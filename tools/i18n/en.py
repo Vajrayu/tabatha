@@ -395,7 +395,7 @@ M = {
  "pcPro1": "Closed tabs and sessions kept 90 days",
  "pcPro2": "Every closed window, any time",
  "pcPro3": "New Pro features arrive with updates",
- "pcAccount": "Your account",
+ "pcAccount": "Your account", "pcRemove": "Remove Pro from this Chrome", "pcRemoveSure": "Remove Pro from this Chrome? Click again", "pcRemoved": "Pro is off in this Chrome. Signing in on viewtabatha.com turns it back on.",
  "pcComing": "What’s coming",
  "rsWelcome": "Welcome back.",
  "rsChecking": "Checking which windows Chrome brought back…", "rsAllBack": "Chrome brought all your windows back.", "rsChooseTabs": "Choose tabs", "rsHideTabs": "Hide tabs",

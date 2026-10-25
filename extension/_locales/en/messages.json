@@ -1595,6 +1595,15 @@
  "pcAccount": {
   "message": "Your account"
  },
+ "pcRemove": {
+  "message": "Remove Pro from this Chrome"
+ },
+ "pcRemoveSure": {
+  "message": "Remove Pro from this Chrome? Click again"
+ },
+ "pcRemoved": {
+  "message": "Pro is off in this Chrome. Signing in on viewtabatha.com turns it back on."
+ },
  "pcComing": {
   "message": "What’s coming"
  },

@@ -1829,6 +1829,15 @@
  "pcAccount": {
   "message": "Ваш аккаунт"
  },
+ "pcRemove": {
+  "message": "Убрать Pro из этого Chrome"
+ },
+ "pcRemoveSure": {
+  "message": "Убрать Pro из этого Chrome? Нажмите ещё раз"
+ },
+ "pcRemoved": {
+  "message": "Pro выключен в этом Chrome. Войдите на viewtabatha.com, чтобы включить его снова."
+ },
  "pcComing": {
   "message": "Что будет дальше"
  },
