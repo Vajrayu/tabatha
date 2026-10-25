@@ -1047,10 +1047,10 @@ async function runWebSearch() {
     const cur = await chrome.tabs.get(CTX.srcTab).catch(() => null);
     if (cur && isEmptyTab(cur)) {
       if (url) await chrome.tabs.update(cur.id, { url });
-      else await chrome.search.query({ text: q, disposition: 'CURRENT_TAB', tabId: cur.id });
+      else await chrome.search.query({ text: q, tabId: cur.id }); // (a tabId alone: Chrome refuses it together with a disposition)
     } else {
       const tab = await chrome.tabs.create({ url: url || 'about:blank', windowId: CTX.srcWin, active: true, ...(cur ? { index: cur.index + 1 } : {}) });
-      if (!url) await chrome.search.query({ text: q, disposition: 'CURRENT_TAB', tabId: tab.id });
+      if (!url) await chrome.search.query({ text: q, tabId: tab.id });
     }
     return finish('switch');
   } catch (e) {

@@ -1,6 +1,8 @@
 // 1.3.7 part A: search the web from the search box. A strip slides out from behind the box ("Search the web for ..." or
 // "Open ..." for an address); yellow + Enter when nothing else matches, Shift+Enter or a click otherwise. Runs
-// chrome.search.query (stubbed here, to read its arguments) or tabs.create for an address; a New Tab/blank page is reused.
+// chrome.search.query (stubbed here, to read its arguments; the stub refuses what Chrome refuses: disposition and tabId
+// together) or tabs.create for an address; a New Tab/blank page is reused. One color, yellow, matches or not. The last
+// part runs the real chrome.search.query.
 import { launch } from './lib.mjs';
 const T = await launch(process.env.EXT);
 const [a, b] = await T.open(['alpha', 'beta']);
@@ -8,10 +10,10 @@ await T.skipFirstRun();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const f = () => T.frame(a);
 const tabs = () => T.sw.evaluate(async () => (await chrome.tabs.query({})).map((x) => ({ id: x.id, url: x.url || x.pendingUrl || '', index: x.index, active: x.active })));
-const stub = (fr) => fr.evaluate(() => { chrome.search.query = async (o) => { const k = (await chrome.storage.session.get('webq')).webq || []; k.push(o); await chrome.storage.session.set({ webq: k }); }; });
+const stub = (fr) => fr.evaluate(() => { chrome.search.query = async (o) => { if ('disposition' in o && 'tabId' in o) throw new Error("Cannot set both 'disposition' and 'tabId'."); const k = (await chrome.storage.session.get('webq')).webq || []; k.push(o); await chrome.storage.session.set({ webq: k }); }; });
 const qlog = () => T.sw.evaluate(async () => (await chrome.storage.session.get('webq')).webq || []);
 const qclear = () => T.sw.evaluate(() => chrome.storage.session.remove('webq'));
-const strip = (fr) => fr.evaluate(() => { const s = document.getElementById('webstrip'); return s.hidden ? null : { text: document.getElementById('webstrip-text').textContent, key: document.getElementById('webstrip-key').textContent, sel: s.classList.contains('sel') }; });
+const strip = (fr) => fr.evaluate(() => { const s = document.getElementById('webstrip'); return s.hidden ? null : { text: document.getElementById('webstrip-text').textContent, key: document.getElementById('webstrip-key').textContent, sel: s.classList.contains('sel'), bg: getComputedStyle(s).backgroundColor }; });
 
 // ---- the address rule, on its own
 const own = await T.ctx.newPage();
@@ -30,7 +32,7 @@ await stub(f());
 await a.keyboard.type('zebra crossing'); await sleep(300);
 let s = await strip(f());
 T.log('text with no match: the strip says "Search the web for “…”"', !!s && s.text === 'Search the web for “zebra crossing”', JSON.stringify(s));
-T.log('…it is yellow (selected) and shows Enter', !!s && s.sel && s.key === 'Enter');
+T.log('…it is yellow and shows Enter', !!s && s.sel && s.key === 'Enter' && s.bg === 'rgb(255, 209, 102)', JSON.stringify(s));
 const behind = await f().evaluate(() => { const st = document.getElementById('webstrip').getBoundingClientRect(), se = document.querySelector('.search').getBoundingClientRect(); const bg = getComputedStyle(document.querySelector('.search')).backgroundColor; return { overlap: st.top < se.bottom, z: getComputedStyle(document.getElementById('webstrip')).zIndex, bg }; });
 T.log('…and it sits behind the search box, which has a solid background', behind.overlap && behind.z === '-1' && /^rgb\(/.test(behind.bg), JSON.stringify(behind));
 await f().evaluate(() => document.getElementById('search').focus()); await sleep(100);
@@ -39,8 +41,8 @@ T.log('…also while the box has focus (solid in every state)', /^rgb\(/.test(bg
 const n0 = (await tabs()).length;
 await a.keyboard.press('Enter'); await sleep(900);
 const calls = await qlog(); const after = await tabs(); const newTab = after.find((x) => x.url === 'about:blank');
-T.log('Enter opens a new tab and runs chrome.search.query { text, disposition: CURRENT_TAB, tabId of that tab }',
-  after.length === n0 + 1 && !!newTab && calls.length === 1 && calls[0].text === 'zebra crossing' && calls[0].disposition === 'CURRENT_TAB' && calls[0].tabId === newTab.id, JSON.stringify(calls));
+T.log('Enter opens a new tab and runs chrome.search.query { text, tabId of that tab } (no disposition: Chrome refuses both)',
+  after.length === n0 + 1 && !!newTab && calls.length === 1 && calls[0].text === 'zebra crossing' && !('disposition' in calls[0]) && calls[0].tabId === newTab.id, JSON.stringify(calls));
 await sleep(200);
 T.log('…the switcher closed (and the new tab is where the user is)', !(await T.isOpen(a)) && !!newTab && newTab.active);
 // the stub lived in the frame that closed: check the arguments with a second run that records them in the worker
@@ -60,7 +62,7 @@ await a.bringToFront(); await sleep(300);
 await T.tap(a); await stub(f());
 await a.keyboard.type('beta'); await sleep(300);
 s = await strip(f());
-T.log('with matches the strip is lime and shows Shift+Enter', !!s && !s.sel && s.key === 'Shift+Enter' && s.text === 'Search the web for “beta”', JSON.stringify(s));
+T.log('with matches the strip shows Shift+Enter, in the same yellow', !!s && !s.sel && s.key === 'Shift+Enter' && s.text === 'Search the web for “beta”' && s.bg === 'rgb(255, 209, 102)', JSON.stringify(s));
 await qclear();
 const nBefore = (await tabs()).length;
 await a.keyboard.press('Shift+Enter'); await sleep(900);
@@ -98,7 +100,21 @@ if (popup) {
   await popup.keyboard.press('Enter'); await sleep(800);
   const calls2 = await qlog(); const nNow = (await tabs()).length;
   const blankId = await T.sw.evaluate(async () => (await chrome.tabs.query({})).find((x) => x.url === 'about:blank')?.id);
-  T.log('chrome.search.query gets { text, disposition: CURRENT_TAB, tabId } for the blank tab', calls2.length === 1 && calls2[0].text === 'quiet cafes' && calls2[0].disposition === 'CURRENT_TAB' && Number.isInteger(calls2[0].tabId), JSON.stringify(calls2));
+  T.log('chrome.search.query gets { text, tabId } for the blank tab', calls2.length === 1 && calls2[0].text === 'quiet cafes' && !('disposition' in calls2[0]) && Number.isInteger(calls2[0].tabId), JSON.stringify(calls2));
   T.log('…and no extra tab is opened (the blank one is reused)', nNow === nBlank, `${nBlank}→${nNow}`);
+  await popup.close().catch(() => {});
 }
+
+// ---- the real chrome.search.query (no stub): Shift+Enter really searches, and leaves no blank tab behind
+// (1.3.7 before 25 Oct passed disposition and tabId together: Chrome refused, a blank tab stayed, nothing was searched).
+await T.sw.evaluate(async () => { for (const x of await chrome.tabs.query({})) if (x.url === 'about:blank' || /google|example\.com/.test(x.url || x.pendingUrl || '')) await chrome.tabs.remove(x.id).catch(() => {}); });
+await a.bringToFront(); await T.sw.evaluate(async () => { const t = (await chrome.tabs.query({})).find((x) => x.url.includes('alpha')); await chrome.tabs.update(t.id, { active: true }); });
+await a.bringToFront(); await sleep(300);
+await T.tap(a);
+await a.keyboard.type('beta'); await sleep(300);
+const real0 = await tabs();
+await a.keyboard.press('Shift+Enter'); await sleep(2500);
+const real1 = await tabs();
+const made = real1.filter((x) => !real0.some((y) => y.id === x.id));
+T.log('real search: one new tab, and it left about:blank for the search engine', made.length === 1 && made[0].url !== 'about:blank' && made[0].url !== '', JSON.stringify(made));
 await T.close();

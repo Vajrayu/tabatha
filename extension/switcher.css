@@ -618,14 +618,18 @@ html.window .foot { bottom: 16px; }
 .bar { position: relative; z-index: 4; isolation: isolate; }
 .webstrip {
   position: absolute; left: 12px; right: 12px; top: calc(100% - 12px); z-index: -1; display: flex; align-items: center; gap: 10px;
-  padding: 18px 14px 8px; border: 0; border-radius: 0 0 12px 12px; background: #D2FF3C; color: #1B2A4A; cursor: pointer;
+  padding: 18px 14px 8px; border: 0; border-radius: 0 0 12px 12px; background: #FFD166; color: #1B2A4A; cursor: pointer;
   font: inherit; font-weight: 600; text-align: left;
   box-shadow: 0 3px 0 #1B2A4A, 3px 0 0 #1B2A4A, -3px 0 0 #1B2A4A, 4px 6px 0 rgba(0,0,0,.35);
-  animation: stripIn .25s steps(3);
+  animation: stripIn .2s cubic-bezier(.2, .8, .2, 1);
 }
-@keyframes stripIn { from { transform: translateY(-100%); } }
-.webstrip:hover { background: #e2ff7a; }
-.webstrip.sel { background: #FFD166; } /* nothing else matched: Enter runs it */
+/* It slides down from behind the search box: whatever is still above its resting line is clipped, so nothing of it
+   shows above or over the box on the way (the negative insets keep its shadow). */
+@keyframes stripIn {
+  from { transform: translateY(-100%); clip-path: inset(100% -12px -12px -12px); }
+  to { transform: none; clip-path: inset(0 -12px -12px -12px); }
+}
+.webstrip:hover { background: #FFDB85; } /* one colour, matches or not: the key on it says Enter or Shift+Enter */
 .webstrip svg { flex: none; }
 .webstrip .tx { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .webstrip b { font-weight: 800; }
