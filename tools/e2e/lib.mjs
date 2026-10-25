@@ -101,11 +101,11 @@ export function withPermissions(ext, perms) {
 export const withTabGroups = (ext) => withPermissions(ext, ['tabGroups']);
 
 // ---------- 1.3.7: Pro in tests ----------
-// A combined build (the open-source extension + the private Pro package, ~/dev/tabatha-pro) whose licence key is a
+// A combined build (the open-source extension + the private Pro package, private/pro, git-excluded) whose licence key is a
 // test key made inside the test: the real private key is never read. Returns { dir, sign(note) }.
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
-const PRO_REPO = process.env.PRO_REPO || path.join(os.homedir(), 'dev', 'tabatha-pro');
+const PRO_REPO = process.env.PRO_REPO || path.join(here, '..', '..', 'private', 'pro'); // (git-excluded; not in the public repo)
 const b64u = (buf) => Buffer.from(buf).toString('base64url');
 const canonical = (o) => JSON.stringify(Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]])));
 export async function testKey() {
