@@ -1,6 +1,6 @@
 // 1.3.7 part D: the Filters chip. Free: "Not used in 7+ days" (pinned and playing tabs left out; a bar with Close these N, two
-// presses, and Cancel) and a showcase of the advanced filters (Site · Last used · Opened on / Closed on · Window · and more…, on two
-// lines, with the price block). Pro (Pro code + licence): Site, Last used and Window as ordinary menu items, combinable,
+// presses, and Cancel) and a showcase of the advanced filters (Site · Last used · Opened on / Closed on · and more…, on two
+// lines, with the price block). Pro (Pro code + licence): Site (with Find a site) and Last used as ordinary menu items, combinable,
 // pills in the bar, "soon" for Opened on / Closed on / Saved views; clicking the chip clears them.
 // A real 7-day age can't be produced, so the real-Chrome flow runs on a copy where "7 days" is about 17 seconds (STALE_DAYS);
 // the rule itself (exactly 7 days, pinned, audible, no time) is checked on its own with made-up tabs.
@@ -68,7 +68,7 @@ const bar = (f) => f.evaluate(() => { const a = document.getElementById('acts');
       price: c.querySelector('.pricetag') ? c.querySelector('.pricetag').textContent : '', link: [...c.querySelectorAll('.lnk')].map((x) => x.textContent), buttons: c.querySelectorAll('.pixbtn').length };
   });
   T.log('Free sees the Advanced filters callout: Y-bit, PRO tag, the description', !!call && call.tag && call.yb && /Advanced filters/.test(call.title), JSON.stringify(call && { t: call.title, tag: call.tag, yb: call.yb }));
-  T.log('…the chips in order, ending with "and more…"', !!call && call.chips.join('|') === 'Site|Last used|Opened on|Closed on|Window|and more…', JSON.stringify(call && call.chips));
+  T.log('…the chips in order, ending with "and more…"', !!call && call.chips.join('|') === 'Site|Last used|Opened on|Closed on|and more…', JSON.stringify(call && call.chips));
   T.log('…on exactly two lines, "and more…" last on the second', !!call && call.rows === 2 && call.lastRow, `rows ${call && call.rows}`);
   T.log('…the price block (EARLY BIRD · $12 · $19 · pay once) with a lime "Get Pro →" link, and no pixel button', !!call && /EARLY BIRD/.test(call.price) && /\$12/.test(call.price) && /\$19/.test(call.price) && /Pay once, keep it forever\. For the first 100 people\./.test(call.price) && call.link.includes('Get Pro →') && call.buttons === 0, JSON.stringify(call && { price: call.price, link: call.link, buttons: call.buttons }));
   await f().evaluate(() => document.querySelector('.menu.pf').remove()); // (the link is tried at the end)
@@ -76,7 +76,7 @@ const bar = (f) => f.evaluate(() => { const a = document.getElementById('acts');
   // choose the free filter
   await f().evaluate(() => document.getElementById('filters-btn').click()); await sleep(300);
   const again = await f().evaluate(() => ({ call: !!document.querySelector('.menu.pf .pfcall'), quiet: document.querySelector('.menu.pf .pfquiet')?.textContent || '' }));
-  T.log('the showcase shows once a day: opening the menu again shows one quiet line instead (Pro rules)', !again.call && /Advanced filters: Site, Last used, Window and more →/.test(again.quiet), JSON.stringify(again));
+  T.log('the showcase shows once a day: opening the menu again shows one quiet line instead (Pro rules)', !again.call && /Advanced filters: Site, Last used, Opened on and more →/.test(again.quiet), JSON.stringify(again));
   await f().evaluate(() => document.querySelector('.menu.pf .mrow.free').click()); await sleep(500);
   const g = await grid(f()); const c1 = await chip(f()); const b1 = await bar(f());
   T.log('choosing it shows only the tabs unused for a while (not the pinned one, not the fresh ones)', g.join() === 'beta page,delta page', g.join());
@@ -125,21 +125,33 @@ const bar = (f) => f.evaluate(() => { const a = document.getElementById('acts');
   const f = () => T.frame(a);
   await f().evaluate(() => document.getElementById('filters-btn').click()); await sleep(400);
   const m = await f().evaluate(() => { const x = document.querySelector('.menu.pf'); return { call: !!x.querySelector('.pfcall'), heads: [...x.querySelectorAll('.pfhead')].map((b) => b.textContent.replace('›', '').trim()), soon: [...x.querySelectorAll('.pfsoon')].map((b) => b.textContent), free: !!x.querySelector('.mrow.free') }; });
-  T.log('Pro: no callout; Site, Last used, Window as ordinary items, then Opened on / Closed on / Saved views as "soon"', !m.call && m.free && m.heads.join('|') === 'Site|Last used|Window' && m.soon.join('|') === 'Opened onsoon|Closed onsoon|Saved viewssoon', JSON.stringify(m));
+  T.log('Pro: no callout; Site and Last used as ordinary items (no Window: the window list does that), then Opened on / Closed on / Saved views as "soon"', !m.call && m.free && m.heads.join('|') === 'Site|Last used' && m.soon.join('|') === 'Opened onsoon|Closed onsoon|Saved viewssoon', JSON.stringify(m));
   // Site
   await f().evaluate(() => document.querySelectorAll('.menu.pf .pfhead')[0].click()); await sleep(200);
   const sites = await f().$$eval('.menu.pf .pfbody:not([hidden]) .pfopt span', (n) => n.map((x) => x.textContent));
   T.log('Site lists the sites of the open tabs with counts', sites.length === 2 && sites.some((s) => /^127\.0\.0\.1:\d+ · 2$/.test(s)) && sites.some((s) => /^localhost:\d+ · 3$/.test(s)), sites.join(' | '));
   await f().evaluate(() => [...document.querySelectorAll('.menu.pf .pfopt')].find((l) => /^127\.0\.0\.1/.test(l.textContent)).querySelector('input').click()); await sleep(600);
   let g = await grid(f()); let c = await chip(f()); let b = await bar(f());
+  const kept = await f().evaluate(() => { const r = document.querySelectorAll('.menu.pf .pfrow')[0]; return !!r && !r.querySelector('.pfbody').hidden; });
+  T.log('…the Site row stays open after the choice (the menu redraws, the open row is kept)', kept);
+  // Find a site
+  const findRes = await f().evaluate(async () => {
+    const q = document.querySelector('.menu.pf .pffind'); if (!q) return null;
+    const vis = () => [...document.querySelectorAll('.menu.pf .pfrow')[0].querySelectorAll('.pfopt')].filter((o) => !o.hidden).map((o) => o.textContent.split(' · ')[0]);
+    q.value = 'localh'; q.dispatchEvent(new Event('input')); const one = vis();
+    q.value = 'zzz'; q.dispatchEvent(new Event('input')); const none = vis(); const noneMsg = !document.querySelector('.menu.pf .pfrow .pfnone').hidden;
+    q.value = ''; q.dispatchEvent(new Event('input')); const back = vis();
+    return { one, none, noneMsg, back };
+  });
+  T.log('Find a site narrows the list as you type, says when nothing matches, and shows all again when cleared', !!findRes && findRes.one.length === 1 && /^localhost/.test(findRes.one[0]) && findRes.none.length === 0 && findRes.noneMsg && findRes.back.length === 2, JSON.stringify(findRes));
   T.log('picking a site filters the cards, the chip reads "Filters · 1", the bar has a pill', g.join() === 'beta page,gamma page' && c.label === 'Filters' && c.n === '1' && !!b && /2 tabs/.test(b.n) && b.btns.some((x) => /^Site: 127\.0\.0\.1:\d+×$/.test(x)), JSON.stringify({ g, c, b }));
-  // add Window (combinable)
-  await f().evaluate(() => { const x = document.querySelector('.menu.pf'); [...x.querySelectorAll('.pfhead')][2].click(); }); await sleep(200);
-  const wins = await f().$$eval('.menu.pf .pfbody:not([hidden]) .pfopt span', (n) => n.map((x) => x.textContent));
-  T.log('Window lists the windows', wins.length === 2, wins.join(' | '));
-  await f().evaluate(() => { const x = document.querySelector('.menu.pf'); const open = [...x.querySelectorAll('.pfbody:not([hidden]) .pfopt')]; open[0].querySelector('input').click(); }); await sleep(600);
+  // add Last used → Today (combinable)
+  await f().evaluate(() => document.querySelectorAll('.menu.pf .pfhead')[1].click()); await sleep(200);
+  await f().evaluate(() => document.querySelectorAll('.menu.pf .pfrow')[1].querySelector('.pfopt input').click()); await sleep(600);
   g = await grid(f()); c = await chip(f());
-  T.log('Site + Window combine (the filters are ANDed): "Filters · 2"', c.n === '2' && g.length <= 2, JSON.stringify({ g, c }));
+  T.log('Site + Last used combine (the filters are ANDed): "Filters · 2"', c.n === '2' && g.length === 2, JSON.stringify({ g, c }));
+  const fx = await f().evaluate(() => { const x = document.querySelector('#acts-btns .fpill .fx'); return x ? { op: getComputedStyle(x).opacity, vis: getComputedStyle(x).visibility } : null; });
+  T.log('…each pill shows its × without hovering', !!fx && fx.op === '1' && fx.vis === 'visible', JSON.stringify(fx));
   // the bar's pieces sit side by side (the pills once reused the thumbnail badge's class and were stacked in a corner)
   const lap = await f().evaluate(() => {
     const parts = [document.getElementById('acts-n'), ...document.querySelectorAll('#acts-btns > *')].filter((n) => n && !n.hidden && n.offsetWidth);
@@ -157,14 +169,14 @@ const bar = (f) => f.evaluate(() => { const a = document.getElementById('acts');
   T.log('clicking the chip clears every filter (and closes the menu)', (await chip(f())).label === 'Filters' && (await chip(f())).n === '' && g.length === 5 && (await f().$('.menu.pf')) === null, g.join());
   // Last used
   await f().evaluate(() => document.getElementById('filters-btn').click()); await sleep(300);
-  await f().evaluate(() => document.querySelectorAll('.menu.pf .pfhead')[1].click()); await sleep(200);
-  await f().evaluate(() => { const o = [...document.querySelectorAll('.menu.pf .pfbody:not([hidden]) .pfopt')]; o[0].querySelector('input').click(); }); await sleep(600);
+  await f().evaluate(() => { const r = document.querySelectorAll('.menu.pf .pfrow')[1]; if (r.querySelector('.pfbody').hidden) r.querySelector('.pfhead').click(); }); await sleep(200);
+  await f().evaluate(() => { const o = [...document.querySelectorAll('.menu.pf .pfrow')[1].querySelectorAll('.pfopt')]; o[0].querySelector('input').click(); }); await sleep(600);
   g = await grid(f());
   T.log('Last used → Today keeps the tabs used today (all of them, they are new)', g.length === 5, g.join());
   await f().evaluate(() => document.getElementById('filters-btn').click()); await sleep(400); // clear
   await f().evaluate(() => document.getElementById('filters-btn').click()); await sleep(300);
-  await f().evaluate(() => document.querySelectorAll('.menu.pf .pfhead')[1].click()); await sleep(200);
-  await f().evaluate(() => { const o = [...document.querySelectorAll('.menu.pf .pfbody:not([hidden]) .pfopt')]; o[2].querySelector('input[type=number]').value = '1'; o[2].querySelector('input[type=radio]').click(); }); await sleep(600);
+  await f().evaluate(() => { const r = document.querySelectorAll('.menu.pf .pfrow')[1]; if (r.querySelector('.pfbody').hidden) r.querySelector('.pfhead').click(); }); await sleep(200);
+  await f().evaluate(() => { const o = [...document.querySelectorAll('.menu.pf .pfrow')[1].querySelectorAll('.pfopt')]; o[2].querySelector('input[type=number]').value = '1'; o[2].querySelector('input[type=radio]').click(); }); await sleep(600);
   g = await grid(f());
   T.log('Last used → Older than 1 day keeps none of them (nothing here is a day old)', g.length === 0, g.join());
   await T.close();

@@ -938,7 +938,8 @@ async function filtersMenu(anchor) {
   m.append(free);
   if (state.proOn) {
     const redraw = (f) => { m.remove(); setPf(f); filtersMenu(anchor); };
-    m.append(h('div', 'mhead', t('advTitle')), ...pro.filters.render({ h, tabs: state.tabs, windows: state.windows, f: state.pf, change: redraw }));
+    if (!state.pfUi) state.pfUi = { open: new Set(), q: '' }; // open rows and the typed site search, kept across the redraw after each choice
+    m.append(h('div', 'mhead', t('advTitle')), ...pro.filters.render({ h, tabs: state.tabs, windows: state.windows, f: state.pf, change: redraw, ui: state.pfUi }));
   } else if (!showCall) {
     const quiet = h('div', 'pfquiet');
     quiet.append(proTag(), proLink(t('advQuiet'), () => goPro('filters')));
@@ -951,7 +952,7 @@ async function filtersMenu(anchor) {
     tt.append(h('b', '', t('advTitle')), ' ', proTag());
     head.append(peekIcon(), tt);
     const chips = h('div', 'pfchips');
-    for (const key of ['fSite', 'fLast', 'fOpened', 'fClosedOn', 'fWindow']) chips.append(h('span', 'pfchip', t(key)));
+    for (const key of ['fSite', 'fLast', 'fOpened', 'fClosedOn']) chips.append(h('span', 'pfchip', t(key)));
     chips.append(h('span', 'pfchip more', t('fMore')));
     call.append(head, h('p', 'pcsub', t('advDesc')), chips, priceTag({ action: proLink(t('getProLink'), () => goPro('filters')) }));
     m.append(call);
@@ -988,7 +989,7 @@ function renderFilterBar() {
   if (k) for (const p of pro.filters.pills(state.pf, { windows: state.windows })) {
     const pill = h('button', 'fpill', p.label); // (not 'pill': that is the thumbnail badge, absolutely placed)
     pill.type = 'button';
-    pill.append(h('span', 'x', '×'));
+    pill.append(h('span', 'fx', '×')); // (not 'x': that is a card's close button, hidden until hover)
     pill.addEventListener('click', (e) => { e.stopPropagation(); setPf(p.without()); });
     kids.push(pill);
   }

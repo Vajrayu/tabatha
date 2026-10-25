@@ -594,9 +594,10 @@ html.window .foot { bottom: 16px; }
 .procard li.more .lnk { color: #D2FF3C; text-decoration: none; font-weight: 600; white-space: normal; text-align: left; }
 .procard .row { display: flex; gap: 14px; align-items: center; }
 .procard .pcfine { margin: 0; font-size: 11.5px; color: var(--fg-3); }
-/* the narrower tour card: keep its buttons on one line */
-.dialog.manual .row { flex-wrap: nowrap; gap: 6px; }
-.dialog.manual .row .btn { padding: 6px 10px; font-size: 13px; }
+/* the narrower tour card: a label never breaks inside its button; if the buttons don't fit side by side, whole buttons
+   move to the next line (25 Oct: "Your 50 most recent · ~30 s" went onto two lines inside the button) */
+.dialog.manual .row { flex-wrap: wrap; gap: 6px; }
+.dialog.manual .row .btn { padding: 6px 10px; font-size: 13px; white-space: nowrap; }
 .dialog.manual .dots { flex-wrap: wrap; max-width: 70px; }
 .dialog.manual .stepof { font: 700 13px ui-monospace, "SF Mono", Menlo, monospace; color: #1B2A4A; opacity: .7; }
 #acts:has(.acts-btns[hidden]) .grow { display: none; }
@@ -661,6 +662,9 @@ html.window .foot { bottom: 16px; }
 .menu.pf .pfbody { display: grid; gap: 2px; padding: 2px 6px 8px 14px; max-height: 190px; overflow: auto; }
 .menu.pf .pfopt { display: flex; align-items: center; gap: 8px; padding: 3px 4px; font-size: 12.5px; color: var(--fg-2); cursor: pointer; }
 .menu.pf .pfopt input { accent-color: #D2FF3C; margin: 0; }
+.menu.pf .pffind { position: sticky; top: 0; z-index: 1; margin: 2px 0 4px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line, rgba(255,255,255,.18)); background: #23262e; color: var(--fg); font: inherit; font-size: 12.5px; }
+.menu.pf .pffind:focus { outline: 0; border-color: #D2FF3C; }
+.menu.pf .pfopt[hidden], .menu.pf .pfnone[hidden] { display: none; }
 .menu.pf .pfdays { width: 52px; font: inherit; font-size: 12px; background: rgba(0,0,0,.25); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px; }
 .menu.pf .pfsoon { grid-auto-flow: column; grid-template-columns: 1fr auto; opacity: .5; cursor: default; }
 .menu.pf .pfnone { margin: 0; color: var(--fg-3); font-size: 12px; }
@@ -691,8 +695,8 @@ html.window .foot { bottom: 16px; }
 .freenote b { display: block; font-size: 15px; }
 .freenote span { font-size: 13.5px; }
 .acts .fpill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(210,255,60,.5); background: rgba(210,255,60,.12); color: var(--fg); font: inherit; font-size: 12px; cursor: pointer; }
-.acts .fpill .x { color: var(--fg-3); }
-.acts .fpill:hover .x { color: var(--fg); }
+.acts .fpill .fx { color: var(--fg-2); font-size: 14px; line-height: 1; }
+.acts .fpill:hover .fx { color: var(--fg); }
 
 /* ---------- the Pro button (1.3.7): Get Pro + price, or a dark "Pro"; Y-bit peeks over its top edge ---------- */
 .pixbtn.pro.is-pro { --face: #1B2A4A; --band: #24365e; --shade: #D2FF3C; color: #D2FF3C; }
@@ -764,3 +768,4 @@ html.solo .modal-back { background: transparent; }
 .wins .more-pro .lnk { color: #D2FF3C; font-weight: 650; text-decoration: none; white-space: normal; text-align: left; }
 .wins .more-pro .lnk:hover { text-decoration: underline; }
 @media (max-width: 1000px) { .wins .whead, .wins .cwtx, .wins .cwmore, .wins .more-pro { display: none; } .wins .cwin { justify-content: center; padding: 6px 0; } }
+

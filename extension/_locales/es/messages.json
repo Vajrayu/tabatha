@@ -1310,6 +1310,12 @@
  "fNoSites": {
   "message": "Aún no hay sitios"
  },
+ "fSiteFind": {
+  "message": "Buscar un sitio"
+ },
+ "fSiteNone": {
+  "message": "Ningún sitio coincide"
+ },
  "proName": {
   "message": "Pro"
  },
@@ -1320,7 +1326,7 @@
   "message": "Tabatha Pro · sesión iniciada como $1"
  },
  "advQuiet": {
-  "message": "Filtros avanzados: sitio, último uso, ventana y más →"
+  "message": "Filtros avanzados: sitio, último uso, fecha de apertura y más →"
  },
  "setRestore": {
   "message": "Ofrecer recuperar las ventanas tras reiniciar"

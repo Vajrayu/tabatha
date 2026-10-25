@@ -1310,6 +1310,12 @@
  "fNoSites": {
   "message": "No sites yet"
  },
+ "fSiteFind": {
+  "message": "Find a site"
+ },
+ "fSiteNone": {
+  "message": "No site matches"
+ },
  "proName": {
   "message": "Pro"
  },
@@ -1320,7 +1326,7 @@
   "message": "Tabatha Pro · signed in as $1"
  },
  "advQuiet": {
-  "message": "Advanced filters: Site, Last used, Window and more →"
+  "message": "Advanced filters: Site, Last used, Opened on and more →"
  },
  "setRestore": {
   "message": "Offer to bring back windows after a restart"
