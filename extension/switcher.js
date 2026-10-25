@@ -31,7 +31,8 @@ import { pro, planInfo, limits } from './lib/plan.js';
 import { getPrevSession, getClosedWins, removeClosedWins, snapshotState, missingWindows, openKeysOf, isBack, tabCount, winKey, getPastSessions } from './lib/session.js';
 import { staleTabs } from './lib/filters.js';
 import { proTag, proLink, priceTag, peekIcon, upgradeBtn, freeNote } from './lib/promo.js';
-import { mentionAllowed, withMention, withPeek, peekDue, stepDue, withStepShown, withQuiet } from './lib/promo-rules.js';
+import { mentionAllowed, withMention, withPeek, peekDue, stepDue, withStepShown, withQuiet, dayKey } from './lib/promo-rules.js';
+import { getWeek, hostOf as weekHost } from './lib/week.js';
 import { peek as peekSprite } from './lib/ybit.js';
 
 let CTX = null; // set once the launch token has been verified (see boot)
@@ -88,7 +89,10 @@ const state = {
   armed: null,     // key of a saved group waiting for a second Delete / click on x
   qSeen: false,    // Alt+Q has been pressed in this switcher already (only the first, soon after it opened, can be a double tap)
   modal: null,     // 'tour' | 'ask' while a dialog is open
-  sort: 'recent',  // 'recent' | 'newest' | 'oldest' | 'name' (Alt+Q always cycles by recent use)
+  sort: 'recent',  // 'recent' | 'newest' | 'oldest' | 'name' | 'time' (Pro) (Alt+Q always cycles by recent use)
+  metrics: false,  // the metrics strip is on (25 Oct; remembered in view)
+  week: {},        // "Your week" (lib/week.js): { 'YYYY-MM-DD': { o, c, s: { host: seconds } } }
+  hostSecs: new Map(), // host -> seconds on it in the last 7 days (the Time spent sort, Pro)
   group: 'groups', // sections: 'groups' (Chrome tab groups) | 'site' | 'recent' (last used) | 'none'
   starOnly: false, // the Starred filter is on
   stale: false,    // "Not used in 7+ days" is on (free)
@@ -179,6 +183,7 @@ async function load() {
   state.stars = stars;
   if (view) {
     state.sort = view.sort;
+    state.metrics = view.metrics;
     state.group = view.group;
     state.collapsed = new Set(view.collapsed);
     state.folder = view.folder;
@@ -195,6 +200,13 @@ async function load() {
   tabs.sort((a, b) => r(a) - r(b) || inSrc(a) - inSrc(b) || a.windowId - b.windowId || a.index - b.index);
   state.tabs = tabs;
 
+  // "Your week": the metrics strip (Pro) and the Time spent sort read it; nothing is counted here, only read.
+  if (state.proOn) {
+    state.week = await getWeek().catch(() => ({}));
+    state.hostSecs = new Map();
+    const since = dayKey(Date.now() - 6 * 86400e3);
+    for (const [d, v] of Object.entries(state.week)) if (d >= since) for (const [host, n] of Object.entries(v.s || {})) state.hostSecs.set(host, (state.hostSecs.get(host) || 0) + n);
+  }
   // Previews are stored by URL; hand each tab the one for its current URL.
   const byUrl = await getPreviews(tabs.map(urlOf));
   state.previews = {};
@@ -337,7 +349,9 @@ const siteOf = (url) => hostOf(url).replace(/^www\./, '');
 const byTitle = (a, b) => (a.tab.title || siteOf(urlOf(a.tab))).localeCompare(b.tab.title || siteOf(urlOf(b.tab)), undefined, { sensitivity: 'base', numeric: true });
 // Tab ids grow as tabs are opened, so they stand in for "when was this opened" (Chrome gives no
 // creation time). Tabs restored after a restart count as opened in the order Chrome restored them.
+const secsOf = (tab) => state.hostSecs.get(weekHost(urlOf(tab))) || 0;
 const SORTERS = {
+  time: (a, b) => secsOf(b.tab) - secsOf(a.tab), // (stable: equal times keep their recent-use order)
   newest: (a, b) => b.tab.id - a.tab.id,
   oldest: (a, b) => a.tab.id - b.tab.id,
   name: byTitle,
@@ -425,7 +439,7 @@ function derive() {
     .filter((t) => !q || matches(q, t.title, urlOf(t)))
     .map((tab) => ({ kind: 'tab', key: 't' + tab.id, tab, preview: state.previews[tab.id] || null }));
   state.mruOrder = open.slice(); // what Alt+Q cycles through: always recent use, whatever the sort
-  if (SORTERS[state.sort]) open.sort(SORTERS[state.sort]);
+  if (SORTERS[state.sort] && (state.sort !== 'time' || state.proOn)) open.sort(SORTERS[state.sort]); // (Time spent is Pro's; without Pro it falls back to recent)
 
   const all = sectionsFor(open);
   // A collapsed section keeps its header and hides its cards, except while searching.
@@ -849,11 +863,63 @@ function renderSection(sec, startIndex) {
   return box;
 }
 
+// ---- the metrics strip (25 Oct). Free: the tabs and windows open, and what Pro adds here. Pro: the day and the week
+// from "Your week" (counted on this computer, never sent), and what needs a hand now (forgotten tabs, duplicates), which
+// open those views. Numbers that need time to mean something say "Gathering data" until they do.
+const dur = (secs) => (secs < 60 ? t('mxS') : secs < 3600 ? t('mxM', Math.round(secs / 60)) : t('mxH', Math.floor(secs / 3600), Math.round((secs % 3600) / 60)));
+function mxCard(value, label, sub, { onClick = null, gather = false, wide = false } = {}) {
+  const c = h(onClick ? 'button' : 'div', 'mxcard' + (onClick ? ' act' : '') + (gather ? ' gather' : '') + (wide ? ' wide' : ''));
+  if (onClick) { c.type = 'button'; c.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) onClick(); }); }
+  c.append(h('b', 'mxv', gather ? t('mxGather') : value), h('span', 'mxl', label), h('span', 'mxsub', gather ? t('mxGatherSub') : sub));
+  return c;
+}
+function renderMetrics() {
+  const box = $('metrics');
+  box.hidden = !state.metrics;
+  if (!state.metrics) return box.replaceChildren();
+  box.setAttribute('aria-label', t('mxAria'));
+  const n = state.tabs.length;
+  const cards = [mxCard(String(n), tn('mxTabs', n), tn('mxWins', state.windows.length || 1))];
+  if (!state.proOn) {
+    const call = h('div', 'mxcard mxpro');
+    const head = h('div', 'mxph'); head.append(h('b', '', t('mxProHead')), proTag());
+    call.append(head, h('p', '', t('mxProBody')), proLink(t('mxProLink'), () => goPro('metrics')));
+    cards.push(call);
+  } else {
+    const today = state.week[dayKey()] || { o: 0, c: 0, s: {} };
+    const secs = Object.values(today.s || {}).reduce((a, b) => a + b, 0);
+    const top = Object.entries(today.s || {}).sort((a, b) => b[1] - a[1])[0];
+    cards.push(mxCard(dur(secs), t('mxToday'), top ? t('mxTodayTop', top[0], dur(top[1])) : '', { gather: secs < 300 }));
+    const since = dayKey(Date.now() - 6 * 86400e3);
+    let o = 0, c = 0;
+    for (const [d, v] of Object.entries(state.week)) if (d >= since) { o += v.o || 0; c += v.c || 0; }
+    cards.push(mxCard(String(o), t('mxWeek'), t('mxWeekSub', c), { gather: o + c === 0 }));
+    const stale = staleNow().length;
+    cards.push(mxCard(String(stale), t('mxStale'), t('mxStaleSub'), { onClick: stale ? () => setStale(true) : null }));
+    const d = duplicates().length;
+    cards.push(mxCard(String(d), t('mxDupes'), t('mxDupesSub'), { onClick: d ? () => dupesView(true) : null }));
+    const asleep = state.tabs.filter((x) => x.discarded && state.slept.has(x.id)).length;
+    cards.push(mxCard(String(asleep), t('mxSleep'), t('mxSleepSub')));
+  }
+  box.replaceChildren(...cards);
+}
+$('metrics-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!pointerAllowed()) return;
+  state.metrics = !state.metrics;
+  updateView({ metrics: state.metrics }).catch(() => {});
+  renderTools();
+});
+
 function renderTools() {
   el.starFilter.setAttribute('aria-pressed', String(state.starOnly));
   el.starN.textContent = String(Object.keys(state.stars).length);
   renderFiltersChip();
-  el.sort.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.sort === state.sort)));
+  const sortNow = state.sort === 'time' && !state.proOn ? 'recent' : state.sort;
+  el.sort.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.sort === sortNow)));
+  el.sort.querySelector('[data-sort="time"]').hidden = !state.proOn;
+  $('metrics-btn').setAttribute('aria-pressed', String(state.metrics));
+  renderMetrics();
   $('group-by-v').textContent = t(GROUP_LABEL[state.group]);
   // Offer tab groups to people who use them, until they turn them on.
   el.groupsBtn.hidden = state.groupsOn || !state.tabs.some((x) => x.groupId >= 0);

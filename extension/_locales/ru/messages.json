@@ -83,6 +83,96 @@
  "sortName": {
   "message": "А–Я"
  },
+ "sortTime": {
+  "message": "По времени"
+ },
+ "sortTimeTitle": {
+  "message": "Сначала вкладки сайтов, на которых вы провели больше всего времени за неделю (Pro)"
+ },
+ "metricsTitle": {
+  "message": "Коротко: ваши вкладки и ваш день"
+ },
+ "mxAria": {
+  "message": "Коротко"
+ },
+ "mxTabs_one": {
+  "message": "вкладка открыта"
+ },
+ "mxTabs_few": {
+  "message": "вкладки открыты"
+ },
+ "mxTabs_many": {
+  "message": "вкладок открыто"
+ },
+ "mxTabs_other": {
+  "message": "вкладки открыто"
+ },
+ "mxWins_one": {
+  "message": "в $1 окне"
+ },
+ "mxWins_few": {
+  "message": "в $1 окнах"
+ },
+ "mxWins_many": {
+  "message": "в $1 окнах"
+ },
+ "mxWins_other": {
+  "message": "в $1 окна"
+ },
+ "mxToday": {
+  "message": "в интернете сегодня"
+ },
+ "mxTodayTop": {
+  "message": "больше всего на $1 ($2)"
+ },
+ "mxWeek": {
+  "message": "вкладок открыто за неделю"
+ },
+ "mxWeekSub": {
+  "message": "закрыто: $1"
+ },
+ "mxStale": {
+  "message": "забытых вкладок"
+ },
+ "mxStaleSub": {
+  "message": "не открывались неделю"
+ },
+ "mxDupes": {
+  "message": "дубликатов"
+ },
+ "mxDupesSub": {
+  "message": "одна страница дважды"
+ },
+ "mxSleep": {
+  "message": "вкладок спят"
+ },
+ "mxSleepSub": {
+  "message": "Chrome освобождает их память"
+ },
+ "mxGather": {
+  "message": "Собираю данные"
+ },
+ "mxGatherSub": {
+  "message": "Считается на этом компьютере, пока вы пользуетесь браузером"
+ },
+ "mxProHead": {
+  "message": "Куда ушёл день?"
+ },
+ "mxProBody": {
+  "message": "Pro покажет здесь время по сайтам, забытые вкладки и дубликаты. Всё считается на этом компьютере и никуда не отправляется."
+ },
+ "mxProLink": {
+  "message": "Что покажет Pro →"
+ },
+ "mxH": {
+  "message": "$1 ч $2 мин"
+ },
+ "mxM": {
+  "message": "$1 мин"
+ },
+ "mxS": {
+  "message": "меньше минуты"
+ },
  "sortNameTitle": {
   "message": "По названию, от А до Я"
  },

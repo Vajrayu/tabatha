@@ -83,6 +83,84 @@
  "sortName": {
   "message": "A–Z"
  },
+ "sortTime": {
+  "message": "Time spent"
+ },
+ "sortTimeTitle": {
+  "message": "Tabs on the sites you spend the most time on this week first (Pro)"
+ },
+ "metricsTitle": {
+  "message": "At a glance: your tabs and your day"
+ },
+ "mxAria": {
+  "message": "At a glance"
+ },
+ "mxTabs_one": {
+  "message": "tab open"
+ },
+ "mxTabs_other": {
+  "message": "tabs open"
+ },
+ "mxWins_one": {
+  "message": "in $1 window"
+ },
+ "mxWins_other": {
+  "message": "in $1 windows"
+ },
+ "mxToday": {
+  "message": "on the web today"
+ },
+ "mxTodayTop": {
+  "message": "most on $1 ($2)"
+ },
+ "mxWeek": {
+  "message": "tabs opened this week"
+ },
+ "mxWeekSub": {
+  "message": "$1 closed"
+ },
+ "mxStale": {
+  "message": "forgotten tabs"
+ },
+ "mxStaleSub": {
+  "message": "not opened for a week"
+ },
+ "mxDupes": {
+  "message": "duplicate tabs"
+ },
+ "mxDupesSub": {
+  "message": "the same page twice"
+ },
+ "mxSleep": {
+  "message": "tabs asleep"
+ },
+ "mxSleepSub": {
+  "message": "Chrome frees their memory"
+ },
+ "mxGather": {
+  "message": "Gathering data"
+ },
+ "mxGatherSub": {
+  "message": "Counted on this computer as you browse"
+ },
+ "mxProHead": {
+  "message": "Where did today go?"
+ },
+ "mxProBody": {
+  "message": "Pro adds your time per site, the tabs you forgot and your duplicates, right here. Counted on this computer, never sent."
+ },
+ "mxProLink": {
+  "message": "See what Pro shows →"
+ },
+ "mxH": {
+  "message": "$1 h $2 min"
+ },
+ "mxM": {
+  "message": "$1 min"
+ },
+ "mxS": {
+  "message": "under a minute"
+ },
  "sortNameTitle": {
   "message": "By title, A to Z"
  },

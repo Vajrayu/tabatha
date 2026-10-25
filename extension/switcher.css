@@ -805,3 +805,23 @@ html.solo .modal-back { background: transparent; }
 .dialog.restore .rcheck { display: flex; align-items: center; gap: 10px; margin: -4px 0 10px; color: #FFD166; font-size: 13px; font-weight: 600; }
 .dialog.restore .rcheck .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,209,102,.3); border-top-color: #FFD166; animation: cwspin .8s linear infinite; }
 @media (max-width: 520px) { .dialog.restore .rcard.open { grid-column: auto; } }
+
+/* ---------- the metrics strip (25 Oct): its icon in the toolbar, and a row of cards above the tabs ---------- */
+.chip.icon { padding: 0 9px; }
+#metrics-btn[aria-pressed="true"] { color: #1B2A4A; background: #FFD166; border-color: #FFD166; }
+.mx { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 2px 0 18px; }
+.mxcard { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 12px 14px; border-radius: 12px; background: var(--fill); border: 1px solid var(--line); color: var(--fg); text-align: left; font: inherit; }
+.mxcard.act { cursor: pointer; }
+.mxcard.act:hover, .mxcard.act:focus-visible { border-color: #FFD166; outline: 0; }
+.mxcard .mxv { font-size: 22px; font-weight: 800; line-height: 1.15; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mxcard .mxl { font-size: 12.5px; font-weight: 600; color: var(--fg-2); }
+.mxcard .mxsub { font-size: 11.5px; color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mxcard.gather .mxv { font-size: 15px; color: var(--fg-3); padding: 4px 0 2px; }
+.mxcard.gather .mxsub { white-space: normal; }
+.mxcard.mxpro { grid-column: span 3; border: 1px dashed rgba(210,255,60,.45); background: rgba(210,255,60,.05); gap: 6px; }
+.mxcard.mxpro .mxph { display: flex; align-items: center; gap: 8px; }
+.mxcard.mxpro .mxph b { font-size: 15px; }
+.mxcard.mxpro p { margin: 0; font-size: 12.5px; color: var(--fg-2); line-height: 1.45; }
+.mxcard.mxpro .lnk { justify-self: start; color: #D2FF3C; font-weight: 650; text-decoration: none; }
+.mxcard.mxpro .lnk:hover { text-decoration: underline; }
+@media (max-width: 760px) { .mxcard.mxpro { grid-column: 1 / -1; } }

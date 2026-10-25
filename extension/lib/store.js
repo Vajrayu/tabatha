@@ -463,7 +463,7 @@ export function toggleStar(url, title) {
 }
 
 // ---------- switcher layout (storage.local) ----------
-export const SORTS = Object.freeze(['recent', 'newest', 'oldest', 'name']);
+export const SORTS = Object.freeze(['recent', 'newest', 'oldest', 'name', 'time']); // 'time': Pro, by time spent on the tab's site this week
 // How the open tabs are put into sections. Works together with the sort (which orders the tabs inside them).
 export const GROUPINGS = Object.freeze(['groups', 'site', 'recent', 'none']);
 export async function getView() {
@@ -477,6 +477,7 @@ export async function getView() {
     panel: typeof v.panel === 'boolean' ? v.panel : null, // the right panel: null = not chosen yet (open on wide screens)
     ptab: v.ptab === 'marks' ? 'marks' : 'groups',
     folder: typeof v.folder === 'string' && v.folder.length <= 40 ? v.folder : '', // last bookmark folder used
+    metrics: v.metrics === true, // the metrics strip (25 Oct): off until the user turns it on with its icon
     gorder: Array.isArray(v.gorder) ? v.gorder.filter((x) => typeof x === 'string' && x.length <= 60).slice(0, 200) : [], // order of saved groups in the panel
   };
 }

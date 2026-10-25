@@ -83,6 +83,84 @@
  "sortName": {
   "message": "A–Z"
  },
+ "sortTime": {
+  "message": "Tiempo"
+ },
+ "sortTimeTitle": {
+  "message": "Primero las pestañas de los sitios donde más tiempo pasas esta semana (Pro)"
+ },
+ "metricsTitle": {
+  "message": "De un vistazo: tus pestañas y tu día"
+ },
+ "mxAria": {
+  "message": "De un vistazo"
+ },
+ "mxTabs_one": {
+  "message": "pestaña abierta"
+ },
+ "mxTabs_other": {
+  "message": "pestañas abiertas"
+ },
+ "mxWins_one": {
+  "message": "en $1 ventana"
+ },
+ "mxWins_other": {
+  "message": "en $1 ventanas"
+ },
+ "mxToday": {
+  "message": "en la web hoy"
+ },
+ "mxTodayTop": {
+  "message": "sobre todo en $1 ($2)"
+ },
+ "mxWeek": {
+  "message": "pestañas abiertas esta semana"
+ },
+ "mxWeekSub": {
+  "message": "$1 cerradas"
+ },
+ "mxStale": {
+  "message": "pestañas olvidadas"
+ },
+ "mxStaleSub": {
+  "message": "sin abrir desde hace una semana"
+ },
+ "mxDupes": {
+  "message": "pestañas duplicadas"
+ },
+ "mxDupesSub": {
+  "message": "la misma página dos veces"
+ },
+ "mxSleep": {
+  "message": "pestañas dormidas"
+ },
+ "mxSleepSub": {
+  "message": "Chrome libera su memoria"
+ },
+ "mxGather": {
+  "message": "Reuniendo datos"
+ },
+ "mxGatherSub": {
+  "message": "Se cuenta en este ordenador mientras navegas"
+ },
+ "mxProHead": {
+  "message": "¿Adónde se fue el día?"
+ },
+ "mxProBody": {
+  "message": "Pro añade aquí tu tiempo por sitio, las pestañas olvidadas y los duplicados. Se cuenta en este ordenador y nunca se envía."
+ },
+ "mxProLink": {
+  "message": "Ver qué muestra Pro →"
+ },
+ "mxH": {
+  "message": "$1 h $2 min"
+ },
+ "mxM": {
+  "message": "$1 min"
+ },
+ "mxS": {
+  "message": "menos de un minuto"
+ },
  "sortNameTitle": {
   "message": "Por título, de la A a la Z"
  },
