@@ -28,7 +28,7 @@ import { hasGroupsApi, syncGroups, getSavedGroups, removeSavedGroup, reopenGroup
 import { isOwnUrl, normalizeUrl, isWorthReopening, isCapturableUrl, cmpVersion } from './lib/ext.js';
 import { looksLikeAddress, addressUrl, isEmptyTab } from './lib/websearch.js';
 import { pro, planInfo, limits } from './lib/plan.js';
-import { getPrevSession, getClosedWins, missingWindows, openKeysOf, isBack, tabCount, winKey, getPastSessions } from './lib/session.js';
+import { getPrevSession, getClosedWins, removeClosedWins, missingWindows, openKeysOf, isBack, tabCount, winKey, getPastSessions } from './lib/session.js';
 import { staleTabs } from './lib/filters.js';
 import { proTag, proLink, priceTag, peekIcon, upgradeBtn, freeNote } from './lib/promo.js';
 import { mentionAllowed, withMention, withPeek, peekDue, stepDue, withStepShown, withQuiet } from './lib/promo-rules.js';
@@ -59,6 +59,7 @@ const IS_MAC = /mac/i.test((navigator.userAgentData && navigator.userAgentData.p
 
 // -------------------------------------------------------------------- state
 const state = {
+  restoring: new Map(), // closed windows on their way back: winKey -> { done, total } (their rows show it)
   capLater: () => {}, // what Esc does while the capture card is open (the same as its "Later")
   tabs: [],        // chrome.tabs.Tab[], most recently used first
   previews: {},    // tabId -> { img, url, t }
@@ -129,6 +130,7 @@ const ICON = {
   star: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" fill="var(--star-fill, none)"/></svg>',
   chevron: '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   windows: '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><rect x="1.5" y="4" width="9" height="8" rx="1.3" stroke="currentColor" stroke-width="1.3" fill="none"/><path d="M5.5 4V2.8a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v6.4a1 1 0 0 1-1 1h-3" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>',
+  restore: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 2.8 2.6 6.2 6 9.6M3 6.2h6.3a3.9 3.9 0 0 1 0 7.8H6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   more: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="3.5" cy="8" r="1.4" fill="currentColor"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/><circle cx="12.5" cy="8" r="1.4" fill="currentColor"/></svg>',
   grip: '<svg viewBox="0 0 16 16" width="10" height="14" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="4" r="1.2"/><circle cx="11" cy="4" r="1.2"/><circle cx="5" cy="8" r="1.2"/><circle cx="11" cy="8" r="1.2"/><circle cx="5" cy="12" r="1.2"/><circle cx="11" cy="12" r="1.2"/></g></svg>',
   check: '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -510,16 +512,28 @@ function closedWinRows() {
   const list = state.proOn ? state.closedWins : state.closedWins.slice(0, 1);
   const out = [h('div', 'whead', t('cwHead'))];
   for (const w of list) {
+    // A row like an open window's: the button brings it back (the arrow says so), ⋯ has the rest. While it is coming
+    // back the row stays where it is and counts the tabs, instead of vanishing and reappearing as the lists catch up.
+    const busy = state.restoring.get(winKey(w));
+    const row = h('div', 'winrow cwrow' + (busy ? ' busy' : ''));
+    row.dataset.key = winKey(w);
     const b = h('button', 'cwin');
     b.type = 'button';
+    b.disabled = !!busy;
     const ico = h('span', 'wico');
     const img = h('img'); img.src = favicon(w.tabs[w.active].u); img.alt = ''; ico.append(img);
     const txt = h('span', 'cwtx');
-    txt.append(h('span', 'cwname', winName(w)), h('span', 'meta', t('rsRow', tn('tabs', w.tabs.length), timeAgo(w.closedAt / 1000))));
-    b.append(ico, txt);
+    const meta = h('span', 'meta', busy ? cwBusyText(busy) : t('rsRow', tn('tabs', w.tabs.length), timeAgo(w.closedAt / 1000)));
+    txt.append(h('span', 'cwname', winName(w)), meta);
+    const go = h('span', 'cwgo' + (busy ? ' spin' : ''));
+    go.innerHTML = ICON.restore;
+    b.append(ico, txt, go);
     b.title = t('cwTip', tn('tabs', w.tabs.length));
+    b.setAttribute('aria-label', t('cwBring') + ': ' + winName(w) + ', ' + tn('tabs', w.tabs.length));
     b.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) restoreClosedWin(w); });
-    out.push(b);
+    row.append(b);
+    if (!busy) row.append(panelBtn('more wmore', 'more', t('cwMenu'), (ev) => closedWinMenu(w, ev.currentTarget)));
+    out.push(row);
   }
   const more = state.closedWins.length - list.length;
   if (more > 0) {
@@ -535,15 +549,39 @@ function closedWinRows() {
   }
   return out;
 }
+const cwBusyText = (p) => (p.total ? t('cwBusy', p.done, p.total) : t('cwBusyStart'));
+// Bring a closed window back. Several can be asked for in a row: each row shows its own progress, the worker brings
+// them back one after another, and the lists are redrawn once, when the last one is back.
 async function restoreClosedWin(w) {
-  state.closedWins = state.closedWins.filter((x) => x !== w);
+  const key = winKey(w);
+  if (state.restoring.has(key)) return;
+  state.restoring.set(key, { done: 0, total: 0 });
   renderWindows();
-  toast(t('cwRestoring', winName(w), tn('tabs', w.tabs.length)));
-  asking = true; // the new window must not count as the user leaving Tabatha
-  const r = await chrome.runtime.sendMessage({ type: MSG.RESTORE, wins: [{ key: winKey(w) }] }).catch(() => null);
+  asking = true; // the new windows must not count as the user leaving Tabatha
+  const r = await chrome.runtime.sendMessage({ type: MSG.RESTORE, wins: [{ key }] }).catch(() => null);
+  state.restoring.delete(key);
+  if (!r || !r.ok || !r.windows) toast(t('rsFailed'), true);
+  else state.closedWins = state.closedWins.filter((x) => winKey(x) !== key);
+  if (state.restoring.size) return renderWindows();
   setTimeout(() => { asking = false; }, 600);
-  if (!r || !r.ok || !r.windows) return toast(t('rsFailed'), true);
   if (!state.done) reload();
+}
+// Its ⋯ menu: bring it back, copy or bookmark its links, or take it off the list.
+function closedWinMenu(w, anchor) {
+  const tabs = w.tabs.map((x) => ({ url: x.u, title: x.ti }));
+  menu(anchor, [
+    { label: t('cwBring'), fn: () => restoreClosedWin(w) },
+    { label: t('actCopy'), fn: () => copyLinks(tabs, 'plain') },
+    { label: t('actCopyMd'), fn: () => copyLinks(tabs, 'md') },
+    { label: t('wmBookmark'), fn: () => bookmarkTabs(tabs, winName(w)) },
+    null,
+    { label: t('cwForget'), danger: true, fn: async () => {
+      const days = (await limits().catch(() => ({ closedDays: 7 }))).closedDays;
+      await removeClosedWins([winKey(w)], days).catch(() => {});
+      state.closedWins = state.closedWins.filter((x) => winKey(x) !== winKey(w));
+      renderWindows();
+    } },
+  ]);
 }
 
 // What you can do with a window: name it, tick its tabs, bookmark it, make a tab group of it, close it.
@@ -3462,8 +3500,15 @@ function listen() {
   chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     if (state.done || sender.id !== chrome.runtime.id || sender.tab) return;
     if (msg && msg.type === MSG.FLIP) return void finish('switch'); // a double tap went straight back to the previous tab
-    if (msg && msg.type === MSG.RESTORE_PROGRESS) { // windows coming back: the restore card's bar
+    if (msg && msg.type === MSG.RESTORE_PROGRESS) { // windows coming back: the restore card's bar, or the closed window's row
       if (state.restoreBar && msg.total > 0) state.restoreBar.style.width = Math.min(100, (100 * msg.done) / msg.total) + '%';
+      for (const k of Array.isArray(msg.keys) ? msg.keys : []) {
+        if (!state.restoring.has(k)) continue;
+        const p = { done: msg.done | 0, total: msg.total | 0 };
+        state.restoring.set(k, p);
+        const meta = [...el.wins.querySelectorAll('.cwrow')].find((r) => r.dataset.key === k)?.querySelector('.meta');
+        if (meta) meta.textContent = cwBusyText(p);
+      }
       return;
     }
     if (!msg || msg.type !== MSG.CYCLE) return;

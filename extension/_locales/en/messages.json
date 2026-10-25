@@ -1463,6 +1463,21 @@
  "cwHead": {
   "message": "Closed windows"
  },
+ "cwBring": {
+  "message": "Bring it back"
+ },
+ "cwForget": {
+  "message": "Remove from this list"
+ },
+ "cwMenu": {
+  "message": "Closed window options"
+ },
+ "cwBusy": {
+  "message": "Bringing back… $1 of $2"
+ },
+ "cwBusyStart": {
+  "message": "Bringing back…"
+ },
  "cwTip": {
   "message": "$1. Click to bring them back asleep."
  },

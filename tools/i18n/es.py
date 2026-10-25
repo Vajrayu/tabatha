@@ -346,6 +346,7 @@ M = {
  "rsTabsTip": "Elegir pestañas",
  "rsMoreTabs": "+ $1 pestañas más",
  "cwHead": "Ventanas cerradas",
+ "cwBring": "Recuperarla", "cwForget": "Quitar de esta lista", "cwMenu": "Opciones de la ventana cerrada", "cwBusy": "Recuperando… $1 de $2", "cwBusyStart": "Recuperando…",
  "cwTip": "$1. Haz clic para recuperarlas dormidas.",
  "cwMore_one": "$1 ventana cerrada más",
  "cwMore_other": "$1 ventanas cerradas más",

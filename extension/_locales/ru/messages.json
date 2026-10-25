@@ -1691,6 +1691,21 @@
  "cwHead": {
   "message": "Закрытые окна"
  },
+ "cwBring": {
+  "message": "Вернуть"
+ },
+ "cwForget": {
+  "message": "Убрать из списка"
+ },
+ "cwMenu": {
+  "message": "Действия с закрытым окном"
+ },
+ "cwBusy": {
+  "message": "Возвращаю… $1 из $2"
+ },
+ "cwBusyStart": {
+  "message": "Возвращаю…"
+ },
  "cwTip": {
   "message": "$1. Нажмите, чтобы вернуть их спящими."
  },

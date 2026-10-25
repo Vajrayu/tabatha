@@ -283,5 +283,26 @@ const win = (T, wid, urls, o = {}) => ({ wid, t: Date.now() - 3600e3, b: 111, k:
   await a.bringToFront(); await T.tap(a);
   const list = await T.frame(a).evaluate(() => ({ rows: document.querySelectorAll('#wins .cwin').length, more: !!document.querySelector('#wins .cwmore') }));
   T.log('Pro left list: every closed window (30 days old too), no "more" line', list.rows === 3 && !list.more, JSON.stringify(list));
+  // 25 Oct (hand test): each row has a "bring back" arrow and a ⋯ menu; clicking several quickly shows progress on each
+  // row (they stay put instead of jumping between the lists), and each window comes back once.
+  const parts = await T.frame(a).evaluate(() => [...document.querySelectorAll('#wins .cwrow')].map((r) => ({ arrow: !!r.querySelector('.cwgo svg'), more: !!r.querySelector('.wmore') })));
+  T.log('…each closed window has a bring-back arrow and a ⋯ menu', parts.length === 3 && parts.every((x) => x.arrow && x.more), JSON.stringify(parts));
+  await T.frame(a).evaluate(() => document.querySelector('#wins .cwrow .wmore').click()); await sleep(300);
+  const items = await T.frame(a).evaluate(() => [...document.querySelectorAll('.menu .mi, .menu button')].map((b) => b.textContent.trim()).filter(Boolean));
+  T.log('…the ⋯ menu: Bring it back, Copy links, Copy as Markdown, Bookmark the window, Remove from this list', ['Bring it back', 'Copy links', 'Copy as Markdown', 'Bookmark the window', 'Remove from this list'].every((x) => items.includes(x)), JSON.stringify(items));
+  await T.frame(a).evaluate(() => document.querySelectorAll('.menu').forEach((m) => m.remove()));
+  const wb = new Set(await T.sw.evaluate(async () => (await chrome.windows.getAll({ windowTypes: ['normal'] })).map((w) => w.id)));
+  const busy = await T.frame(a).evaluate(async () => {
+    const rows = () => [...document.querySelectorAll('#wins .cwrow')];
+    rows()[0].querySelector('.cwin').click(); rows()[1].querySelector('.cwin').click();
+    await new Promise((r) => setTimeout(r, 60));
+    return rows().map((r) => ({ busy: r.classList.contains('busy'), meta: r.querySelector('.meta').textContent }));
+  });
+  T.log('…two quick clicks: both rows stay and say they are on their way back', busy.length === 3 && busy[0].busy && busy[1].busy && /^Bringing back/.test(busy[0].meta) && /^Bringing back/.test(busy[1].meta) && !busy[2].busy, JSON.stringify(busy));
+  await sleep(5000);
+  const wa = await T.sw.evaluate(async (old) => (await chrome.windows.getAll({ populate: true, windowTypes: ['normal'] })).filter((x) => !old.includes(x.id)).map((w) => w.tabs.map((x) => x.url.split('/').pop()).join()), [...wb]);
+  T.log('…each window came back once', wa.length === 2 && wa.includes('t3.html') && wa.includes('t1.html'), JSON.stringify(wa));
+  const left = await T.frame(a).evaluate(() => ({ rows: document.querySelectorAll('#wins .cwrow').length, busy: document.querySelectorAll('#wins .cwrow.busy').length })).catch(() => null);
+  T.log('…and the list then shows only the one still closed', !!left && left.rows === 1 && left.busy === 0, JSON.stringify(left));
   await T.close();
 }

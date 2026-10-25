@@ -1463,6 +1463,21 @@
  "cwHead": {
   "message": "Ventanas cerradas"
  },
+ "cwBring": {
+  "message": "Recuperarla"
+ },
+ "cwForget": {
+  "message": "Quitar de esta lista"
+ },
+ "cwMenu": {
+  "message": "Opciones de la ventana cerrada"
+ },
+ "cwBusy": {
+  "message": "Recuperando… $1 de $2"
+ },
+ "cwBusyStart": {
+  "message": "Recuperando…"
+ },
  "cwTip": {
   "message": "$1. Haz clic para recuperarlas dormidas."
  },

@@ -321,7 +321,8 @@ async function restoreOnce(asks) {
     wins.push(pick ? { ...w, pick } : w);
   }
   if (!wins.length) return { windows: again, tabs: 0 };
-  const say = (done, total) => chrome.runtime.sendMessage({ type: MSG.RESTORE_PROGRESS, done, total }).catch(() => {});
+  const keys = wins.map(winKey); // which windows these are, so the closed-windows list can show progress on their rows
+  const say = (done, total) => chrome.runtime.sendMessage({ type: MSG.RESTORE_PROGRESS, done, total, keys }).catch(() => {});
   const r = await restoreWindows(wins, { onProgress: say });
   if (r.windows) for (const w of wins) restoredAt.set(winKey(w), { at: Date.now(), closed: fromClosed.has(winKey(w)) }); // (one ask at a time: none is in flight now)
   await removeClosedWins(wins.map(winKey), days).catch(() => {});

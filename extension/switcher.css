@@ -762,6 +762,15 @@ html.solo .modal-back { background: transparent; }
 .wins .cwtx > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wins .cwname { font-size: 12.5px; font-weight: 600; }
 .wins .cwin .meta { font-size: 11px; color: var(--fg-3); }
+/* A closed window's row (25 Oct): the arrow says a click brings it back; ⋯ has the rest; busy = on its way back. */
+.wins .cwrow .cwin { flex: 1; min-width: 0; }
+.wins .cwgo { flex: none; display: inline-flex; color: var(--fg-3); opacity: .75; }
+.wins .cwin:hover .cwgo, .wins .cwin:focus-visible .cwgo { color: #FFD166; opacity: 1; }
+.wins .cwrow.busy .cwin { cursor: progress; color: var(--fg); }
+.wins .cwrow.busy .meta { color: #FFD166; }
+.wins .cwgo.spin { color: #FFD166; opacity: 1; animation: cwspin 1s linear infinite; }
+@keyframes cwspin { to { transform: rotate(-360deg); } }
+@media (prefers-reduced-motion: reduce) { .wins .cwgo.spin { animation: none; } }
 .wins .cwmore { display: block; width: 100%; padding: 6px 13px; border: 0; background: none; color: var(--fg-3); font: inherit; font-size: 12px; text-align: left; cursor: pointer; border-radius: 6px; }
 .wins .cwmore:hover { background: var(--fill); color: var(--fg-2); }
 .wins .more-pro { padding: 4px 13px 0; font-size: 11.5px; }
@@ -769,3 +778,8 @@ html.solo .modal-back { background: transparent; }
 .wins .more-pro .lnk:hover { text-decoration: underline; }
 @media (max-width: 1000px) { .wins .whead, .wins .cwtx, .wins .cwmore, .wins .more-pro { display: none; } .wins .cwin { justify-content: center; padding: 6px 0; } }
 
+/* A closed window's ⋯ sits beside its arrow (not over it), shown on hover or focus like an open window's. */
+.wins .cwrow { align-items: center; }
+.wins .cwrow .wmore { position: static; flex: none; margin-right: 2px; }
+.wins .cwrow:hover .wmore, .wins .cwrow:focus-within .wmore { opacity: 1; }
+@media (max-width: 1000px) { .wins .cwrow .wmore, .wins .cwgo { display: none; } }
