@@ -140,8 +140,17 @@ const bar = (f) => f.evaluate(() => { const a = document.getElementById('acts');
   await f().evaluate(() => { const x = document.querySelector('.menu.pf'); const open = [...x.querySelectorAll('.pfbody:not([hidden]) .pfopt')]; open[0].querySelector('input').click(); }); await sleep(600);
   g = await grid(f()); c = await chip(f());
   T.log('Site + Window combine (the filters are ANDed): "Filters · 2"', c.n === '2' && g.length <= 2, JSON.stringify({ g, c }));
+  // the bar's pieces sit side by side (the pills once reused the thumbnail badge's class and were stacked in a corner)
+  const lap = await f().evaluate(() => {
+    const parts = [document.getElementById('acts-n'), ...document.querySelectorAll('#acts-btns > *')].filter((n) => n && !n.hidden && n.offsetWidth);
+    const r = parts.map((n) => n.getBoundingClientRect());
+    const hits = [];
+    for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) if (r[i].left < r[j].right - 1 && r[j].left < r[i].right - 1 && r[i].top < r[j].bottom - 1 && r[j].top < r[i].bottom - 1) hits.push([parts[i].textContent, parts[j].textContent]);
+    return { n: parts.length, hits };
+  });
+  T.log('…the count, both pills and "Clear filters" sit side by side, nothing overlaps', lap.n >= 4 && lap.hits.length === 0, JSON.stringify(lap));
   // remove one by its pill, then clear with the chip
-  await f().evaluate(() => [...document.querySelectorAll('#acts-btns .pill')].find((p) => /^Site/.test(p.textContent)).click()); await sleep(500);
+  await f().evaluate(() => [...document.querySelectorAll('#acts-btns .fpill')].find((p) => /^Site/.test(p.textContent)).click()); await sleep(500);
   T.log('clicking a pill removes just that filter', (await chip(f())).n === '1', JSON.stringify(await chip(f())));
   await f().evaluate(() => document.getElementById('filters-btn').click()); await sleep(500);
   g = await grid(f());

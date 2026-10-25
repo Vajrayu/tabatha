@@ -986,7 +986,7 @@ function renderFilterBar() {
   el.actsBtns.hidden = false;
   const kids = [];
   if (k) for (const p of pro.filters.pills(state.pf, { windows: state.windows })) {
-    const pill = h('button', 'pill', p.label);
+    const pill = h('button', 'fpill', p.label); // (not 'pill': that is the thumbnail badge, absolutely placed)
     pill.type = 'button';
     pill.append(h('span', 'x', '×'));
     pill.addEventListener('click', (e) => { e.stopPropagation(); setPf(p.without()); });

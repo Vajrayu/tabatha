@@ -45,4 +45,20 @@ T.log('over a Chrome page the double-tap task says so, highlights an ordinary pa
 await page.evaluate(() => [...document.querySelectorAll('#dialog .row .btn')].find((b) => b.textContent === 'Take me there').click()); await new Promise((r) => setTimeout(r, 1200)); // (Tabatha's window closes itself)
 const L = await T.sw.evaluate(async () => { const v = (await chrome.storage.session.get('tourLesson')).tourLesson || null; const [act] = await chrome.tabs.query({ active: true, windowId: (await chrome.tabs.get(v ? v.home : 0).catch(() => ({}))).windowId }); return { v, active: act && act.id, url: act && act.url }; });
 T.log('…"Take me there": that page comes to the front and the lesson starts on it', !!L.v && L.v.stage === 'tap' && L.active === L.v.home && /^http/.test(L.url || ''), JSON.stringify(L));
+// The tab before it was the Chrome page (no card can be drawn there): the double tap must land on an ordinary page, where
+// the card says "again" (the owner, 25 Oct: from chrome://extensions the jump went back to the Chrome page and nothing showed).
+const home = T.ctx.pages().find((p) => !p.isClosed() && p.url() === L.url);
+if (home) {
+  await home.bringToFront(); await home.mouse.click(5, 5); await home.waitForTimeout(400);
+  await home.keyboard.down('Alt'); await home.keyboard.press('KeyQ'); await home.waitForTimeout(90); await home.keyboard.press('KeyQ'); await home.waitForTimeout(150); await home.keyboard.up('Alt');
+  await home.waitForTimeout(1300);
+}
+const L2 = await T.sw.evaluate(async () => {
+  const v = (await chrome.storage.session.get('tourLesson')).tourLesson || null;
+  const [act] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  return { v, active: act && act.id, url: act && act.url };
+});
+const awayPage = T.ctx.pages().find((p) => !p.isClosed() && p.url() === L2.url);
+const cardThere = awayPage ? await awayPage.evaluate(() => [...document.body.children].some((n) => n.tagName === 'DIV' && /2147483646/.test(n.getAttribute('style') || ''))).catch(() => false) : false;
+T.log('…the double tap from there lands on an ordinary page (not the Chrome page) and the card says "again"', !!home && !!L2.v && L2.v.stage === 'back' && /^http/.test(L2.url || '') && L2.active !== chromeTab.src && cardThere, JSON.stringify({ L2, cardThere }));
 await T.close();

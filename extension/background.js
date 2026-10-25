@@ -20,14 +20,14 @@ import {
   setOverlayTab, clearOverlayTab, createLaunch, getOnboard, updateOnboard, isCovered, addCovered,
   updateNudge, getReview, getPrefs, updatePrefs, noteUpdatedFrom, setSwept,
   clearOverlayTabIf, getStartupWait, setStartupWait, clearStartupWait, openedSinceBoot,
-  ownOpenNow, isOwnTab, getDupes, updateDupes, getWinNames, getMru, addOwnTabs,
+  ownOpenNow, isOwnTab, getDupes, updateDupes, getWinNames, getMru, setMru, addOwnTabs,
 } from './lib/store.js';
 import { dayOf } from './lib/review.js';
 import { t, loadLang } from './lib/i18n.js';
 import { syncGroups, hasGroupsApi } from './lib/groups.js';
 import { runSweep, cancelSweep, isSweeping, sweepJobs } from './lib/sweep.js';
 import { scheduleCapture, cancelCapture, captureWindow } from './lib/capture.js';
-import { isOwnUrl, normalizeUrl } from './lib/ext.js';
+import { isOwnUrl, normalizeUrl, isCapturableUrl } from './lib/ext.js';
 import { injectDupeNote } from './lib/dupenote.js';
 import { planInfo, saveLicence, clearLicence, limits } from './lib/plan.js';
 import { snapshotOf, getLastSession, setLastSession, getPrevSession, rotateSession, holdSnapshots, releaseSnapshots, snapshotState,
@@ -622,11 +622,36 @@ async function endLesson(v) {
 async function startLesson(tabId, replay) {
   const tab = await chrome.tabs.get(tabId);
   if (!INJECTABLE.test(tab.url || '')) return { ok: false };
+  // The double tap goes to the most recently used other tab, and the card has to follow it there: that tab must be an
+  // ordinary web page. Started from a Chrome page (New Tab, chrome://extensions), it would be that page, where no card can
+  // be drawn and the lesson stalled. So the most recent ordinary page is lined up as the previous tab; with none, the
+  // tour plays the double tap inside Tabatha instead ({ ok: false }).
+  const away = await lessonAway(tab.id);
+  if (!away) return { ok: false };
   const v = { home: tab.id, stage: 'tap', replay: replay === true, shown: [tab.id] };
   await setLesson(v);
   if (!tab.active) await goTo(tab);
+  await lineUpPrevious(tab.id, away.id);
   await showLessonCard(tab.id, 'tap');
   return { ok: true };
+}
+const lessonable = (x) => !!x && !x.incognito && !x.discarded && !isOwnUrl(x.url) && (/^file:/.test(x.url || '') || isCapturableUrl(x.url || ''));
+// The tab the lesson's double tap should land on: the previous tab if it can show the card, else the most recent ordinary page.
+async function lessonAway(homeId) {
+  const prev = await prevTab(homeId);
+  if (lessonable(prev)) return prev;
+  const mru = await getMru();
+  const tabs = (await chrome.tabs.query({ windowType: 'normal' })).filter((x) => x.id !== homeId && lessonable(x));
+  const rank = (x) => { const i = mru.indexOf(x.id); return i < 0 ? mru.length + 1e6 - (x.lastAccessed || 0) / 1e9 : i; };
+  return tabs.sort((a, b) => rank(a) - rank(b))[0] || null;
+}
+// Make `awayId` the tab a double tap from `homeId` goes to. Going to the home tab just put it first in the MRU (or will,
+// once onActivated runs), so wait for that, then put `awayId` right after it.
+async function lineUpPrevious(homeId, awayId) {
+  for (let i = 0; i < 20 && (await getMru())[0] !== homeId; i++) await new Promise((r) => setTimeout(r, 50));
+  const mru = await getMru();
+  if (mru[1] === awayId) return;
+  await setMru([homeId, awayId, ...mru.filter((id) => id !== homeId && id !== awayId)]);
 }
 async function lessonFlipped(v, fromId, to) {
   if (v.stage === 'tap' && fromId === v.home) {
