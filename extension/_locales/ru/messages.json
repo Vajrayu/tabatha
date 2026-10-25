@@ -284,6 +284,21 @@
  "closedLabel": {
   "message": "Закрыта"
  },
+ "closedMore": {
+  "message": "Показать ещё $1"
+ },
+ "histLabel": {
+  "message": "Из истории"
+ },
+ "setHistory": {
+  "message": "Искать и в истории Chrome"
+ },
+ "setHistoryNote": {
+  "message": "Страницы, которые вы открывали за последние 90 дней, появятся в поиске. Chrome спросит один раз. Ничего не уходит с этого компьютера."
+ },
+ "histDenied": {
+  "message": "Chrome не дал Tabatha доступ к истории, поиск остаётся по вкладкам."
+ },
  "reopenTip": {
   "message": "Открыть снова: $1"
  },

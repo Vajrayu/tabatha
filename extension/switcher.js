@@ -91,6 +91,9 @@ const state = {
   modal: null,     // 'tour' | 'ask' while a dialog is open
   sort: 'recent',  // 'recent' | 'newest' | 'oldest' | 'name' | 'time' (Pro) (Alt+Q always cycles by recent use)
   metrics: false,  // the metrics strip is on (25 Oct; remembered in view)
+  closedMore: 0,   // "Show more" under Recently closed: how many older entries are shown on top of the recent ones
+  histOn: false,   // Pro: "Search my Chrome history too" (the optional history permission is granted)
+  histHits: [],    // pages from Chrome's history that match the search (Pro, when histOn)
   week: {},        // "Your week" (lib/week.js): { 'YYYY-MM-DD': { o, c, s: { host: seconds } } }
   hostSecs: new Map(), // host -> seconds on it in the last 7 days (the Time spent sort, Pro)
   group: 'groups', // sections: 'groups' (Chrome tab groups) | 'site' | 'recent' (last used) | 'none'
@@ -178,6 +181,7 @@ async function load() {
   state.proOn = !!pro && plan.pro;
   state.email = plan.email;
   if (state.proOn && !state.pf) state.pf = pro.filters.empty();
+  state.histOn = state.proOn && await chrome.permissions.contains({ permissions: ['history'] }).catch(() => false);
   state.nocap = await getNoCapture().catch(() => new Set());
   const [stars, view] = await Promise.all([getStars().catch(() => ({})), getView().catch(() => null)]);
   state.stars = stars;
@@ -330,13 +334,43 @@ async function loadClosed() {
 // What the "Recently closed" section shows. Normally the last few hours, a few
 // entries, few whole windows; while searching, anything from the last 7 days.
 function closedFor(q) {
-  if (q) return state.closed.filter((c) => c.fields.some(([title, url]) => matches(q, title, url))).slice(0, LIMITS.RECENTLY_CLOSED_SEARCH);
+  if (q) return [...state.closed.filter((c) => c.fields.some(([title, url]) => matches(q, title, url))).slice(0, LIMITS.RECENTLY_CLOSED_SEARCH), ...state.histHits];
   const cutoff = Date.now() - LIMITS.RECENTLY_CLOSED_MAX_AGE_S * 1000;
   let windows = 0;
-  return state.closed
+  const recent = state.closed
     .filter((c) => !c.ts || c.ts >= cutoff)
     .filter((c) => c.kind !== 'window' || ++windows <= LIMITS.RECENTLY_CLOSED_WINDOWS)
     .slice(0, LIMITS.RECENTLY_CLOSED);
+  if (!state.closedMore) return recent;
+  // "Show more": the recent ones, then older ones a few at a time, as far back as the plan keeps (7 days Free, 90 Pro).
+  const seen = new Set(recent.map((c) => c.id));
+  return [...recent, ...state.closed.filter((c) => !seen.has(c.id)).slice(0, state.closedMore)];
+}
+// How many closed entries "Show more" can still add (none while searching or under the Starred filter).
+const closedLeft = () => (state.query.trim() || state.starOnly ? 0 : Math.max(0, state.closed.length - closedFor('').length));
+
+// Pro, "Search my Chrome history too": while the user types, pages from Chrome's history (90 days) that match and are
+// neither open nor already in the closed list come after the closed ones. Read when asked, kept in this page only.
+let histTimer = null;
+function findInHistory() {
+  clearTimeout(histTimer);
+  const q = state.query.trim();
+  if (!state.proOn || !state.histOn || q.length < 2 || !chrome.history) { if (state.histHits.length) { state.histHits = []; } return; }
+  histTimer = setTimeout(async () => {
+    const found = await chrome.history.search({ text: q, startTime: Date.now() - 90 * 86400e3, maxResults: 60 }).catch(() => []);
+    if (state.done || state.query.trim() !== q) return;
+    const have = new Set([...state.tabs.map((x) => normalizeUrl(urlOf(x))), ...state.closed.map((c) => normalizeUrl(c.url))]);
+    const out = [];
+    for (const v of found) {
+      const k = normalizeUrl(v.url);
+      if (!k || have.has(k) || !isWorthReopening(v.url) || !/^https?:/.test(v.url)) continue;
+      have.add(k);
+      out.push({ id: 'h' + v.id, kind: 'tab', url: v.url, title: v.title || hostOf(v.url), ts: v.lastVisitTime || 0, count: 1, session: null, fields: [[v.title, v.url]], preview: null, hist: true });
+      if (out.length >= 16) break;
+    }
+    state.histHits = out;
+    refresh({ keepKey: state.entries[state.sel] ? state.entries[state.sel].key : '-', follow: false });
+  }, 200);
 }
 
 // ------------------------------------------------------------ derive/filter
@@ -785,7 +819,7 @@ function renderCard(entry, index) {
     card.title = t('reopenTip', title) + (c.kind !== 'window' ? '\n' + c.url : '');
     card.append(head, entry.kind === 'star'
       ? thumbFor(entry, { label: t('starred'), sub: hostOf(entry.url), icon: ICON.star })
-      : thumbFor(entry, { label: t('closedLabel'), sub: hostOf(entry.url), icon: ICON.history }));
+      : thumbFor(entry, { label: entry.item && entry.item.hist ? t('histLabel') : t('closedLabel'), sub: hostOf(entry.url), icon: ICON.history }));
   }
 
   card.addEventListener('click', (e) => {
@@ -945,6 +979,20 @@ function render({ follow = true } = {}) {
   let at = 0;
   el.openGrid.replaceChildren(...state.sections.map((sec) => { const box = renderSection(sec, at); if (!sec.collapsed) at += sec.entries.length; return box; }));
   el.closedGrid.replaceChildren(...closed.map((e, i) => renderCard(e, i + state.openCount)));
+  if (!el.closedMore) {
+    el.closedMore = h('button', 'closedmore');
+    el.closedMore.type = 'button';
+    el.closedMore.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!pointerAllowed()) return;
+      state.closedMore += LIMITS.CLOSED_MORE_STEP;
+      refresh({ keepKey: state.entries[state.sel] ? state.entries[state.sel].key : '-', follow: false });
+    });
+    el.closedGrid.after(el.closedMore);
+  }
+  const more = Math.min(LIMITS.CLOSED_MORE_STEP, closedLeft());
+  el.closedMore.hidden = more === 0;
+  el.closedMore.textContent = t('closedMore', more);
   // While searching, "Recently closed" reaches back 7 days: say so, so nobody expects more.
   el.closedH.textContent = state.starOnly ? t('starredNotOpen') : state.query ? t(state.proOn ? 'closedSearchHPro' : 'closedSearchH') : t('recentlyClosed');
   el.openEmpty.textContent = state.starOnly && !state.query ? t('noStarredOpen') : t('noMatch');
@@ -3090,6 +3138,29 @@ async function weeklyPeek() {
 
 // ---- Settings (the gear in the footer): language, opening Tabatha when Chrome starts, the restart offer, the
 // shortcut, and the Pro card (one of Pro's two permanent homes, with the top-right button).
+// Pro: "Search my Chrome history too". The optional history permission is asked for when ticked (Chrome shows its own
+// prompt once), and given back when unticked. Nothing about history is stored by Tabatha.
+function historyRow() {
+  const c = h('input');
+  c.type = 'checkbox';
+  c.id = 'set-history';
+  c.checked = state.histOn;
+  c.addEventListener('change', async () => {
+    const want = c.checked;
+    asking = true; // Chrome's prompt takes the focus: not the user leaving
+    try {
+      if (want) state.histOn = await chrome.permissions.request({ permissions: ['history'] }).catch(() => false);
+      else { await chrome.permissions.remove({ permissions: ['history'] }).catch(() => {}); state.histOn = false; }
+    } finally { setTimeout(() => { asking = false; }, 300); }
+    c.checked = state.histOn;
+    if (!state.histOn) state.histHits = [];
+    if (want && !state.histOn) toast(t('histDenied'), true); // the user said no in Chrome's prompt
+    findInHistory();
+  });
+  const l = h('label', 'check', t('setHistory'));
+  l.prepend(c);
+  return [l, h('p', 'pfine', t('setHistoryNote'))];
+}
 async function openSettings(anchor, { redraw = false } = {}) {
   if (!redraw && closeIfOpen(anchor)) return; // the gear again closes Settings
   document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
@@ -3130,7 +3201,7 @@ async function openSettings(anchor, { redraw = false } = {}) {
   sc.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) openUrl('chrome://extensions/shortcuts'); });
   pop.append(h('h4', '', t('settings')), h('label', '', t('setLang')), lang,
     check('set-startup', t('setStartup'), prefs.startup, 'startup'), h('p', 'pfine', t('setStartupNote')),
-    check('set-restore', t('setRestore'), prefs.restoreOffer, 'restoreOffer'), sc, settingsProCard(!!pro && plan.pro, plan.email));
+    check('set-restore', t('setRestore'), prefs.restoreOffer, 'restoreOffer'), ...(!!pro && plan.pro ? historyRow() : []), sc, settingsProCard(!!pro && plan.pro, plan.email));
   pop.addEventListener('click', (e) => e.stopPropagation());
   pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); pop.remove(); el.search.focus(); } });
   pop._anchor = anchor;
@@ -3538,7 +3609,8 @@ function listen() {
   el.search.addEventListener('beforeinput', (e) => { if (altDown) e.preventDefault(); });
   el.search.addEventListener('input', () => {
     if (altDown && el.search.value !== state.query) { el.search.value = state.query; return; } // slipped through anyway
-    state.query = el.search.value; state.sel = 0; refresh({ keepKey: '-' }); toTop();
+    state.query = el.search.value; state.sel = 0; state.histHits = []; refresh({ keepKey: '-' }); toTop();
+    findInHistory();
     onbTyped();
   });
   el.newtab.addEventListener('click', async (e) => {

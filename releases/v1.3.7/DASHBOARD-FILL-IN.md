@@ -12,7 +12,7 @@ A feature update: bring your windows back after a restart, the double tap (Alt+Q
 ## 1. Package
 - **Upload new package** -> `store/tabatha-1.3.7.zip` (this folder).
 - Check: version **1.3.7**; name and summary unchanged; languages English, Russian, Spanish.
-- Permissions: `tabs storage scripting favicon sessions search` (+ optional `tabGroups`, `bookmarks`), host `<all_urls>`. The only difference from 1.3.6 is `search`, which Chrome does not warn about. Minimum Chrome is now **121** (was 116).
+- Permissions: `tabs storage scripting favicon sessions search` (+ optional `tabGroups`, `bookmarks`, `history`), host `<all_urls>`. The only difference from 1.3.6 is `search`, which Chrome does not warn about. Minimum Chrome is now **121** (was 116).
 
 ## 2. Store listing tab
 - **Descriptions:** paste **Appendix A** (English), **B** (Russian: pick Russian in the language list at the top of the Store listing tab) and **C** (Spanish). Copy only what's inside each box. They are copied from `store-listing.md`, which has the "Listing history" of what changed.
@@ -39,6 +39,8 @@ Needed to list the user's open tabs across all windows with their titles and URL
 ```
 Saves, on the user's own computer (chrome.storage.local): small tab-preview thumbnails keyed by page URL (kept while a tab with that page is open, otherwise 7 days; max 300 / about 6 MB); the title and address of tabs closed in the last 7 days (max 200); the user's open windows (title and address of each tab, pinned tabs, group names and colours; about 1 MB each for the current and previous session and for closed windows kept 7 days) so Tabatha can offer them back after a restart; tab groups the user chose to keep and pages the user starred until the user removes them; layout choices; settings (language, open at start-up, offering to bring windows back); counts of tabs opened and closed per day and seconds per site (host name only) for the last 8 weeks; how often Pro was mentioned; the first-run tour's progress; and small counters/flags for the "How is Tabatha working for you?" question and the "use Alt+Q" note. With the optional paid Pro: a signed licence note (email, plan) that Tabatha checks offline, and longer histories (closed tabs and windows 90 days, up to 60 past sessions). Uses chrome.storage.session (memory only) for tab order, open-tab titles and addresses, which tabs Chrome discarded, the last time the switcher opened, counts waiting to be written, and a launch token. Nothing is synced or sent anywhere; the CSP blocks all network requests.
 ```
+**`history` (optional, new on 25 Oct):** if the dashboard asks for a justification, paste: "Optional, requested only when a Pro user ticks 'Search my Chrome history too' in Settings. While the user types a search, Tabatha reads Chrome's history to show matching pages from the last 90 days next to their tabs. It keeps no copy, never changes the history and sends nothing anywhere." (An optional permission adds no install warning.)
+
 `scripting`, `favicon`, `sessions`, `tabGroups` (optional), `bookmarks` (optional), host permission `<all_urls>`: **unchanged** (copy from `releases/v1.3.3/DASHBOARD-FILL-IN.md` if the dashboard asks again).
 
 **`externally_connectable`** is not a permission and has no field on the dashboard; for the reviewer's information: it lets only https://viewtabatha.com/* (and the old https://tabatha-vert.vercel.app/*) send Tabatha a short message (is it installed, the signed Pro note, sign out) or hear three events (opened, tour done, flipped). No tab data ever goes to the page.

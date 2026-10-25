@@ -266,6 +266,21 @@
  "closedLabel": {
   "message": "Cerrada"
  },
+ "closedMore": {
+  "message": "Mostrar $1 más"
+ },
+ "histLabel": {
+  "message": "En tu historial"
+ },
+ "setHistory": {
+  "message": "Buscar también en mi historial de Chrome"
+ },
+ "setHistoryNote": {
+  "message": "Las páginas que visitaste en los últimos 90 días aparecen al buscar. Chrome te lo pregunta una vez. Nada sale de este ordenador."
+ },
+ "histDenied": {
+  "message": "Chrome no dio a Tabatha tu historial; la búsqueda sigue con tus pestañas."
+ },
  "reopenTip": {
   "message": "Volver a abrir: $1"
  },

@@ -266,6 +266,21 @@
  "closedLabel": {
   "message": "Closed"
  },
+ "closedMore": {
+  "message": "Show $1 more"
+ },
+ "histLabel": {
+  "message": "In your history"
+ },
+ "setHistory": {
+  "message": "Search my Chrome history too"
+ },
+ "setHistoryNote": {
+  "message": "Pages you visited in the last 90 days show up when you search. Chrome asks you once. Nothing leaves this computer."
+ },
+ "histDenied": {
+  "message": "Chrome didn’t give Tabatha your history, so search stays with your tabs."
+ },
  "reopenTip": {
   "message": "Reopen: $1"
  },

@@ -825,3 +825,7 @@ html.solo .modal-back { background: transparent; }
 .mxcard.mxpro .lnk { justify-self: start; color: #D2FF3C; font-weight: 650; text-decoration: none; }
 .mxcard.mxpro .lnk:hover { text-decoration: underline; }
 @media (max-width: 760px) { .mxcard.mxpro { grid-column: 1 / -1; } }
+/* "Show more" under Recently closed (25 Oct) */
+.closedmore { display: block; margin: 10px auto 0; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--fg-2); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.closedmore:hover, .closedmore:focus-visible { border-color: #FFD166; color: var(--fg); outline: 0; }
+.closedmore[hidden] { display: none; }

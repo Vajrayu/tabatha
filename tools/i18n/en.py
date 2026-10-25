@@ -54,7 +54,7 @@ M = {
  "sectionShow": "Show these tabs", "sectionCollapse": "Collapse this section",
  # cards
  "noPreview": "No preview yet", "sleeping": "Sleeping", "sleepingTip": "Sleeping: Chrome unloaded this tab to save memory. It reloads when you open it.",
- "closedLabel": "Closed", "reopenTip": "Reopen: $1", "pinned": "Pinned",
+ "closedLabel": "Closed", "closedMore": "Show $1 more", "histLabel": "In your history", "setHistory": "Search my Chrome history too", "setHistoryNote": "Pages you visited in the last 90 days show up when you search. Chrome asks you once. Nothing leaves this computer.", "histDenied": "Chrome didn’t give Tabatha your history, so search stays with your tabs.", "reopenTip": "Reopen: $1", "pinned": "Pinned",
  "star": "Star", "unstar": "Unstar", "starAria": "Star this page", "unstarAria": "Unstar this page",
  "closeTab": "Close tab", "closeTabTitle": "Close tab (Del)",
  "capturePreview": "Capture preview", "capturing": "Capturing…", "captureTitle": "Shows this tab for a moment to take its picture, then comes back",

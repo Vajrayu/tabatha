@@ -52,7 +52,7 @@ M = {
  "closedWindow": "Ventana · $1", "otherSites": "Otros sitios", "unnamedGroup": "Grupo sin nombre", "ungrouped": "Sin grupo", "untitled": "Sin título",
  "sectionShow": "Mostrar estas pestañas", "sectionCollapse": "Contraer esta sección",
  "noPreview": "Aún sin vista previa", "sleeping": "Dormida", "sleepingTip": "Dormida: Chrome descargó esta pestaña para ahorrar memoria. Se recarga al abrirla.",
- "closedLabel": "Cerrada", "reopenTip": "Volver a abrir: $1", "pinned": "Fijada",
+ "closedLabel": "Cerrada", "closedMore": "Mostrar $1 más", "histLabel": "En tu historial", "setHistory": "Buscar también en mi historial de Chrome", "setHistoryNote": "Las páginas que visitaste en los últimos 90 días aparecen al buscar. Chrome te lo pregunta una vez. Nada sale de este ordenador.", "histDenied": "Chrome no dio a Tabatha tu historial; la búsqueda sigue con tus pestañas.", "reopenTip": "Volver a abrir: $1", "pinned": "Fijada",
  "star": "Destacar", "unstar": "Quitar de destacadas", "starAria": "Destacar esta página", "unstarAria": "Quitar esta página de destacadas",
  "closeTab": "Cerrar pestaña", "closeTabTitle": "Cerrar pestaña (Supr)",
  "capturePreview": "Capturar vista previa", "capturing": "Capturando…", "captureTitle": "Muestra esta pestaña un momento para hacerle la foto y vuelve",

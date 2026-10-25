@@ -34,7 +34,8 @@
   ],
   "optional_permissions": [
     "tabGroups",
-    "bookmarks"
+    "bookmarks",
+    "history"
   ],
   "host_permissions": [
     "<all_urls>"
