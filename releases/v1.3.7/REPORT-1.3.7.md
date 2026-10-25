@@ -1,6 +1,6 @@
 # Tabatha 1.3.7: build report (22 Oct 2026)
 
-Built on `main` in parts A to M (local commits, nothing pushed or tagged). Version 1.3.7, minimum Chrome 121, one new permission (`search`, no install warning), plus `externally_connectable` for viewtabatha.com. The open-source build is `extension/`; the store build adds the private Pro package (`~/dev/tabatha-pro/build.sh` → `releases/v1.3.7/store/tabatha-1.3.7.zip`, kept out of git).
+Built on `main` in parts A to M (local commits, nothing pushed or tagged). Version 1.3.7, minimum Chrome 121, one new permission (`search`, no install warning), plus `externally_connectable` for viewtabatha.com. The open-source build is `extension/`; the store build adds the private Pro package (`~/dev/tabatha/private/pro/build.sh` → `releases/v1.3.7/store/tabatha-1.3.7.zip`, kept out of git).
 
 ## Full suite (22 Oct, one script at a time, lint clean)
 **42 scripts: 745 checks pass, 7 fail, 2 skip.** None of the 7 is new in 1.3.7:
@@ -43,7 +43,7 @@ Built on `main` in parts A to M (local commits, nothing pushed or tagged). Versi
 - Windows, and the Russian and Spanish text (native check: review sheet sections I, K, L).
 
 ## Audit, 24-25 Oct (3 passes: correctness and security, reliability and idempotency, performance and adversarial)
-Read in full: `background.js`, `lib/{plan,ext,session,restore,week,store,capture,sweep,dupenote,promo,promo-rules,websearch,filters,stale}.js`, `hotkey.js`, `sweep.js`, the 1.3.7 parts of `switcher.js` (tour, lesson, Pro step, web search, message listeners, opening pages), the manifest, and the private Pro package (`~/dev/tabatha-pro`: `build.sh`, `pro/index.js`, `pro/sessions.js`). Every finding below was shown by a test before it was fixed, and each new check fails on the code before the fix (run on a snapshot copy of the old `extension/`).
+Read in full: `background.js`, `lib/{plan,ext,session,restore,week,store,capture,sweep,dupenote,promo,promo-rules,websearch,filters,stale}.js`, `hotkey.js`, `sweep.js`, the 1.3.7 parts of `switcher.js` (tour, lesson, Pro step, web search, message listeners, opening pages), the manifest, and the private Pro package (`~/dev/tabatha/private/pro`: `build.sh`, `pro/index.js`, `pro/sessions.js`). Every finding below was shown by a test before it was fixed, and each new check fails on the code before the fix (run on a snapshot copy of the old `extension/`).
 
 **Findings and fixes** (no Critical or High found)
 - **Medium: a closed window could be brought back twice.** Two requests for the same window (a second click, or two switchers) both read the closed list before either had removed it: two identical windows. Evidence: `t-audit2`, old code: windows +2. Fix (`background.js` `restoreAsked`/`restoreOnce`): restores run one at a time, and a window brought back in the last minute (`RESTORE_AGAIN_MS`) is not opened again; the repeat counts as done only if the window may still be asked for or came off the closed list (so with Pro turned off a past session's window stays refused: `t-sessions`, which caught a first version of this fix). Now +1.
