@@ -120,17 +120,17 @@ const closeIt = async (p) => { for (let i = 0; i < 3 && (await within(p.$('ifram
   const [c] = await T.open(['alpha', 'beta']);
   const V = await T.sw.evaluate(() => chrome.runtime.getManifest().version);
   const walk = () => T.sw.evaluate((v) => chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: true, cap: v }, wnFrom: '1.3.6', promo: { day: {}, quietUntil: 0, stepShown: false, peekAt: 0 } }), V);
+  // From 1.3.6 the tour's search and double-tap tasks come first (1.3.8): Skip leads into the walkthrough.
+  const skipTour = async () => { await within(T.frame(c).evaluate(() => { const b = document.querySelector('#dialog .skip'); if (b) b.click(); })); await c.waitForTimeout(700); };
   await walk();
-  await T.tap(c); await c.waitForTimeout(800);
+  await T.tap(c); await c.waitForTimeout(800); await skipTour();
   // Esc in the middle: no step.
   await c.keyboard.press('Escape'); await c.waitForTimeout(400);
   T.log('Esc in the middle of the walkthrough ends it and shows the Pro step', !!(await stepCard(T, c)) && (await ls(T, 'promo')).stepShown === true);
   await closeIt(c);
   await walk();
-  await T.tap(c); await c.waitForTimeout(800);
-  // Through to the last card: the played first step is done with Alt+Q Q, the rest with →.
-  await c.keyboard.down('Alt'); await c.keyboard.press('KeyQ'); await c.waitForTimeout(90); await c.keyboard.press('KeyQ'); await c.waitForTimeout(150); await c.keyboard.up('Alt');
-  await c.waitForTimeout(1900);
+  await T.tap(c); await c.waitForTimeout(800); await skipTour();
+  // Through to the last card with →.
   for (let i = 0; i < 14; i++) {
     const last = await within(T.frame(c).evaluate(() => /^(\d+) \/ \1$/.test((document.querySelector('#dialog .stepof') || {}).textContent || '')));
     if (last) break;

@@ -17,7 +17,7 @@
 //     action keys close it instead of acting on something you can't see;
 //   - all page-provided text (titles, URLs) is rendered with textContent.
 
-import { MSG, KEY, FRAME_MSG, LIMITS, COFFEE_URL, REVIEW_URL, feedbackUrl, HELP_URL, SHOW_COFFEE, SHOW_PRO, siteUrl } from './lib/constants.js';
+import { MSG, KEY, FRAME_MSG, LIMITS, EARLY_BIRD_UNTIL, COFFEE_URL, REVIEW_URL, feedbackUrl, HELP_URL, SHOW_COFFEE, SHOW_PRO, siteUrl } from './lib/constants.js';
 import { ybit, icon as offerIcon } from './lib/ybit.js';
 import { getNoCapture, getMru, getPreviews, getClosedLog, getSlept, consumeLaunch, updateReview, getOnboard, updateOnboard, getCaptureNote, getStars, toggleStar, getView, updateView, setResume, takeResume, getPrefs, updatePrefs, getWnFrom, clearWnFrom, peekSwept, clearSwept, getWinNames, setWinName, markOwnOpen, getPromo, updatePromo, TOUR_STEPS } from './lib/store.js';
 import { cycleVerdict, hiddenTooLong } from './lib/stale.js';
@@ -32,7 +32,7 @@ import { picker as pickerOf } from './lib/picker.js';
 import { getPrevSession, getClosedWins, removeClosedWins, snapshotState, missingWindows, openKeysOf, isBack, tabCount, winKey, getPastSessions } from './lib/session.js';
 import { staleTabs } from './lib/filters.js';
 import { proTag, proLink, priceTag, peekIcon, upgradeBtn, freeNote } from './lib/promo.js';
-import { mentionAllowed, withMention, withPeek, peekDue, stepDue, withStepShown, withQuiet, dayKey } from './lib/promo-rules.js';
+import { mentionAllowed, withMention, withPeek, peekDue, stepDue, withStepShown, withQuiet, isQuiet, dayKey } from './lib/promo-rules.js';
 import { getWeek, hostOf as weekHost } from './lib/week.js';
 import { getTabStats, getSeen, clutter } from './lib/tabstats.js';
 import { peek as peekSprite } from './lib/ybit.js';
@@ -49,6 +49,7 @@ const el = {
   winHint: $('hint-win'), coffee: $('coffee'), pro: $('pro'),
   feedbackBtn: $('feedback-btn'), helpBtn: $('help-btn'), tourBtn: $('tour-btn'), groupsBtn: $('groups-btn'), sweepBtn: $('sweep-btn'),
   dupesBtn: $('dupes-btn'), dupesText: $('dupes-text'),
+  sale: $('sale'), saleText: $('sale-text'), saleGo: $('sale-go'), saleX: $('sale-x'),
   alert: $('alert'), alertText: $('alert-text'), alertBtn: $('alert-btn'), alertLater: $('alert-later'),
   acts: $('acts'), actsN: $('acts-n'), actsBtns: $('acts-btns'), selAll: $('sel-all'), selNone: $('sel-none'),
   body: $('body'), panel: $('panel'), panelBtn: $('panel-btn'), panelClose: $('panel-close'),
@@ -93,6 +94,7 @@ const state = {
   modal: null,     // 'tour' | 'ask' while a dialog is open
   sort: 'recent',  // 'recent' | 'newest' | 'oldest' | 'name' | 'time' (Pro) (Alt+Q always cycles by recent use)
   metrics: false,  // the metrics strip is on (25 Oct; remembered in view)
+  showClosed: true, // Settings: show "Recently closed" without a search (1.3.8; a search always reaches closed tabs)
   closedMore: 0,   // "Show more" under Recently closed: how many older entries are shown on top of the recent ones
   histOn: false,   // Pro: "Search my Chrome history too" (the optional history permission is granted)
   histHits: [],    // pages from Chrome's history that match the search (Pro, when histOn)
@@ -188,8 +190,9 @@ async function load() {
   if (state.proOn && !state.pf) state.pf = pro.filters.empty();
   state.histOn = state.proOn && await chrome.permissions.contains({ permissions: ['history'] }).catch(() => false);
   state.nocap = await getNoCapture().catch(() => new Set());
-  const [stars, view] = await Promise.all([getStars().catch(() => ({})), getView().catch(() => null)]);
+  const [stars, view, prefs0] = await Promise.all([getStars().catch(() => ({})), getView().catch(() => null), getPrefs().catch(() => null)]);
   state.stars = stars;
+  if (prefs0) state.showClosed = prefs0.showClosed;
   if (view) {
     state.sort = view.sort;
     state.metrics = view.metrics;
@@ -520,7 +523,7 @@ function derive() {
       .sort((a, b) => b[1].t - a[1].t)
       .map(([k, st]) => ({ kind: 'star', key: 'st' + k, item: { id: k, url: st.u, title: st.ti, ts: st.t }, preview: state.starPreviews[k] || null }));
   } else {
-    closed = closedFor(q).map((item) => ({ kind: 'closed', key: 'c' + item.id, item, preview: item.preview }));
+    closed = !q && !state.showClosed ? [] : closedFor(q).map((item) => ({ kind: 'closed', key: 'c' + item.id, item, preview: item.preview }));
   }
 
   state.entries = [...shown, ...closed];
@@ -1366,7 +1369,7 @@ function tipTruncated() {
 
 // The card area starts below the header, the toolbar, the alert bar and the quick-actions bar (if shown).
 function setTop() {
-  let top = el.bar.offsetHeight + el.tools.offsetHeight + (el.alert.hidden ? 0 : el.alert.offsetHeight + 4);
+  let top = el.bar.offsetHeight + el.tools.offsetHeight + (el.alert.hidden ? 0 : el.alert.offsetHeight + 4) + (el.sale.hidden ? 0 : el.sale.offsetHeight + 6);
   if (!el.acts.hidden) { el.acts.style.top = (top + 2) + 'px'; top += el.acts.offsetHeight + 10; } // the actions bar sits right under the toolbar
   el.body.style.setProperty('--top', top + 'px');
 }
@@ -2534,6 +2537,8 @@ function showDialog(kind, nodes) {
   el.modal.className = 'modal-back'; // nothing left over from the first-run tour's card
   el.dialog.className = 'dialog';
   el.dialog.removeAttribute('data-at');
+  el.dialog.removeAttribute('data-side'); // a tour card's place and arrow: the next dialog is centred (1.3.8: the Pro step
+  el.dialog.style.left = el.dialog.style.top = ''; // opened where the walkthrough's last card was, cut off at the bottom)
   el.dialog.setAttribute('aria-modal', 'true');
   el.dialog.replaceChildren(...nodes);
   el.modal.hidden = false;
@@ -2637,9 +2642,18 @@ function walkSteps(from) {
 }
 let TOUR = [];
 let tourAt = 0;
+// The walkthrough after an update (1.3.8). Coming from before 1.3.7, the search and the double tap are taught the way a new
+// install learns them: as the first-run tour's real tasks (a word typed, then the double tap's round trip on a page), not as
+// cards that only describe them. The walkthrough of what's new follows the tour (tourOver), without those two steps.
+const TAUGHT = ['press', 'tap', 'move', 'search'];
+// `step`: the tour task it was on (onb.step), e.g. 'end' after the double tap's lesson on a page.
+function startUpdate(from, step = '') {
+  if (from && cmpVersion(from, '1.3.7') < 0) return startTour(TOUR_STEPS.includes(step) && step !== 'arrows' ? step : 'type', { update: true });
+  startWalk(from);
+}
 // Starts the walkthrough. Nothing to show (an update that changed nothing visible): it just counts as seen.
-function startWalk(from = '') {
-  TOUR = walkSteps(from);
+function startWalk(from = '', { skip = [] } = {}) {
+  TOUR = walkSteps(from).filter((s) => !skip.includes(s.id));
   if (!TOUR.length) return endTour();
   tourStep(0);
 }
@@ -2831,10 +2845,10 @@ function pickWords(n = 3) {
 // A tab the page lesson can run on: an ordinary web page (Chrome lets no extension draw on its own pages or the Web Store).
 const lessonable = (x) => !!x && !x.discarded && (/^file:/.test(x.url || '') || isCapturableUrl(x.url || ''));
 
-function startTour(step = 'arrows', { replay = false } = {}) {
+function startTour(step = 'arrows', { replay = false, update = false } = {}) {
   if (state.done) return;
   if (state.modal) closeDialog();
-  onbTour = { step, replay, word: null, arrows: 0, busy: false, marked: false };
+  onbTour = { step, replay, update, word: null, arrows: 0, busy: false, marked: false };
   el.pro.hidden = true; // the Pro button comes after the tour
   onbGo(step);
 }
@@ -2844,6 +2858,7 @@ function onbGo(step) {
   if (!T || state.done) return;
   for (let i = Math.max(0, TOUR_STEPS.indexOf(step)); i < TOUR_STEPS.length; i++) {
     const s = TOUR_STEPS[i];
+    if (T.update && (s === 'window' || s === 'capture')) continue; // an update teaches only the search and the double tap
     if (s === 'type' && state.tabs.length < 2) continue;
     if (s === 'type' && !T.words) T.words = pickWords();
     if (s === 'window' && state.windows.length < 2) continue;
@@ -3005,6 +3020,15 @@ function tourOver({ skipped = false } = {}) {
   closeDialog();
   el.pro.hidden = !SHOW_PRO;
   if (T.replay) return;
+  // After an update, the walkthrough of what's new comes next (it ends with the Pro step). The double tap's round trip
+  // reopened Tabatha on another tab, so the pending update is read back from storage, not from T.
+  getWnFrom().catch(() => '').then((from) => {
+    if (state.done) return;
+    if (from && cmpVersion(from, VERSION) < 0) return startWalk(from, { skip: TAUGHT });
+    proAfterTour(skipped);
+  });
+}
+function proAfterTour(skipped) {
   // Done or Skip: a Free user meets the Pro step (once) and Tabatha stays open behind it. With none to show, Done closes Tabatha and Skip leaves it open.
   maybeProStep().then((shown) => { if (!shown && !skipped) finish('cancel'); }).catch(() => { if (!skipped) finish('cancel'); });
 }
@@ -3092,7 +3116,7 @@ function offerCapture({ scoped = false, first = false, walk = null } = {}) {
   if (!plan || !plan.todo.length) return false;
   const n = plan.todo.length, w = plan.wins, all = plan.total; // n picks the tier, times and buttons; all is what the heading counts
   const answered = () => (first ? updateOnboard({ cap: VERSION }).catch(() => {}) : Promise.resolve());
-  const later = async () => { await answered(); closeDialog(); if (walk !== null) startWalk(walk); };
+  const later = async () => { await answered(); closeDialog(); if (walk !== null) startUpdate(walk); };
   const go = (tabs) => async () => { await answered(); runCapture(tabs.map((x) => x.id), { scoped, walk }); };
   let head, body;
   if (n <= 10) { head = t('capH1', tabsNoun(all)); body = t('capB1', capTime(n)); }
@@ -3145,7 +3169,7 @@ function askStep1() {
   const faces = h('div', 'faces');
   for (const [label, mood] of [['moodGood', 'good'], ['moodOkay', 'okay'], ['moodBad', 'bad']]) faces.append(button(t(label), '', () => askStep2(mood)));
   const row = h('div', 'row');
-  row.append(button(t('dontAsk'), 'quiet', () => { reviewDone(); closeDialog(); }), h('span', 'grow'), button(t('notNow'), 'quiet', closeDialog));
+  row.append(button(t('dontAsk'), 'quiet', () => { reviewDone(); closeDialog(); }), h('span', 'grow'), button(t('remindLater'), 'quiet', closeDialog));
   showDialog('ask', [title, para(t('askBody')), faces, row]);
 }
 function askStep2(mood) {
@@ -3155,14 +3179,14 @@ function askStep2(mood) {
   const row = h('div', 'row');
   if (good) row.append(button(t('reviewBtn'), 'primary', goReview));
   else row.append(button(t('surveyBtn'), 'primary', async () => { await reviewDone(); openUrl(siteUrl('/survey', 'extension-prompt', '&mood=' + mood)); }), button(t('reviewBtn'), '', goReview));
-  row.append(h('span', 'grow'), button(t('notNow'), 'quiet', closeDialog));
-  // The Pro waitlist, offered to everyone who answered, as its own eye-catching button.
+  row.append(h('span', 'grow'), button(t('remindLater'), 'quiet', closeDialog));
+  // Pro, offered to everyone who answered (Free only: goPro), as its own eye-catching button.
   const pro = h('button', 'pixbtn pro wide');
   pro.type = 'button';
   pro.innerHTML = ICON.crown;
   pro.append(h('span', '', t('proAsk')));
   pro.addEventListener('click', async (e) => { e.stopPropagation(); if (!pointerAllowed()) return; await reviewDone(); goPro('extension-prompt'); });
-  showDialog('ask', [title, para(t(good ? 'askGoodBody' : 'askBadBody')), row, h('hr'), pro, h('p', 'note', t('askNote'))]);
+  showDialog('ask', [title, para(t(good ? 'askGoodBody' : 'askBadBody')), row, ...(state.proOn ? [] : [h('hr'), pro]), h('p', 'note', t('askNote'))]);
 }
 function askLater() { closeDialog(); }
 
@@ -3273,6 +3297,25 @@ function showPeek() {
     setTimeout(() => spot.remove(), 2000),
   ];
 }
+// The early-bird strip under the toolbar (1.3.8, the owner): Free users, on ordinary opens (not during a tour or a
+// walkthrough), until EARLY_BIRD_UNTIL. × hides it and keeps Pro quiet for 14 days, like "Not right now".
+async function saleStrip() {
+  if (state.proOn || !SHOW_PRO || Date.now() >= EARLY_BIRD_UNTIL) return;
+  const p = await getPromo().catch(() => null);
+  if (!p || isQuiet(p) || state.done) return;
+  el.saleText.textContent = t('saleText');
+  el.saleGo.textContent = t('saleGo');
+  el.saleX.setAttribute('aria-label', t('saleClose'));
+  el.saleX.title = t('saleClose');
+  el.sale.hidden = false;
+  updatePromo((x) => withMention(x, 'banner')).catch(() => {});
+  setTop();
+}
+function saleHide() {
+  el.sale.hidden = true;
+  updatePromo((x) => withQuiet(x)).catch(() => {});
+  setTop();
+}
 async function weeklyPeek() {
   if (state.proOn) return;
   const p = await getPromo().catch(() => null);
@@ -3309,7 +3352,7 @@ async function openSettings(anchor, { redraw = false } = {}) {
   if (!redraw && closeIfOpen(anchor)) return; // the gear again closes Settings
   document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
   const [prefs, plan, keys] = await Promise.all([
-    getPrefs().catch(() => ({ lang: 'auto', startup: false, restoreOffer: true })),
+    getPrefs().catch(() => ({ lang: 'auto', startup: false, restoreOffer: true, showClosed: true })),
     planInfo().catch(() => ({ pro: false, email: '' })),
     chrome.commands.getAll().then((cs) => (cs.find((c) => c.name === 'open-switcher') || {}).shortcut || '').catch(() => ''),
   ]);
@@ -3338,6 +3381,8 @@ async function openSettings(anchor, { redraw = false } = {}) {
     l.prepend(c);
     return l;
   };
+  const closedRow = check('set-closed', t('setClosed'), prefs.showClosed, 'showClosed');
+  closedRow.querySelector('input').addEventListener('change', (e) => { state.showClosed = e.target.checked; refresh(); });
   const sc = h('button', 'setrow');
   sc.type = 'button';
   sc.id = 'set-keys';
@@ -3345,7 +3390,7 @@ async function openSettings(anchor, { redraw = false } = {}) {
   sc.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) openUrl('chrome://extensions/shortcuts'); });
   pop.append(h('h4', '', t('settings')), h('label', '', t('setLang')), lang,
     check('set-startup', t('setStartup'), prefs.startup, 'startup'), h('p', 'pfine', t('setStartupNote')),
-    check('set-restore', t('setRestore'), prefs.restoreOffer, 'restoreOffer'), ...(!!pro && plan.pro ? historyRow() : []), sc, settingsProCard(!!pro && plan.pro, plan.email));
+    check('set-restore', t('setRestore'), prefs.restoreOffer, 'restoreOffer'), closedRow, ...(!!pro && plan.pro ? historyRow() : []), sc, settingsProCard(!!pro && plan.pro, plan.email));
   pop.addEventListener('click', (e) => e.stopPropagation());
   pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); pop.remove(); el.search.focus(); } });
   pop._anchor = anchor;
@@ -3566,9 +3611,10 @@ async function firstRun() {
   const from = await getWnFrom().catch(() => '');
   if (from && cmpVersion(from, VERSION) >= 0) clearWnFrom().catch(() => {}); // nothing newer to show (a downgrade, or a reload)
   else if (from) { // that's enough for this open: no peek, no question
-    return whenTapMode(() => { if (onb.cap === VERSION || !mostlyBare() || !offerCapture({ first: true, walk: from })) startWalk(from); });
+    return whenTapMode(() => { if (onb.cap === VERSION || !mostlyBare() || !offerCapture({ first: true, walk: from })) startUpdate(from, onb.step); });
   }
   weeklyPeek();
+  saleStrip();
   const plan = reviewPrompt(rv, Date.now(), { firstToday });
   if (plan === 'ask') {
     updateReview((r) => ({ ...r, asks: r.asks + 1, lastAsk: Date.now() })).catch(() => {});
@@ -3809,6 +3855,8 @@ function listen() {
   on(el.helpBtn, () => openUrl(HELP_URL));
   on(el.feedbackBtn, () => openUrl(feedbackUrl()));
   on(el.tourBtn, () => startTour('arrows', { replay: true }));
+  on(el.saleGo, () => goPro('banner'));
+  on(el.saleX, saleHide);
   on($('settings-btn'), (e) => openSettings(e.currentTarget));
   on(el.groupsBtn, enableGroups);
   on(el.dupesBtn, closeDupes);
@@ -3993,7 +4041,7 @@ function getLaunch() {
   // Back from the tour's capture task: the tour goes on.
   else if (resume.tour && TOUR_STEPS.includes(resume.tour.step)) whenTapMode(() => startTour(resume.tour.step, { replay: resume.tour.replay === true }));
   // Back from the capture card's run: the walkthrough it was in front of comes next.
-  else if (resume.walk === '' || (typeof resume.walk === 'string' && /^\d+(\.\d+){0,3}$/.test(resume.walk))) whenTapMode(() => startWalk(resume.walk));
+  else if (resume.walk === '' || (typeof resume.walk === 'string' && /^\d+(\.\d+){0,3}$/.test(resume.walk))) whenTapMode(() => startUpdate(resume.walk));
   healthCheck();
   el.feedbackBtn.hidden = false;
   try {

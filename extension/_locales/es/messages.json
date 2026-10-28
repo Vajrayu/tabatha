@@ -825,13 +825,16 @@
   "message": "Contarte qué ayudaría"
  },
  "proAsk": {
-  "message": "Unirme a la lista de espera de Tabatha Pro"
+  "message": "Obtener Tabatha Pro"
  },
  "askNote": {
   "message": "Todo se abre en una pestaña nueva. Tabatha no envía nada por sí misma."
  },
  "notNow": {
   "message": "Ahora no"
+ },
+ "remindLater": {
+  "message": "Recordármelo más tarde"
  },
  "dontAsk": {
   "message": "No volver a preguntar"
@@ -1537,6 +1540,18 @@
  },
  "setRestore": {
   "message": "Ofrecer recuperar las ventanas tras reiniciar"
+ },
+ "saleText": {
+  "message": "Precio de lanzamiento: Tabatha Pro a $12 en lugar de $19 para las primeras 100 personas. Hasta el 30 de noviembre."
+ },
+ "saleGo": {
+  "message": "Ver Pro →"
+ },
+ "saleClose": {
+  "message": "Ocultar dos semanas"
+ },
+ "setClosed": {
+  "message": "Mostrar las pestañas cerradas hace poco (la búsqueda las sigue encontrando)"
  },
  "setKeys": {
   "message": "Atajo de teclado"

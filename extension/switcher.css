@@ -477,6 +477,12 @@ html.window .foot { bottom: 16px; }
 .tour-hl { outline: 3px solid #FFD166; outline-offset: 3px; border-radius: 8px; }
 
 /* ---------- alert bar: a quiet note, not a warning ---------- */
+.sale { margin: 0 var(--gutter) 6px; padding: 6px 8px 6px 12px; background: #D2FF3C; color: #1B2A4A; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 12px;
+  box-shadow: 0 0 0 2px #1B2A4A, 3px 3px 0 2px #1B2A4A; }
+.sale #sale-text { flex: 1; min-width: 0; }
+.sale .lnk { background: none; border: 0; padding: 2px 4px; color: #1B2A4A; font: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
+.sale .salex { flex: none; width: 24px; height: 24px; border: 0; background: none; color: #1B2A4A; font-size: 20px; line-height: 1; cursor: pointer; }
+.sale .lnk:hover, .sale .lnk:focus-visible, .sale .salex:hover, .sale .salex:focus-visible { background: rgba(27,42,74,.12); outline: none; }
 .alert { margin: 0 var(--gutter) 6px; padding: 6px 12px; border-radius: 8px; background: var(--fill); border: 1px solid var(--line); color: var(--fg-2); font-size: 12.5px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .alert::before { content: 'i'; flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--fg-3); color: var(--fg-3); font: italic 700 11px/13px Georgia, serif; text-align: center; }
 .alert .btn { background: none; border: 0; padding: 2px 4px; color: #FFD166; font-size: 12.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
@@ -563,6 +569,8 @@ html.window .foot { bottom: 16px; }
 .offers .offer.more { grid-column: 1 / -1; display: block; text-align: left; border: 0; cursor: pointer; font: inherit; color: #1B2A4A; background: #D2FF3C; }
 .offers .offer.more:hover { background: #c4f21f; }
 .prostep .freenote { margin-top: 22px; }
+/* a short window: the whole card fits and scrolls (Y-bit's peek above it would be cut off, so it goes) */
+@media (max-height: 760px) { .dialog.manual.prostep { max-height: calc(100vh - 24px); overflow: auto; } .prostep .psyb { display: none; } }
 .freenote > .btn { flex: none; }
 .pointer { position: fixed; z-index: 8; transform: translateX(-70%); display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #EBFFA6; color: #1B2A4A; font-weight: 700; font-size: 14px;
   box-shadow: 0 0 0 3px #1B2A4A, 4px 4px 0 3px #1B2A4A; animation: offerIn .3s steps(3) both; }

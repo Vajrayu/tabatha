@@ -825,13 +825,16 @@
   "message": "Tell me what would help"
  },
  "proAsk": {
-  "message": "Join the Tabatha Pro waitlist"
+  "message": "Get Tabatha Pro"
  },
  "askNote": {
   "message": "Each opens in a new tab. Tabatha itself sends nothing."
  },
  "notNow": {
   "message": "Not now"
+ },
+ "remindLater": {
+  "message": "Remind me later"
  },
  "dontAsk": {
   "message": "Don’t ask again"
@@ -1537,6 +1540,18 @@
  },
  "setRestore": {
   "message": "Offer to bring back windows after a restart"
+ },
+ "saleText": {
+  "message": "Early bird: Tabatha Pro is $12 instead of $19 for the first 100 people. Until 30 November."
+ },
+ "saleGo": {
+  "message": "See Pro →"
+ },
+ "saleClose": {
+  "message": "Hide for two weeks"
+ },
+ "setClosed": {
+  "message": "Show recently closed tabs (a search still finds them)"
  },
  "setKeys": {
   "message": "Keyboard shortcut"

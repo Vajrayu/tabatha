@@ -2,6 +2,9 @@
 // the steps newer than V, marked New / Moved / Changed, then "Also fixed since you last looked" (at most 6 lines + "and N
 // more"), listing only fixes of bugs the user's version had (each fix knows the version its bug first shipped in). 1.3.7's
 // first step is played: it waits for Alt+Q Q, then moves on by itself.
+// 1.3.8: an update from before 1.3.7 first gets the first-run tour's real tasks for the search and the double tap (not the
+// window or capture tasks), and the walkthrough that follows leaves those two steps out. The Pro step after it is centred
+// (it used to open where the walkthrough's last card had been, cut off).
 // Several updates before Tabatha is opened keep the oldest version they came from. A step whose when() is false
 // is skipped; it shows once; it comes before (never on top of) the review question. ("How it works" replays the
 // first-run tour now: t-tour.)
@@ -36,8 +39,15 @@ const f = () => T.frame(a);
 // A frame that goes away mid-call can leave evaluate() waiting forever: give up after a moment.
 const within = (p, ms = 3000) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
 // Opens Tabatha and pages through the walkthrough with →, collecting each step's title, mark and list.
+// An update from before 1.3.7: the tour's search task shows first; Skip leads into the walkthrough. Returns that task's title.
+let tourSeen = '';
+async function skipTour() {
+  const card = await within(f().evaluate(() => (!document.getElementById('modal').hidden && document.getElementById('dialog').dataset.at) ? { at: document.getElementById('dialog').dataset.at, title: document.getElementById('dlg-title').textContent } : null).catch(() => null));
+  tourSeen = card ? card.at + ': ' + card.title : '';
+  if (card) { await f().evaluate(() => document.querySelector('#dialog .skip').click()); await a.waitForTimeout(600); }
+}
 async function walk(open = true) {
-  if (open) { await T.tap(a); await a.waitForTimeout(700); }
+  if (open) { await T.tap(a); await a.waitForTimeout(700); await skipTour(); }
   const steps = [];
   for (let i = 0; i < 14; i++) {
     const fr = f();
@@ -59,8 +69,10 @@ const done = async () => { await a.keyboard.press('Escape'); await a.waitForTime
 
 // 1.3.3 → now
 let steps = await walk();
-const ALL_137 = 'Jump back in a blink. [New] · Search the web from here. [New] · Sort and group [New] · Filters, in one place. [New] · Your windows [Changed] · Chrome closed? Get your windows back. [New]';
-T.log('1.3.3 → now: the double tap, search the web, Group by, filters, window list (changed), bring back windows, actions bar (moved), panel tabs (changed), then the fixes',
+const TYPE_TASK = 'type: Find any tab by typing.';
+T.log('1.3.3 → now: first the tour\'s search task (the way a new install learns it)', tourSeen === TYPE_TASK, tourSeen);
+const ALL_137 = 'Search the web from here. [New] · Sort and group [New] · Filters, in one place. [New] · Your windows [Changed] · Chrome closed? Get your windows back. [New]';
+T.log('…then, after Skip, the walkthrough without the double tap (taught by the tour): search the web, Group by, filters, window list (changed), bring back windows, actions bar (moved), panel tabs (changed), then the fixes',
   show(steps) === ALL_137 + ' · Many at once [Moved] · Groups and bookmarks [Changed] · Also fixed since you last looked', show(steps));
 const fixes = steps.length ? steps[steps.length - 1].items : [];
 const contrast = await f().evaluate(() => { const rgb = (s) => s.match(/\d+/g).slice(0, 3).map(Number); const lum = (c) => { const v = c.map((x) => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }; const li = document.querySelector('#dialog .news li'); const bg = rgb(getComputedStyle(document.getElementById('dialog')).backgroundColor); const fg = rgb(getComputedStyle(li).color); const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x); return +((a + .05) / (b + .05)).toFixed(1); });
@@ -78,7 +90,7 @@ await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 await ev(() => chrome.storage.local.set({ wnFrom: '1.3.4' }));
 steps = await walk();
 const last = (st) => (st.length ? st[st.length - 1].items : []);
-T.log('1.3.4 → now: the same minus the actions bar; fixes: the cold boot, dark pages, previews, smooth (not the 1.3.5-only list and Pro button)',
+T.log('1.3.4 → now (after the tour\'s tasks): the same minus the actions bar; fixes: the cold boot, dark pages, previews, smooth (not the 1.3.5-only list and Pro button)',
   show(steps) === ALL_137 + ' · Groups and bookmarks [Changed] · Also fixed since you last looked' && last(steps).length === 4 && last(steps)[1].startsWith('On dark-mode pages'), show(steps) + ' / ' + last(steps).join(' | '));
 // The last step's Done (Enter on the focused button) also ends it.
 await a.keyboard.press('Enter'); await a.waitForTimeout(300);
@@ -86,7 +98,7 @@ T.log('Done on the last card ends it and marks it seen', (await f().evaluate(() 
 await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 
 // 1.3.5 → now: 1.3.7's four steps, then 1.3.6's three fixes (all bugs 1.3.5 had).
-const ONLY_137 = 'Jump back in a blink. [New] · Search the web from here. [New] · Filters, in one place. [New] · Chrome closed? Get your windows back. [New]';
+const ONLY_137 = 'Search the web from here. [New] · Filters, in one place. [New] · Chrome closed? Get your windows back. [New]';
 await ev(() => chrome.storage.local.set({ wnFrom: '1.3.5' }));
 steps = await walk();
 T.log('1.3.5 → now: 1.3.7\'s steps, then the cold-boot fix, the readable list and the Pro button',
@@ -98,32 +110,39 @@ await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 // 1.3.6 → now: no fix to list (none of 1.3.7's fixes reached a released version).
 await ev(() => chrome.storage.local.set({ wnFrom: '1.3.6' }));
 steps = await walk();
-T.log('1.3.6 → now: the double tap, search the web, filters, bring back windows; no fixes card', show(steps) === ONLY_137, show(steps));
+T.log('1.3.6 → now: the tour\'s tasks, then search the web, filters, bring back windows; no fixes card', tourSeen === TYPE_TASK && show(steps) === ONLY_137, tourSeen + ' / ' + show(steps));
 await done(); await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 
-// The played step: Alt+Q Q (fast) pushes the keycaps in, says so, and moves on by itself; one slow Q doesn't.
+// The tour's tasks for an update from 1.3.6: a search that finds a tab does the first; the next is the double tap (the window
+// and capture tasks are a new install's only, though there are two windows here).
 await ev(() => chrome.storage.local.set({ wnFrom: '1.3.6' }));
 await T.tap(a); await a.waitForTimeout(700);
-const tapState = () => within(f().evaluate(() => ({ title: document.getElementById('dlg-title').textContent, down: [...document.querySelectorAll('#dialog .onbkeys kbd')].map((k) => k.classList.contains('down')), say: (document.querySelector('#dialog .bubble') || {}).textContent })).catch(() => null));
-let ts = await tapState();
-T.log('the played step shows Alt + Q Q as keycaps, "Your turn."', !!ts && ts.title.startsWith('Jump back in a blink') && ts.down.length === 3 && ts.say === 'Your turn.', JSON.stringify(ts));
-await a.keyboard.down('Alt'); await a.keyboard.press('KeyQ'); await a.waitForTimeout(700); await a.keyboard.up('Alt'); await a.waitForTimeout(100);
-ts = await tapState();
-T.log('…one Q, then too slow: "A bit faster", still on the step', !!ts && ts.title.startsWith('Jump back in a blink') && /^A bit faster/.test(ts.say), JSON.stringify(ts));
-await a.keyboard.down('Alt'); await a.keyboard.press('KeyQ'); await a.waitForTimeout(90); await a.keyboard.press('KeyQ'); await a.waitForTimeout(150); await a.keyboard.up('Alt');
-ts = await tapState();
-T.log('…Q Q fast: both keys pushed in, "That\'s it."', !!ts && ts.down[1] && ts.down[2] && /^That’s it\./.test(ts.say), JSON.stringify(ts));
-await a.waitForTimeout(1700);
-ts = await tapState();
-T.log('…then the next step by itself (search the web), and Tabatha is still open over the same tab', !!ts && ts.title.startsWith('Search the web') && (await T.isOpen(a)), JSON.stringify(ts));
+const at = () => within(f().evaluate(() => document.getElementById('modal').hidden ? '' : document.getElementById('dialog').dataset.at || 'walk').catch(() => null));
+T.log('an update from 1.3.6 starts at the search task', (await at()) === 'type', String(await at()));
+await a.keyboard.type('beta'); await a.waitForTimeout(3200);
+T.log('…a search that finds a tab moves on to the double tap (not the window or capture task)', (await at()) === 'tap', String(await at()));
+await skipTour();
+steps = await walk(false);
+T.log('…Skip: the walkthrough of what\'s new, without the double tap', show(steps) === ONLY_137, show(steps));
 await done(); await a.keyboard.press('Escape'); await a.waitForTimeout(400);
+T.log('…and the update counts as seen', !(await ev(() => chrome.storage.local.get('wnFrom').then((o) => o.wnFrom))));
+
+// The Pro step after the walkthrough's Done is centred and whole (1.3.7 opened it where the last card was, cut off).
+await ev(() => chrome.storage.local.set({ wnFrom: '1.3.6', promo: { day: {}, quietUntil: 0, stepShown: false, peekAt: 0 } }));
+await T.tap(a); await a.waitForTimeout(700); await skipTour();
+steps = await walk(false);
+const lastBtn = await within(f().evaluate(() => { const b = document.querySelector('#dialog .btn.primary'); const t = b && b.textContent; if (b) b.click(); return t; }).catch((e) => 'ERR ' + e.message));
+await a.waitForTimeout(900);
+const ps = !f() ? null : await within(f().evaluate(() => { const d = document.getElementById('dialog'); const r = d.getBoundingClientRect(); return { pro: d.classList.contains('prostep'), side: d.dataset.side || '', left: d.style.left, inside: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1, mid: Math.abs(r.left + r.width / 2 - innerWidth / 2) < 4 }; }).catch(() => null));
+T.log('the Pro step after an update walkthrough: centred, no arrow, inside the window', !!ps && ps.pro && !ps.side && !ps.left && ps.inside && ps.mid, show(steps) + ' / ' + lastBtn + ' / ' + JSON.stringify(ps));
+await a.keyboard.press('Escape'); await a.waitForTimeout(400); await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 
 // One window: the window step's when() is false.
 await ev(async () => { const ws = await chrome.windows.getAll(); for (const w of ws.slice(1)) await chrome.windows.remove(w.id); });
 await ev(() => chrome.storage.local.set({ wnFrom: '1.3.4' }));
 await a.waitForTimeout(500);
 steps = await walk();
-T.log('with one window the window step is left out', show(steps) === 'Jump back in a blink. [New] · Search the web from here. [New] · Sort and group [New] · Filters, in one place. [New] · Chrome closed? Get your windows back. [New] · Groups and bookmarks [Changed] · Also fixed since you last looked', show(steps));
+T.log('with one window the window step is left out', show(steps) === 'Search the web from here. [New] · Sort and group [New] · Filters, in one place. [New] · Chrome closed? Get your windows back. [New] · Groups and bookmarks [Changed] · Also fixed since you last looked', show(steps));
 await done(); await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 
 // The review question would be due: the walkthrough comes first, the question waits for a later open.
@@ -131,7 +150,7 @@ await ev(() => chrome.storage.local.set({ wnFrom: '1.3.4', rv: { since: 1, opens
 // (`day` is set to today by the first open, so the second open is not "the first of the day")
 steps = await walk();
 const rv = await ev(() => chrome.storage.local.get('rv').then((o) => o.rv));
-T.log('the walkthrough comes before the review question (not both, not on top)', steps[0] && steps[0].title === 'Jump back in a blink.' && rv.asks === 0, JSON.stringify({ first: steps[0] && steps[0].title, asks: rv.asks }));
+T.log('the walkthrough comes before the review question (not both, not on top)', tourSeen === TYPE_TASK && steps[0] && steps[0].title === 'Search the web from here.' && rv.asks === 0, JSON.stringify({ first: steps[0] && steps[0].title, asks: rv.asks }));
 await done(); await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 await T.tap(a); await a.waitForTimeout(800);
 const ask = await f().evaluate(() => !document.getElementById('modal').hidden && document.getElementById('dlg-title').textContent);

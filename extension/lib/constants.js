@@ -182,11 +182,16 @@ export const NUDGE = Object.freeze({
 
 // "How is Tabatha working for you?" timing. Counted on this device only (storage.local), same rules for everyone.
 export const REVIEW = Object.freeze({
-  ASK_AFTER_OPENS: 15,          // not before this many switcher opens...
-  ASK_AFTER_MS: 3 * 24 * 3600 * 1000,  // ...and this long after install
-  ASK_GAP_MS: 14 * 24 * 3600 * 1000,   // at most one ask per this long
-  ASK_MAX: 2,                   // then never again
+  // 1.3.8 (the owner, 28 Oct): asked sooner and more often; "Remind me later" brings it back after ASK_GAP_MS.
+  ASK_AFTER_OPENS: 10,          // not before this many switcher opens... (was 15)
+  ASK_AFTER_MS: 2 * 24 * 3600 * 1000,  // ...and this long after install (was 3 days)
+  ASK_GAP_MS: 7 * 24 * 3600 * 1000,    // at most one ask per this long (was 14 days)
+  ASK_MAX: 4,                   // then never again (was 2); never again at once after a review or "Don't ask again"
 });
+
+// The early-bird price ($12 for the first 100) is offered in Tabatha until this moment (local midnight, 1 Dec 2026).
+// Tabatha can't see how many spots are left (no network), so the strip promises no spot; /pro shows the real price.
+export const EARLY_BIRD_UNTIL = new Date(2026, 11, 1).getTime();
 
 export const REVIEW_URL = 'https://chromewebstore.google.com/detail/edjglhlabdmgacehahfdjjffapbkaekk/reviews?utm_source=extension';
 // The website (viewtabatha.com; the old tabatha-vert address redirects to it). Links only: the extension never sends anything there itself.

@@ -497,6 +497,7 @@ export async function getPrefs() {
     lang: ['auto', 'en', 'ru', 'es'].includes(v.lang) ? v.lang : 'auto',
     startup: v.startup === true,
     restoreOffer: v.restoreOffer !== false, // 1.3.7: offer to bring back windows after a restart (on unless turned off)
+    showClosed: v.showClosed !== false, // 1.3.8: the "Recently closed" section (off: only a search shows closed tabs)
   };
 }
 export function updatePrefs(patch) {
