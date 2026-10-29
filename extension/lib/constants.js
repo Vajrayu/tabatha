@@ -23,6 +23,7 @@ export const MSG = Object.freeze({
   RESTORE: 'tabatha:restore', // switcher -> background: bring back these windows, asleep ({ wins })
   RESTORE_PROGRESS: 'tabatha:restore-progress', // background -> switcher: { done, total } tabs opened so far
   TOUR_FLIP: 'tabatha:tour-flip', // switcher -> background: the tour's double tap: jump to the previous tab and open Tabatha there ({ src, step, replay })
+  WEB_SEARCH: 'tabatha:web-search', // switcher -> background: search the web / open an address ({ q, tabId, windowId }); the worker does it, so a closing overlay can't cut it short (1.3.8)
   TOUR_LESSON: 'tabatha:tour-lesson', // switcher -> background: teach the double tap on this page ({ tabId, replay }): Tabatha closes, a card on the page leads
   LESSON_CLOSE: 'tabatha:lesson-close', // the lesson card's × (content script -> background): the card goes, the tour picks up there next time
   TOUR_DONE: 'tabatha:tour-done', // switcher -> background: the first-run tour ended (tell the welcome page): { tapped }

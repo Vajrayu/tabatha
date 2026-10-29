@@ -20,8 +20,9 @@ import {
   setOverlayTab, clearOverlayTab, createLaunch, getOnboard, updateOnboard, isCovered, addCovered,
   updateNudge, getReview, getPrefs, updatePrefs, noteUpdatedFrom, setSwept,
   clearOverlayTabIf, getStartupWait, setStartupWait, clearStartupWait, openedSinceBoot,
-  ownOpenNow, isOwnTab, getDupes, updateDupes, getWinNames, getMru, setMru, addOwnTabs,
+  ownOpenNow, isOwnTab, getDupes, updateDupes, getWinNames, getMru, setMru, addOwnTabs, markOwnOpen,
 } from './lib/store.js';
+import { addressUrl, isEmptyTab } from './lib/websearch.js';
 import { dayOf } from './lib/review.js';
 import { t, loadLang } from './lib/i18n.js';
 import { syncGroups, hasGroupsApi } from './lib/groups.js';
@@ -666,6 +667,26 @@ async function endLesson(v) {
   await chrome.storage.session.remove(KEY.LESSON);
   for (const id of new Set([v.home, ...(v.shown || [])])) chrome.scripting.executeScript({ target: { tabId: id }, func: removeLessonCard }).catch(() => {});
 }
+// ---- Search the web (1.3.7; moved here in 1.3.8). An address opens in a tab, anything else goes to the user's own Chrome
+// search engine: next to the tab Tabatha was over, or in it when it is empty (a New Tab page or a blank page). It used to run
+// in the switcher, which opened about:blank and then asked Chrome to search in it; in real Chrome the new tab hides the page
+// the overlay sits on, the overlay closes, and the second call never came: Enter / Shift+Enter left an empty about:blank.
+async function webSearch(q, tabId, windowId) {
+  const url = addressUrl(q);
+  await markOwnOpen();
+  const cur = Number.isInteger(tabId) ? await chrome.tabs.get(tabId).catch(() => null) : null;
+  const win = cur ? cur.windowId : Number.isInteger(windowId) ? windowId : undefined;
+  if (win !== undefined) await chrome.windows.update(win, { focused: true }).catch(() => {});
+  if (cur && isEmptyTab(cur)) {
+    if (url) await chrome.tabs.update(cur.id, { url, active: true });
+    else { await chrome.tabs.update(cur.id, { active: true }).catch(() => {}); await chrome.search.query({ text: q, tabId: cur.id }); } // (a tabId alone: Chrome refuses it together with a disposition)
+    return;
+  }
+  const tab = await chrome.tabs.create({ url: url || 'about:blank', active: true, ...(win !== undefined ? { windowId: win } : {}), ...(cur && cur.windowId === win ? { index: cur.index + 1 } : {}) });
+  if (url) return;
+  try { await chrome.search.query({ text: q, tabId: tab.id }); }
+  catch (e) { chrome.tabs.remove(tab.id).catch(() => {}); throw e; } // no blank tab left behind
+}
 async function startLesson(tabId, replay) {
   const tab = await chrome.tabs.get(tabId);
   if (!INJECTABLE.test(tab.url || '')) return { ok: false };
@@ -1144,6 +1165,10 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       }, () => respond(r));
       return true;
     }
+    case MSG.WEB_SEARCH:
+      if (!fromSwitcher(sender) || typeof msg.q !== 'string' || !msg.q.trim()) return;
+      webSearch(msg.q.trim().slice(0, 2000), msg.tabId, msg.windowId).then(() => respond({ ok: true }), (e) => respond({ ok: false, error: String(e && e.message) }));
+      return true;
     case MSG.TOUR_LESSON:
       if (!fromSwitcher(sender) || !Number.isInteger(msg.tabId)) return;
       startLesson(msg.tabId, msg.replay).then(respond, () => respond({ ok: false }));

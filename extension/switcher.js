@@ -26,7 +26,7 @@ import { t, tn, timeAgo, localizePage, loadLang, setLang, uiLang } from './lib/i
 import * as marks from './lib/bookmarks.js';
 import { hasGroupsApi, syncGroups, getSavedGroups, removeSavedGroup, reopenGroup, updateSavedGroup, recordFor, GROUP_COLORS } from './lib/groups.js';
 import { isOwnUrl, normalizeUrl, isWorthReopening, isCapturableUrl, cmpVersion } from './lib/ext.js';
-import { looksLikeAddress, addressUrl, isEmptyTab } from './lib/websearch.js';
+import { looksLikeAddress } from './lib/websearch.js';
 import { pro, planInfo, limits, clearLicence, LIMITS_FREE } from './lib/plan.js';
 import { picker as pickerOf } from './lib/picker.js';
 import { getPrevSession, getClosedWins, removeClosedWins, snapshotState, missingWindows, openKeysOf, isBack, tabCount, winKey, getPastSessions } from './lib/session.js';
@@ -1337,26 +1337,17 @@ function roomForStrip() {
 }
 // Run it: an address opens in a tab, anything else goes to the user's own Chrome search engine. Next to the
 // current tab, or in it when it is empty (a New Tab page or a blank page).
+// The worker does the work (background.js webSearch): this page may close the moment the new tab shows.
 async function runWebSearch() {
   const q = state.query.trim();
   if (!q || state.done) return;
-  const url = addressUrl(q);
-  try {
-    await markOwnOpen();
-    if (CTX.mode === 'window') await chrome.windows.update(CTX.srcWin, { focused: true }).catch(() => {});
-    const cur = await chrome.tabs.get(CTX.srcTab).catch(() => null);
-    if (cur && isEmptyTab(cur)) {
-      if (url) await chrome.tabs.update(cur.id, { url });
-      else await chrome.search.query({ text: q, tabId: cur.id }); // (a tabId alone: Chrome refuses it together with a disposition)
-    } else {
-      const tab = await chrome.tabs.create({ url: url || 'about:blank', windowId: CTX.srcWin, active: true, ...(cur ? { index: cur.index + 1 } : {}) });
-      if (!url) await chrome.search.query({ text: q, tabId: tab.id });
-    }
-    return finish('switch');
-  } catch (e) {
-    console.warn('[Tabatha] could not search the web:', e && e.message);
-    toast(t('webFailed'), true);
-  }
+  asking = true; // the new tab takes the focus: that is not the user leaving
+  const r = await chrome.runtime.sendMessage({ type: MSG.WEB_SEARCH, q, tabId: CTX.srcTab, windowId: CTX.srcWin }).catch((e) => ({ ok: false, error: e && e.message }));
+  asking = false;
+  if (r && r.ok) return finish('switch');
+  if (state.done) return;
+  console.warn('[Tabatha] could not search the web:', r && r.error);
+  toast(t('webFailed'), true);
 }
 $('webstrip').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); runWebSearch(); });
 
