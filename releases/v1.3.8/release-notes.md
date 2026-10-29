@@ -1,6 +1,6 @@
 # Tabatha 1.3.8 (built 28 Oct 2026, the day Pro went on sale)
 
-_On top of 1.3.7. A small fix release. No new permission. Nothing new is stored except one setting. The extension still makes no network requests of its own. Content search, workspaces and the graph view move to 1.3.9._
+_On top of 1.3.7. A small fix release. No new permission. Nothing new is stored except three settings. The extension still makes no network requests of its own. Content search, workspaces and the graph view move to 1.3.9._
 
 ## Fixed
 - **Search the web** (Enter, Shift+Enter or a click on the strip) left an empty about:blank tab in real Chrome: the switcher opened the tab, then closed before asking Chrome to search in it. The background worker now does both.
