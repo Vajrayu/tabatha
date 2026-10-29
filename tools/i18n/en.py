@@ -377,6 +377,7 @@ M = {
  "proTitlePro": "Tabatha Pro · signed in as $1",
  "advQuiet": "Advanced filters: Site, Last used, Opened on and more →",
  "setRestore": "Offer to bring back windows after a restart",
+ "mxRangeAria": "Time range", "mxRangeToday": "Today", "mxRange7": "7 days", "mxRange30": "30 days", "mxkTime7": "Time online, 7 days", "mxkTime30": "Time online, 30 days", "mxPerDay": "about $1 a day", "mxkTop": "Top sites", "mxTopEmpty": "Nothing counted yet: browse a little and look again.", "mxTopShow": "Show your tabs on $1", "tsRange": "$1 on $2 $3 (all its tabs together)", "rangeInToday": "today", "rangeIn7": "in the last 7 days", "rangeIn30": "in the last 30 days",
  "setDupe": "Note when a page is already open in another tab", "setNudge": "Now and then, a tip to use Alt+Q",
  "saleText": "Early bird: Tabatha Pro is $12 instead of $19 for the first 100 people. Until 30 November.", "saleGo": "See Pro →", "saleClose": "Hide for two weeks",
  "setClosed": "Show recently closed tabs (a search still finds them)",

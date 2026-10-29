@@ -1541,6 +1541,48 @@
  "setRestore": {
   "message": "Offer to bring back windows after a restart"
  },
+ "mxRangeAria": {
+  "message": "Time range"
+ },
+ "mxRangeToday": {
+  "message": "Today"
+ },
+ "mxRange7": {
+  "message": "7 days"
+ },
+ "mxRange30": {
+  "message": "30 days"
+ },
+ "mxkTime7": {
+  "message": "Time online, 7 days"
+ },
+ "mxkTime30": {
+  "message": "Time online, 30 days"
+ },
+ "mxPerDay": {
+  "message": "about $1 a day"
+ },
+ "mxkTop": {
+  "message": "Top sites"
+ },
+ "mxTopEmpty": {
+  "message": "Nothing counted yet: browse a little and look again."
+ },
+ "mxTopShow": {
+  "message": "Show your tabs on $1"
+ },
+ "tsRange": {
+  "message": "$1 on $2 $3 (all its tabs together)"
+ },
+ "rangeInToday": {
+  "message": "today"
+ },
+ "rangeIn7": {
+  "message": "in the last 7 days"
+ },
+ "rangeIn30": {
+  "message": "in the last 30 days"
+ },
  "setDupe": {
   "message": "Note when a page is already open in another tab"
  },

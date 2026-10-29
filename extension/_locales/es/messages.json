@@ -1541,6 +1541,48 @@
  "setRestore": {
   "message": "Ofrecer recuperar las ventanas tras reiniciar"
  },
+ "mxRangeAria": {
+  "message": "Periodo"
+ },
+ "mxRangeToday": {
+  "message": "Hoy"
+ },
+ "mxRange7": {
+  "message": "7 días"
+ },
+ "mxRange30": {
+  "message": "30 días"
+ },
+ "mxkTime7": {
+  "message": "Tiempo en línea, 7 días"
+ },
+ "mxkTime30": {
+  "message": "Tiempo en línea, 30 días"
+ },
+ "mxPerDay": {
+  "message": "unos $1 al día"
+ },
+ "mxkTop": {
+  "message": "Sitios principales"
+ },
+ "mxTopEmpty": {
+  "message": "Aún no hay nada contado: navega un poco y vuelve a mirar."
+ },
+ "mxTopShow": {
+  "message": "Mostrar tus pestañas de $1"
+ },
+ "tsRange": {
+  "message": "$1 en $2 $3 (todas sus pestañas juntas)"
+ },
+ "rangeInToday": {
+  "message": "hoy"
+ },
+ "rangeIn7": {
+  "message": "en los últimos 7 días"
+ },
+ "rangeIn30": {
+  "message": "en los últimos 30 días"
+ },
  "setDupe": {
   "message": "Aviso cuando una página ya está abierta en otra pestaña"
  },

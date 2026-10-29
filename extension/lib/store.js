@@ -478,6 +478,7 @@ export async function getView() {
     ptab: v.ptab === 'marks' ? 'marks' : 'groups',
     folder: typeof v.folder === 'string' && v.folder.length <= 40 ? v.folder : '', // last bookmark folder used
     metrics: v.metrics === true, // the metrics strip (25 Oct): off until the user turns it on with its icon
+    trange: ['today', '7', '30'].includes(v.trange) ? v.trange : '7', // time spent over: today, 7 or 30 days (1.3.9)
     gorder: Array.isArray(v.gorder) ? v.gorder.filter((x) => typeof x === 'string' && x.length <= 60).slice(0, 200) : [], // order of saved groups in the panel
   };
 }

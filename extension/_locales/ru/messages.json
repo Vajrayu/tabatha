@@ -1775,6 +1775,48 @@
  "setRestore": {
   "message": "Предлагать вернуть окна после перезапуска"
  },
+ "mxRangeAria": {
+  "message": "Период"
+ },
+ "mxRangeToday": {
+  "message": "Сегодня"
+ },
+ "mxRange7": {
+  "message": "7 дней"
+ },
+ "mxRange30": {
+  "message": "30 дней"
+ },
+ "mxkTime7": {
+  "message": "Время в сети, 7 дней"
+ },
+ "mxkTime30": {
+  "message": "Время в сети, 30 дней"
+ },
+ "mxPerDay": {
+  "message": "около $1 в день"
+ },
+ "mxkTop": {
+  "message": "Топ сайтов"
+ },
+ "mxTopEmpty": {
+  "message": "Пока ничего не посчитано: поработайте в браузере и загляните снова."
+ },
+ "mxTopShow": {
+  "message": "Показать вкладки с $1"
+ },
+ "tsRange": {
+  "message": "$1 на $2 $3 (все вкладки вместе)"
+ },
+ "rangeInToday": {
+  "message": "сегодня"
+ },
+ "rangeIn7": {
+  "message": "за последние 7 дней"
+ },
+ "rangeIn30": {
+  "message": "за последние 30 дней"
+ },
  "setDupe": {
   "message": "Подсказка, когда страница уже открыта в другой вкладке"
  },

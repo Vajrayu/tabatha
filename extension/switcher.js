@@ -33,7 +33,7 @@ import { getPrevSession, getClosedWins, removeClosedWins, snapshotState, missing
 import { staleTabs } from './lib/filters.js';
 import { proTag, proLink, priceTag, peekIcon, upgradeBtn, freeNote } from './lib/promo.js';
 import { mentionAllowed, withMention, withPeek, peekDue, stepDue, withStepShown, withQuiet, isQuiet, dayKey } from './lib/promo-rules.js';
-import { getWeek, hostOf as weekHost } from './lib/week.js';
+import { getWeek, hostOf as weekHost, stretchSeconds } from './lib/week.js';
 import { getTabStats, getSeen, clutter } from './lib/tabstats.js';
 import { peek as peekSprite } from './lib/ybit.js';
 
@@ -94,6 +94,7 @@ const state = {
   modal: null,     // 'tour' | 'ask' while a dialog is open
   sort: 'recent',  // 'recent' | 'newest' | 'oldest' | 'name' | 'time' (Pro) (Alt+Q always cycles by recent use)
   metrics: false,  // the metrics strip is on (25 Oct; remembered in view)
+  trange: '7',     // time spent over today, '7' or '30' days (1.3.9; remembered in view)
   showClosed: true, // Settings: show "Recently closed" without a search (1.3.8; a search always reaches closed tabs)
   closedMore: 0,   // "Show more" under Recently closed: how many older entries are shown on top of the recent ones
   histOn: false,   // Pro: "Search my Chrome history too" (the optional history permission is granted)
@@ -196,6 +197,7 @@ async function load() {
   if (view) {
     state.sort = view.sort;
     state.metrics = view.metrics;
+    state.trange = view.trange;
     state.group = view.group;
     state.collapsed = new Set(view.collapsed);
     state.folder = view.folder;
@@ -216,9 +218,8 @@ async function load() {
   if (state.proOn) {
     [state.stats, state.seen] = await Promise.all([getTabStats().catch(() => null), getSeen().catch(() => ({}))]);
     state.week = await getWeek().catch(() => ({}));
-    state.hostSecs = new Map();
-    const since = dayKey(Date.now() - 6 * 86400e3);
-    for (const [d, v] of Object.entries(state.week)) if (d >= since) for (const [host, n] of Object.entries(v.s || {})) state.hostSecs.set(host, (state.hostSecs.get(host) || 0) + n);
+    state.weekCur = (await chrome.storage.session.get(KEY.WEEK_CUR).catch(() => ({})))[KEY.WEEK_CUR] || null;
+    sumHostSecs();
   }
   // Previews are stored by URL; hand each tab the one for its current URL.
   const byUrl = await getPreviews(tabs.map(urlOf));
@@ -413,6 +414,20 @@ const siteOf = (url) => hostOf(url).replace(/^www\./, '');
 const byTitle = (a, b) => (a.tab.title || siteOf(urlOf(a.tab))).localeCompare(b.tab.title || siteOf(urlOf(b.tab)), undefined, { sensitivity: 'base', numeric: true });
 // Tab ids grow as tabs are opened, so they stand in for "when was this opened" (Chrome gives no
 // creation time). Tabs restored after a restart count as opened in the order Chrome restored them.
+// Time spent per site (1.3.9): every tab on a site adds to that site's one total, over the chosen range (today, 7 or 30 days),
+// with the stretch being timed right now added in (it is only written down when the user moves on).
+const RANGE_DAYS = { today: 1, 7: 7, 30: 30 };
+function sumHostSecs(now = Date.now()) {
+  state.hostSecs = new Map();
+  const since = dayKey(now - (RANGE_DAYS[state.trange] - 1) * 86400e3);
+  for (const [d, v] of Object.entries(state.week || {})) if (d >= since) for (const [host, n] of Object.entries(v.s || {})) state.hostSecs.set(host, (state.hostSecs.get(host) || 0) + n);
+  const cur = state.weekCur;
+  if (cur && cur.host) state.hostSecs.set(cur.host, (state.hostSecs.get(cur.host) || 0) + stretchSeconds(cur.since, now));
+  // How many days that covers (counting began with 1.3.7: a week that started three days ago is three days).
+  const first = Object.keys(state.week || {}).sort()[0];
+  state.rangeDays = first && first > since ? Math.max(1, Math.round((Date.parse(dayKey(now)) - Date.parse(first)) / 86400e3) + 1) : RANGE_DAYS[state.trange];
+}
+const rangeIn = () => t(state.trange === 'today' ? 'rangeInToday' : state.trange === '30' ? 'rangeIn30' : 'rangeIn7');
 const secsOf = (tab) => state.hostSecs.get(weekHost(urlOf(tab))) || 0;
 const SORTERS = {
   time: (a, b) => secsOf(b.tab) - secsOf(a.tab), // (stable: equal times keep their recent-use order)
@@ -814,7 +829,7 @@ function renderCard(entry, index) {
     if (tab.title && host && state.cardW >= 300) head.append(h('span', 'host', host.replace(/^www\./, '')));
     const tag = windowTag(tab);
     if (tag) head.append(tag);
-    if (state.sort === 'time' && state.proOn) { const secs = secsOf(tab); const ts = h('span', 'tag ts', secs ? dur(secs) : '—'); ts.title = secs ? t('tsWeek', dur(secs)) : ''; head.append(ts); } // Time spent: how much this week
+    if (state.sort === 'time' && state.proOn) { const secs = secsOf(tab); const ts = h('span', 'tag ts', secs ? dur(secs) : '—'); ts.title = secs ? t('tsRange', dur(secs), weekHost(urlOf(tab)), rangeIn()) : ''; head.append(ts); } // Time spent: the site's total over the range
     if (state.dupesView) { const goes = duplicates().some((x) => x.id === tab.id); head.append(h('span', 'tag ' + (goes ? 'goes' : 'stays'), t(goes ? 'dupeCloses' : 'dupeStays'))); }
     if (tab.pinned) { const b = h('span', 'badge'); b.innerHTML = ICON.pin; b.title = t('pinned'); head.append(b); }
     if (tab.audible || (tab.mutedInfo && tab.mutedInfo.muted)) { const b = h('span', 'badge'); b.innerHTML = tab.mutedInfo && tab.mutedInfo.muted ? ICON.muted : ICON.speaker; head.append(b); }
@@ -964,6 +979,50 @@ function mxCard(icon, kicker, value, sub, { onClick = null, waiting = '', see = 
   if (onClick) c.append(h('span', 'mxsee', see));
   return c;
 }
+// Today / 7 days / 30 days: the range for time online, the top sites and the Time spent sort.
+function mxRange() {
+  const box = h('div', 'mxrange');
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', t('mxRangeAria'));
+  box.addEventListener('click', (e) => e.stopPropagation());
+  for (const [v, key] of [['today', 'mxRangeToday'], ['7', 'mxRange7'], ['30', 'mxRange30']]) {
+    const b = h('button', 'mxr', t(key));
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(state.trange === v));
+    b.addEventListener('click', () => {
+      if (!pointerAllowed() || state.trange === v) return;
+      state.trange = v;
+      updateView({ trange: v }).catch(() => {});
+      sumHostSecs();
+      if (state.sort === 'time') refresh(); else renderMetrics();
+    });
+    box.append(b);
+  }
+  return box;
+}
+// The 10 sites with the most time over the range. A row shows that site's tabs (a search for it).
+function mxTop(rows) {
+  const card = h('div', 'mxcard mxtop');
+  const head = h('span', 'mxhd');
+  head.append(mxIcon('time'), h('span', 'mxk', t('mxkTop')));
+  card.append(head);
+  if (!rows.length) { card.append(h('span', 'mxsub', t('mxTopEmpty'))); return card; }
+  const max = rows[0][1] || 1;
+  const list = h('ol', 'mxtl');
+  for (const [host, n] of rows) {
+    const li = h('li');
+    const b = h('button', 'mxtr');
+    b.type = 'button';
+    b.title = t('mxTopShow', host);
+    const img = h('img'); img.src = favicon('https://' + host); img.alt = '';
+    const bar = h('i'); bar.style.setProperty('--p', Math.max(4, Math.round((n / max) * 100)) + '%');
+    b.append(img, h('span', 'mxth', host), bar, h('span', 'mxtd', dur(n)));
+    b.addEventListener('click', (e) => { e.stopPropagation(); if (!pointerAllowed()) return; el.search.value = host; state.query = host; state.sel = 0; refresh({ keepKey: '-' }); toTop(); el.search.focus({ preventScroll: true }); });
+    li.append(b); list.append(li);
+  }
+  card.append(list);
+  return card;
+}
 // The clutter score: not a card but a meter across the strip (20 pixel blocks, lime to red), with a word and a line
 // saying what moves it. Just for fun; no sum is shown.
 function mxScore(cl) {
@@ -1013,9 +1072,14 @@ function renderMetrics() {
   // Opened today, time online today, the week.
   const td = state.week[today] || { o: 0, c: 0, s: {} };
   out.push(mxCard('opened', t('mxkDay'), String(td.o || 0), t('mxDaySub', td.c || 0), { waiting: !(td.o || td.c) ? t('mxWeekWait') : '' }));
-  const secs = Object.values(td.s || {}).reduce((x2, y2) => x2 + y2, 0);
-  const top = Object.entries(td.s || {}).sort((x2, y2) => y2[1] - x2[1])[0];
-  out.push(mxCard('time', t('mxkToday'), dur(secs), top ? t('mxTodayTop', top[0], dur(top[1])) : '', { waiting: secs < 300 ? t('mxTodayWait') : '' }));
+  // Time online over the chosen range (all sites together), and the top 10 sites (1.3.9: site totals, every tab counted).
+  const ranked = [...state.hostSecs].sort((x2, y2) => y2[1] - x2[1]);
+  const secs = ranked.reduce((x2, [, v]) => x2 + v, 0);
+  const perDay = state.trange !== 'today' && state.rangeDays > 1 ? ' · ' + t('mxPerDay', dur(Math.round(secs / state.rangeDays))) : '';
+  const kick = t(state.trange === 'today' ? 'mxkToday' : state.trange === '30' ? 'mxkTime30' : 'mxkTime7');
+  out.push(mxRange());
+  out.push(mxCard('time', kick, dur(secs), ranked[0] ? t('mxTodayTop', ranked[0][0], dur(ranked[0][1])) + perDay : '', { waiting: secs < 300 ? t('mxTodayWait') : '' }));
+  out.push(mxTop(ranked.slice(0, 10)));
   const since = dayKey(now - 6 * 86400e3);
   const days = Object.keys(state.week).filter((d) => d >= since).sort();
   let o = 0, c = 0;
@@ -1054,6 +1118,7 @@ chrome.storage.session.onChanged.addListener((ch) => {
   clearTimeout(mxReload);
   mxReload = setTimeout(async () => {
     [state.week, state.stats] = await Promise.all([getWeek().catch(() => state.week), getTabStats().catch(() => state.stats)]);
+    sumHostSecs();
     renderMetrics();
   }, 150);
 });
