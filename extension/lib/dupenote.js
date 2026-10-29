@@ -13,9 +13,9 @@ export function injectDupeNote(type, showMs, text, rows, pal) {
        border:3px solid #1B2A4A;border-radius:4px;box-shadow:4px 4px 0 #1B2A4A;position:relative;animation:in .25s steps(4) both}
     @keyframes in{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
     .t{font-weight:700;font-size:15px;margin:0 22px 6px 0}.p{margin:0 0 10px}
-    .r{display:flex;gap:8px;align-items:center}
+    .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     .b{font:inherit;font-weight:700;font-size:13px;border:2px solid #1B2A4A;background:#FFF8E7;color:#1B2A4A;padding:4px 10px;cursor:pointer}
-    .b.p1{background:#FFD166}
+    .b.p1{background:#FFD166}.b.q{border:0;background:none;text-decoration:underline;padding:4px 2px;font-weight:400;opacity:.75}
     .yb{position:absolute;right:34px;top:0;transform:translateY(-100%);line-height:0}
     .yb svg{image-rendering:pixelated}
     .x{position:absolute;top:6px;right:8px;border:0;background:none;font-size:20px;line-height:1;cursor:pointer;color:#1B2A4A}
@@ -53,7 +53,7 @@ export function injectDupeNote(type, showMs, text, rows, pal) {
     b.addEventListener('click', (e) => { if (!e.isTrusted) return; done(); chrome.runtime.sendMessage({ type, act }).catch(() => {}); });
     return b;
   };
-  row.append(btn(text.go, 'b p1', 'go'), btn(text.keep, 'b', 'keep'));
+  row.append(btn(text.go, 'b p1', 'go'), btn(text.keep, 'b', 'keep'), btn(text.never, 'b q', 'never')); // never: Settings can turn it back on
   const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.setAttribute('aria-label', text.close); x.textContent = '×';
   x.addEventListener('click', (e) => { if (e.isTrusted) done(); });
   const bar = document.createElement('div'); bar.className = 'bar';

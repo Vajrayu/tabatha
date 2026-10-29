@@ -1541,6 +1541,12 @@
  "setRestore": {
   "message": "Offer to bring back windows after a restart"
  },
+ "setDupe": {
+  "message": "Note when a page is already open in another tab"
+ },
+ "setNudge": {
+  "message": "Now and then, a tip to use Alt+Q"
+ },
  "saleText": {
   "message": "Early bird: Tabatha Pro is $12 instead of $19 for the first 100 people. Until 30 November."
  },

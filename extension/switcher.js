@@ -19,7 +19,7 @@
 
 import { MSG, KEY, FRAME_MSG, LIMITS, EARLY_BIRD_UNTIL, COFFEE_URL, REVIEW_URL, feedbackUrl, HELP_URL, SHOW_COFFEE, SHOW_PRO, siteUrl } from './lib/constants.js';
 import { ybit, icon as offerIcon } from './lib/ybit.js';
-import { getNoCapture, getMru, getPreviews, getClosedLog, getSlept, consumeLaunch, updateReview, getOnboard, updateOnboard, getCaptureNote, getStars, toggleStar, getView, updateView, setResume, takeResume, getPrefs, updatePrefs, getWnFrom, clearWnFrom, peekSwept, clearSwept, getWinNames, setWinName, markOwnOpen, getPromo, updatePromo, TOUR_STEPS } from './lib/store.js';
+import { getNoCapture, getMru, getPreviews, getClosedLog, getSlept, consumeLaunch, updateReview, getOnboard, updateOnboard, getCaptureNote, getStars, toggleStar, getView, updateView, setResume, takeResume, getPrefs, updatePrefs, updateNudge, getWnFrom, clearWnFrom, peekSwept, clearSwept, getWinNames, setWinName, markOwnOpen, getPromo, updatePromo, TOUR_STEPS } from './lib/store.js';
 import { cycleVerdict, hiddenTooLong } from './lib/stale.js';
 import { reviewPrompt, dayOf } from './lib/review.js';
 import { t, tn, timeAgo, localizePage, loadLang, setLang, uiLang } from './lib/i18n.js';
@@ -3343,7 +3343,7 @@ async function openSettings(anchor, { redraw = false } = {}) {
   if (!redraw && closeIfOpen(anchor)) return; // the gear again closes Settings
   document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
   const [prefs, plan, keys] = await Promise.all([
-    getPrefs().catch(() => ({ lang: 'auto', startup: false, restoreOffer: true, showClosed: true })),
+    getPrefs().catch(() => ({ lang: 'auto', startup: false, restoreOffer: true, showClosed: true, dupeNote: true, nudge: true })),
     planInfo().catch(() => ({ pro: false, email: '' })),
     chrome.commands.getAll().then((cs) => (cs.find((c) => c.name === 'open-switcher') || {}).shortcut || '').catch(() => ''),
   ]);
@@ -3373,6 +3373,10 @@ async function openSettings(anchor, { redraw = false } = {}) {
     return l;
   };
   const closedRow = check('set-closed', t('setClosed'), prefs.showClosed, 'showClosed');
+  // The notes Tabatha draws on pages (1.3.8): each has "Don't show again" there, and comes back from here.
+  const dupeRow = check('set-dupe', t('setDupe'), prefs.dupeNote, 'dupeNote');
+  const nudgeRow = check('set-nudge', t('setNudge'), prefs.nudge, 'nudge');
+  nudgeRow.querySelector('input').addEventListener('change', (e) => { if (e.target.checked) updateNudge((x) => ({ ...x, never: false, shown: 0 })).catch(() => {}); });
   closedRow.querySelector('input').addEventListener('change', (e) => { state.showClosed = e.target.checked; refresh(); });
   const sc = h('button', 'setrow');
   sc.type = 'button';
@@ -3381,7 +3385,7 @@ async function openSettings(anchor, { redraw = false } = {}) {
   sc.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) openUrl('chrome://extensions/shortcuts'); });
   pop.append(h('h4', '', t('settings')), h('label', '', t('setLang')), lang,
     check('set-startup', t('setStartup'), prefs.startup, 'startup'), h('p', 'pfine', t('setStartupNote')),
-    check('set-restore', t('setRestore'), prefs.restoreOffer, 'restoreOffer'), closedRow, ...(!!pro && plan.pro ? historyRow() : []), sc, settingsProCard(!!pro && plan.pro, plan.email));
+    check('set-restore', t('setRestore'), prefs.restoreOffer, 'restoreOffer'), closedRow, dupeRow, nudgeRow, ...(!!pro && plan.pro ? historyRow() : []), sc, settingsProCard(!!pro && plan.pro, plan.email));
   pop.addEventListener('click', (e) => e.stopPropagation());
   pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); pop.remove(); el.search.focus(); } });
   pop._anchor = anchor;

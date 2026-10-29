@@ -514,6 +514,8 @@ export default {
 "proTitlePro": "Tabatha Pro · sesión iniciada como $1",
 "advQuiet": "Filtros avanzados: sitio, último uso, fecha de apertura y más →",
 "setRestore": "Ofrecer recuperar las ventanas tras reiniciar",
+"setDupe": "Aviso cuando una página ya está abierta en otra pestaña",
+"setNudge": "De vez en cuando, un consejo para usar Alt+Q",
 "saleText": "Precio de lanzamiento: Tabatha Pro a $12 en lugar de $19 para las primeras 100 personas. Hasta el 30 de noviembre.",
 "saleGo": "Ver Pro →",
 "saleClose": "Ocultar dos semanas",

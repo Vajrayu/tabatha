@@ -37,7 +37,7 @@ T.log('quiet within 10 minutes of opening Tabatha', !(await shown(tab)));
 await ev(() => chrome.storage.session.set({ lastOpen: 0 }));
 await ev((id) => chrome.scripting.executeScript({ target: { tabId: id }, func: () => chrome.runtime.sendMessage({ type: 'tabatha:nudge', act: 'never' }) }), tab);
 await pause();
-T.log('"Don’t show again" is remembered', (await nd()).never === true);
+T.log('"Don’t show again" is remembered, and switches the Settings row off (1.3.8)', (await nd()).never === true && (await ev(async () => ((await chrome.storage.local.get('prefs')).prefs || {}).nudge)) === false);
 tab = await cycle(); await pause();
 T.log('…and nothing shows after it', !(await shown(tab)));
 await T.close();

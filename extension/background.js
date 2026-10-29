@@ -154,6 +154,7 @@ async function windowLabel(otherWin, thisWin) {
 }
 async function maybeDupeNote(tab, { activated = false } = {}) {
   if (!tab || !INJECTABLE.test(tab.url || '') || tab.incognito || isOwnUrl(tab.url)) return;
+  if (!(await getPrefs().catch(() => ({ dupeNote: true }))).dupeNote) return; // turned off ("Don't show again" or Settings)
   const st = await getDupes();
   if (st.shown.includes(tab.id)) return;
   if (await ownOpenNow() || await isOwnTab(tab.id)) return void updateDupes((d) => ({ ...d, shown: [...d.shown, tab.id] }));
@@ -169,7 +170,7 @@ async function maybeDupeNote(tab, { activated = false } = {}) {
   await updateDupes((d) => ({ ...d, shown: [...d.shown, tab.id], pending: d.pending.filter((id) => id !== tab.id), target: { ...d.target, [tab.id]: other.id } }));
   await loadLang();
   const where = await windowLabel(other.windowId, tab.windowId);
-  const text = { title: t('dupeTitle'), body: t('dupeBody', where), go: t('dupeGo'), keep: t('dupeKeep'), close: t('dismiss') };
+  const text = { title: t('dupeTitle'), body: t('dupeBody', where), go: t('dupeGo'), keep: t('dupeKeep'), never: t('nudgeNever'), close: t('dismiss') };
   await chrome.storage.session.set({ dupeLast: { tab: tab.id, other: other.id, ...text } }); // what was shown (for tests; memory only)
   await chrome.scripting.executeScript({
     target: { tabId: tab.id }, func: injectDupeNote,
@@ -185,6 +186,7 @@ async function dupeAnswer(msg, sender) {
   const here = sender.tab.id;
   const other = st.target[here];
   await updateDupes((d) => { const target = { ...d.target }; delete target[here]; return { ...d, target }; });
+  if (msg.act === 'never') return void updatePrefs({ dupeNote: false }).catch(() => {});
   if (msg.act !== 'go' || !Number.isInteger(other)) return;
   const o = await chrome.tabs.get(other).catch(() => null);
   if (!o) return; // the other copy is gone: nothing to go to, keep this one
@@ -383,6 +385,7 @@ async function onCyclingRun(tab) {
   const now = Date.now();
   const today = dayOf(now);
   const nd = await updateNudge((x) => ({ ...x, day: today, runs: x.day === today ? x.runs + 1 : 1 }));
+  if (!(await getPrefs().catch(() => ({ nudge: true }))).nudge) return; // turned off ("Don't show again" or Settings)
   if (nd.never || nd.shown >= NUDGE.MAX || now - nd.last < NUDGE.GAP_MS || nd.runs < NUDGE.RUNS_BEFORE) return;
   const [rv, onb, lo] = await Promise.all([getReview(), getOnboard(), chrome.storage.session.get(KEY.LAST_OPEN)]);
   if (rv.opens >= NUDGE.HABIT_OPENS) return updateNudge((x) => ({ ...x, never: true }));
@@ -1253,7 +1256,7 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     case MSG.NUDGE:
       if (!fromContentScript(sender)) return;
       if (msg.act === 'try') trigger(1, sender.tab);
-      else if (msg.act === 'never') updateNudge((x) => ({ ...x, never: true })).catch(() => {});
+      else if (msg.act === 'never') { updateNudge((x) => ({ ...x, never: true })).catch(() => {}); updatePrefs({ nudge: false }).catch(() => {}); }
       return;
     case MSG.CLOSED:
       if (!fromSwitcher(sender)) return;

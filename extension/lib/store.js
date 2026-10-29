@@ -498,6 +498,8 @@ export async function getPrefs() {
     startup: v.startup === true,
     restoreOffer: v.restoreOffer !== false, // 1.3.7: offer to bring back windows after a restart (on unless turned off)
     showClosed: v.showClosed !== false, // 1.3.8: the "Recently closed" section (off: only a search shows closed tabs)
+    dupeNote: v.dupeNote !== false, // 1.3.8: the "Already open in another tab" note on pages ("Don't show again" turns it off)
+    nudge: v.nudge !== false, // 1.3.8: the occasional "use Alt+Q" tip on pages ("Don't show again" turns it off)
   };
 }
 export function updatePrefs(patch) {

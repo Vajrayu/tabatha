@@ -514,6 +514,8 @@ export default {
 "proTitlePro": "Tabatha Pro · signed in as $1",
 "advQuiet": "Advanced filters: Site, Last used, Opened on and more →",
 "setRestore": "Offer to bring back windows after a restart",
+"setDupe": "Note when a page is already open in another tab",
+"setNudge": "Now and then, a tip to use Alt+Q",
 "saleText": "Early bird: Tabatha Pro is $12 instead of $19 for the first 100 people. Until 30 November.",
 "saleGo": "See Pro →",
 "saleClose": "Hide for two weeks",

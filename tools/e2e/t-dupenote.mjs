@@ -115,4 +115,19 @@ const idBg2 = await open('alpha', { active: false }); await sleep(1800);
 await T.sw.evaluate((id) => chrome.tabs.remove(id), first); await sleep(400);
 await T.sw.evaluate((id) => chrome.tabs.update(id, { active: true }), idBg2); await sleep(1500);
 T.log('if the other copy was closed meanwhile, nothing is shown', (await last()) === null);
+
+// ---- 1.3.8: "Don't show again" turns the note off (Settings → "Note when a page is already open…" turns it back on)
+await clearLast();
+let idN = await open('alpha'); await sleep(1500); let pN = await nowPage();
+T.log('the note has a third button, "Don’t show again"', ((await last()) || {}).never === 'Don’t show again', JSON.stringify(await last()));
+await pN.bringToFront(); await pN.keyboard.press('Tab'); await pN.keyboard.press('Tab'); await pN.keyboard.press('Tab'); await pN.keyboard.press('Enter'); await sleep(500);
+const prefsNow = () => T.sw.evaluate(async () => (await chrome.storage.local.get('prefs')).prefs || {});
+T.log('…pressing it closes the note, keeps the tab and switches the note off', (await prefsNow()).dupeNote === false && (await tabs()).some((x) => x.id === idN) && (await pN.$('div[style*="2147483646"]')) === null, JSON.stringify(await prefsNow()));
+await clearLast();
+idN = await open('alpha'); await sleep(1500);
+T.log('…the next duplicate gets no note', (await last()) === null);
+await T.sw.evaluate(async () => { const o = (await chrome.storage.local.get('prefs')).prefs || {}; await chrome.storage.local.set({ prefs: { ...o, dupeNote: true } }); });
+await clearLast();
+idN = await open('alpha'); await sleep(1500);
+T.log('…switched back on (as Settings does), the note comes again', !!(await last()));
 await T.close();

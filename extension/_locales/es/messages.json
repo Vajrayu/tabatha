@@ -1541,6 +1541,12 @@
  "setRestore": {
   "message": "Ofrecer recuperar las ventanas tras reiniciar"
  },
+ "setDupe": {
+  "message": "Aviso cuando una página ya está abierta en otra pestaña"
+ },
+ "setNudge": {
+  "message": "De vez en cuando, un consejo para usar Alt+Q"
+ },
  "saleText": {
   "message": "Precio de lanzamiento: Tabatha Pro a $12 en lugar de $19 para las primeras 100 personas. Hasta el 30 de noviembre."
  },
