@@ -5,6 +5,7 @@ The source text for the listing. `DASHBOARD-FILL-IN.md` (this folder) says where
 **The Russian and Spanish texts are first drafts and must be checked by a native speaker before they are published** (especially the privacy sentences: they are promises).
 
 ## Listing history (newest first)
+- **1 Nov (1.3.9), later:** the map became the Trails view in the switcher. English: the trails line under WHY PEOPLE KEEP IT now says "switch Tabs to Trails" (was "…as a map of preview cards…"); PRO's "The map of your tabs, with trails: how you got to every page, as a graph or a list of preview cards; your windows and groups side by side, drag a tab to move it." became full trails + Opened on / Closed on filters; FREE gained "Trails: each trail's first and last page, 7 days back." Russian and Spanish: the map line («Карта (Pro): каждая вкладка — точка вокруг своего сайта, окна или группы…» / «El mapa (Pro): cada pestaña como un punto…») became the Trails line.
 
 Only what changed is listed; the old wording is quoted so nothing is lost. The full 1.3.2 listing is in `../v1.3.2/store-listing.md`.
 
@@ -25,7 +26,7 @@ HOW IT WORKS
 WHAT YOU GET
 • Live previews: see a screenshot of each tab, not just its title.
 • Search: start typing to filter open tabs and tabs you closed in the last 7 days, by title or address.
-• Act on many at once: search, then close, copy the links (plain or as Markdown), bookmark, group, move to a new window, put to sleep, pin or mute everything it found. Or tick the tabs you want (Ctrl+click, Shift+click for a range).
+• Bulk actions on many tabs at once: search, then close, copy the links (plain or as Markdown), bookmark, group, move to a new window, put to sleep, pin or mute everything it found. Or tick the tabs you want (Ctrl+click, Shift+click for a range).
 • Close duplicates: one click closes pages you have open twice, keeping one of each.
 • Sort your way: most recently used (like Alt+Tab), newest, oldest, A–Z, or by site, with each site in its own section. Collapse any section with a click.
 • Stars: star a page to find it with the Starred filter, even after you close it.
@@ -135,7 +136,7 @@ WHY PEOPLE KEEP IT
 • Never lose a tab you closed: tabs and whole windows you closed come back with a click, with a picture of what they looked like. Chrome restarted without your windows? Tabatha offers them back.
 • Clean up hundreds of tabs in a minute: close duplicates in one click, see the tabs you haven't touched in a week, act on everything a search finds (close, bookmark, group, move, sleep).
 • Keep projects apart: save a window as a workspace. It keeps up as you work, and comes back whole when you need it.
-• See how you got there (Pro): trails show the pages you clicked through and the tabs they opened, as a map of preview cards, so a rabbit hole is one click to retrace or one click to close.
+• See how you got there: switch Tabs to Trails and each trail shows the pages you clicked through and the tabs they opened, in order, so a rabbit hole is one click to retrace. Free shows each trail's first and last page; Pro all of it.
 • Private by design: your tabs, previews and history stay on your computer. No account needed, no ads, no tracking.
 
 HOW IT WORKS
@@ -150,11 +151,13 @@ FREE
 • Recently closed tabs and your two latest closed windows, with previews; bring back the windows Chrome forgot (two at a time).
 • Close duplicates, bulk actions, stars, filters, your Chrome tab groups and bookmarks in a side panel.
 • 3 workspaces, and window names until Chrome quits.
+• Trails: each trail's first and last page, 7 days back.
 • Your numbers: tabs open, opened today, and how many windows.
 • Every note Tabatha shows can be switched off in Settings; Settings → Sites keeps any site out entirely.
 
 PRO (one-time purchase, from the website)
-• The map of your tabs, with trails: how you got to every page, as a graph or a list of preview cards; your windows and groups side by side, drag a tab to move it.
+• Full trails: every page of every trail, 90 days back, found by search; open a trail as tabs, a tab group, bookmarks or a workspace; remove pages you don't want kept.
+• Filters by when a tab was opened or closed: today, yesterday, the last 7 days or a date.
 • Search inside pages without a limit, and your Chrome history in search if you want it.
 • A long memory: closed tabs and windows for 90 days, earlier sessions, every window you had after a restart.
 • Unlimited workspaces, and window names that survive a restart.
@@ -207,7 +210,7 @@ Chrome сообщит, что Tabatha может «читать и изменя�
 • Поиск в интернете: ничего не нашлось? Enter ищет через вашу поисковую систему Chrome, а адрес откроется сразу.
 • Поиск по тексту страниц (выключен, пока вы его не включите): находите вкладку по словам на странице, а не только по заголовку. Текст хранится на вашем компьютере, банки, почта и страницы входа не читаются никогда. Бесплатно: 3 поиска в день.
 • Рабочие пространства: сохраните окно под именем. Оно следует за окном, а когда вы его закроете, один клик вернёт всё. Три — бесплатно.
-• Карта (Pro): каждая вкладка — точка вокруг своего сайта, окна или группы, со следами того, какая вкладка открыла какую. Нажмите, чтобы перейти.
+• Маршруты: переключите «Вкладки» на «Маршруты» — для каждой вкладки видно, по каким страницам вы прошли и какие вкладки они открыли. Бесплатно: первая и последняя страница маршрута; Pro: весь маршрут.
 • Вернуть окна: если Chrome запустился без ваших окон, Tabatha предложит вернуть их — вкладка в вкладку, спящими, чтобы ничего не загружалось разом. Выберите нужные окна и вкладки (два окна бесплатно). Два последних закрытых окна — в списке слева.
 • Фильтры: один клик показывает вкладки, которыми вы не пользовались неделю, чтобы закрыть их или усыпить. Закреплённые вкладки идут первыми.
 • Ваши цифры: значок графика на панели показывает, сколько вкладок и окон открыто.
@@ -290,7 +293,7 @@ QUÉ OBTIENES
 • Busca en la web: ¿nada coincide? Enter busca con tu buscador de Chrome, y una dirección se abre directamente.
 • Búsqueda dentro de páginas (desactivada hasta que la actives): encuentra una pestaña por las palabras de la página, no solo por su título. El texto se queda en tu ordenador y nunca se leen bancos, correo ni páginas de acceso. Gratis: 3 al día.
 • Espacios de trabajo: guarda una ventana con un nombre. Sigue a la ventana y, cuando la cierras, un clic lo trae todo de vuelta. Tres gratis.
-• El mapa (Pro): cada pestaña como un punto alrededor de su sitio, ventana o grupo, con el rastro de qué pestaña abrió cuál. Haz clic para ir.
+• Rutas: cambia de Pestañas a Rutas y cada ruta muestra las páginas por las que pasaste y las pestañas que abrieron, en orden. Gratis: la primera y la última página de cada ruta; Pro: toda la ruta.
 • Recupera tus ventanas: si Chrome arranca sin las ventanas que tenías, Tabatha ofrece traerlas de vuelta, pestaña por pestaña y dormidas para que nada cargue a la vez. Elige las ventanas y pestañas que quieras (dos ventanas gratis). Tus dos últimas ventanas cerradas aparecen a la izquierda.
 • Filtros: un clic muestra las pestañas que no usas desde hace una semana, listas para cerrar o dormir. Las fijadas van primero.
 • Tus números: el icono de gráfico de la barra muestra cuántas pestañas y ventanas tienes abiertas.

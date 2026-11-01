@@ -51,7 +51,7 @@ const card = (f) => f.evaluate(() => {
 // Set things up the way runtime.onStartup leaves them, with `prev` as the session before, then focus a new window.
 // The focus change goes to a new window and straight back to the first one (headless Chromium never confirms an overlay
 // in another window as visible, and the card would move into Tabatha's own window).
-async function restart(T, prev, { restoreOffer = true, startup = false, page = 'alpha', home } = {}) {
+async function restart(T, prev, { restoreOffer = true, startup = true, page = 'alpha', home } = {}) { // (startup off means nothing at start, the card included: 1 Nov)
   await T.sw.evaluate(async ([p, ro, su]) => {
     const now = Date.now();
     await chrome.storage.session.set({ bootAt: now, snapHold: { until: now + 120000, settled: false }, startupWait: { until: now + 60000 } });
@@ -223,11 +223,19 @@ const win = (T, wid, urls, o = {}) => ({ wid, t: Date.now() - 3600e3, b: 111, k:
   await sleep(500); // (closed again, so the next "restart" finds them missing)
 
   // Settings off: no card
-  await restart(T, prev, { restoreOffer: false, home });
+  await restart(T, prev, { restoreOffer: false, startup: false, home });
   await sleep(6000);
   cw = await local(T, 'closedwins'); last = await local(T, 'lastSession');
   T.log('"Offer to bring back windows" off: no card', !swFrame(T));
   T.log('…the missing windows still go into the closed-windows list, and snapshots run again', cw.filter((x) => x.b === 111).length === 2 && !last.some((x) => x.wid === 999), JSON.stringify(cw.map((x) => x.wid)));
+  await T.sw.evaluate(() => chrome.storage.local.set({ closedwins: [] }));
+  // 1 Nov (uninstall answers: "it opens every time, though I turned it off"): "Open Tabatha when Chrome starts" off means
+  // nothing opens at start, even with the restart offer on; the missing windows still go into the list
+  await restart(T, prev, { restoreOffer: true, startup: false, home });
+  await sleep(6000);
+  cw = await local(T, 'closedwins');
+  T.log('"Open Tabatha when Chrome starts" off: no card either, though the restart offer is on', !swFrame(T) && !T.ctx.pages().some((p) => !p.isClosed() && p.url().includes('switcher.html')));
+  T.log('…the missing windows still go into the closed-windows list', cw.filter((x) => x.b === 111).length === 2, JSON.stringify(cw.map((x) => x.wid)));
 
   // the card again the same day: no Pro lines
   await restart(T, prev, { home });

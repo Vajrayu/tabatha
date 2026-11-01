@@ -9,9 +9,7 @@
 // 5. A page that rewrites its address as it is used (a map as you pan) is one trail step, not one per change; another
 //    page is still a new step.
 // 4. A workspace asked to open twice at once (a double click) opens one window, and the second ask focuses it.
-// 2. The trails map: an answer for a range the user has already left is dropped (a slow "Today" no longer overwrites
-//    "7 days"); "Close its tabs" closes only the tabs it counted (a tab that moved on to a page outside the trail stays);
-//    at most 600 pages are drawn, newest trails first, with a line saying so.
+// 2. (The trails map's checks moved to t-trails.mjs when the map became the Trails view, 1 Nov.)
 import { launch, testKey, note, proBuild } from './lib.mjs';
 const EXT = process.env.EXT;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -88,51 +86,14 @@ const partition = (frame) => frame.evaluate(() => {
   await T.close();
 }
 
-{ // 2. the trails map (Pro)
+{ // 5. trails: a page rewriting its address is one step (Pro build: the same for Free since trails are kept for everyone)
   const K = await testKey();
   const T = await launch(proBuild(EXT, K.jwk, 'ext-pro-audit3'));
   await T.sw.evaluate((n) => chrome.storage.local.set({ licence: n }), await K.sign(note()));
-  await sleep(5500); // (the worker checks for Pro at most every 5 s)
-  const [a, b] = await T.open(['alpha', 'beta']); await T.skipFirstRun();
+  await sleep(5500);
+  const [a] = await T.open(['alpha']); await T.skipFirstRun();
   const own = await T.ctx.newPage();
   await own.goto(await T.sw.evaluate(() => chrome.runtime.getURL('sweep.html')));
-  const put = (steps) => own.evaluate((steps) => new Promise((res, rej) => {
-    const r = indexedDB.open('tabatha-trails', 1);
-    r.onupgradeneeded = () => { const s = r.result.createObjectStore('steps', { keyPath: 'id', autoIncrement: true }); s.createIndex('tid', 'tid'); s.createIndex('t', 't'); };
-    r.onsuccess = () => { const tx = r.result.transaction('steps', 'readwrite'); for (const s of steps) tx.objectStore('steps').add(s); tx.oncomplete = () => { r.result.close(); res(); }; tx.onerror = () => rej(tx.error); };
-  }), steps);
-  const now = Date.now(), day = 86400e3;
-  const trail = (tid, t, n, host = 'old.example.com') => Array.from({ length: n }, (_, i) => ({ tid, i, u: `https://${host}/p${i}`, ti: `${tid} page ${i}`, t: t + i * 1000 }));
-  await put([...trail('1:900', now - 3 * day, 2), ...trail('1:901', now - 60e3, 2, 'today.example.com')]);
-  const f = () => T.frame(a);
-  const openMap = async (slowToday) => {
-    if (await T.isOpen(a)) { await a.keyboard.press('Escape'); await sleep(200); await a.keyboard.press('Escape'); await sleep(300); }
-    await a.bringToFront(); await T.tap(a); await sleep(600);
-    if (slowToday) await f().evaluate(() => { // the worker's answer for "Today" comes late
-      const orig = chrome.runtime.sendMessage.bind(chrome.runtime);
-      chrome.runtime.sendMessage = (m, ...r) => (m && m.type === 'tabatha:trails' && m.since > Date.now() - 86400e3 ? new Promise((res) => setTimeout(() => res(orig(m, ...r)), 1500)) : orig(m, ...r));
-    });
-    await f().evaluate(() => document.getElementById('map-btn').click()); await sleep(200);
-  };
-  const pick = (label) => f().evaluate((label) => [...document.querySelectorAll('#map .msub button')].find((x) => x.textContent === label).click(), label);
-  await openMap(true);
-  await pick('7 days'); await sleep(2500);
-  const st = await f().evaluate(() => ({ stats: document.querySelector('#map .mapstats').textContent, pressed: [...document.querySelectorAll('#map .msub button[aria-pressed="true"]')].map((x) => x.textContent) }));
-  T.log('a slow "Today" answer no longer replaces "7 days" (2 trails shown, the button says 7 days)', /^2 trails/.test(st.stats) && st.pressed.includes('7 days'), JSON.stringify(st));
-
-  // "Close its tabs": b goes beta → t1 and opens gamma (a branch), then moves to a page outside any trail
-  await b.bringToFront(); await b.goto(T.url('t1')); await sleep(800);
-  await b.evaluate((u) => window.open(u), T.url('gamma')); await sleep(1200);
-  await b.goto('about:blank'); await sleep(600);
-  await openMap(false);
-  await pick('List'); await sleep(800);
-  const head = await f().evaluate(() => { const s = [...document.querySelectorAll('#map .mtrail')].find((x) => x.querySelector('.mthead b').textContent === 'beta page'); return s ? s.querySelector('.mthead').textContent : [...document.querySelectorAll('#map .mthead')].map((x) => x.textContent).join(' | '); });
-  await f().evaluate(() => { const s = [...document.querySelectorAll('#map .mtrail')].find((x) => x.querySelector('.mthead b').textContent === 'beta page'); const c = [...s.querySelectorAll('.mtact')].find((x) => /Close/.test(x.textContent)); c.click(); c.click(); });
-  await sleep(1000);
-  const urls = await T.sw.evaluate(() => chrome.tabs.query({}).then((x) => x.map((y) => y.url.split('/').pop())));
-  T.log('"Close its tabs" closes the tab it counted (gamma) and not the one that moved to a page outside the trail', !!head && /1 open/.test(head) && !urls.includes('gamma.html') && urls.includes('about:blank'), JSON.stringify({ head, urls }));
-
-  // 5. a page rewriting its address
   const tabSteps = (file) => own.evaluate((file) => new Promise((res) => { const r = indexedDB.open('tabatha-trails', 1); r.onsuccess = () => { const q = r.result.transaction('steps').objectStore('steps').getAll(); q.onsuccess = () => { const all = q.result; const mine = all.find((x) => x.u.includes(file)); res(mine ? all.filter((x) => x.tid === mine.tid).map((x) => x.u.split('/').pop()) : []); }; }; }), file);
   const c = await T.ctx.newPage(); await c.goto(T.url('t2')); await sleep(800);
   await c.evaluate(async () => { for (let i = 0; i < 120; i++) { history.replaceState(null, '', '?at=' + i); await new Promise((r) => setTimeout(r, 15)); } });
@@ -140,14 +101,6 @@ const partition = (frame) => frame.evaluate(() => {
   await c.goto(T.url('t1')); await sleep(1000);
   const cs = await tabSteps('t2.html');
   T.log('120 address changes on one page are one step; going to another page is the next', cs.length === 2 && cs[0] === 't2.html?at=119' && cs[1] === 't1.html', JSON.stringify(cs));
-
-  // at most 600 pages drawn
-  const many = [];
-  for (let k = 0; k < 70; k++) many.push(...trail('1:' + (2000 + k), now - 3600e3 + k * 20e3, 10, `s${k}.example.com`));
-  await put(many);
-  await openMap(false);
-  await pick('Graph'); await sleep(1500);
-  const g = await f().evaluate(() => ({ cards: document.querySelectorAll('#map .mstage .mcard.node').length, more: document.querySelector('#map .mmore')?.textContent || '', stats: document.querySelector('#map .mapstats').textContent }));
-  T.log('70 trails of 10 pages: at most 600 drawn, newest first, with a line saying how many of how many', g.cards <= 600 && g.cards >= 550 && /^Showing the \d+ most recent trails of 7\d\./.test(g.more), JSON.stringify(g));
+  void a;
   await T.close();
 }

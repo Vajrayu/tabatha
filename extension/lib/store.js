@@ -492,7 +492,8 @@ export async function getView() {
     folder: typeof v.folder === 'string' && v.folder.length <= 40 ? v.folder : '', // last bookmark folder used
     metrics: v.metrics === true, // the metrics strip (25 Oct): off until the user turns it on with its icon
     trange: ['today', '7', '30'].includes(v.trange) ? v.trange : '7', // time spent over: today, 7 or 30 days (1.3.9)
-    ptExact: v.ptExact === true, // search inside pages: exact words (true) or fuzzy (the default; 1.3.9)
+    ptExact: v.ptExact === true, // search inside pages: Match case (true) or not (the default; 1.3.9)
+    trailRange: ['today', '7', '30'].includes(v.trailRange) ? v.trailRange : '7', // the Trails view's range (1.3.9)
     gorder: Array.isArray(v.gorder) ? v.gorder.filter((x) => typeof x === 'string' && x.length <= 60).slice(0, 200) : [], // order of saved groups in the panel
   };
 }
@@ -517,6 +518,7 @@ export async function getPrefs() {
     nudge: v.nudge !== false, // 1.3.8: the occasional "use Alt+Q" tip on pages ("Don't show again" turns it off)
     flipTip: v.flipTip !== false, // 1.3.9: the occasional "Alt+Q Q goes back" tip on pages ("Don't show again" turns it off)
     pageText: v.pageText === true, // 1.3.9: search inside pages (off until the user turns it on; lib/pagetext.js)
+    trails: v.trails !== false, // 1.3.9: keep trails, how you got to each page (on; off deletes them; lib/trails.js)
     pageSkip: Array.isArray(v.pageSkip) ? v.pageSkip.filter((x) => typeof x === 'string').slice(0, 200) : [], // sites never read
     noPreview: Array.isArray(v.noPreview) ? v.noPreview.filter((x) => typeof x === 'string').slice(0, 200) : [], // 1.3.9: sites never screenshotted
   };

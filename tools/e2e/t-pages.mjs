@@ -28,7 +28,7 @@ const want = [true, true, true, true, true, true, true, false, false, false, tru
 T.log('never read: banks, email, payments, sign-in, government, the user\'s own sites, non-web pages (Wikipedia, Mailchimp, HN are read)', sens.every(([, v], i) => v === want[i]), JSON.stringify(sens.filter(([, v], i) => v !== want[i])));
 
 // off by default
-T.log('off by default: prefs.pageText is false', (await prefs()).pageText === false, JSON.stringify(await prefs()));
+T.log('off by default: prefs.pageText is not on', (await prefs()).pageText !== true, JSON.stringify(await prefs()));
 await w.bringToFront(); await sleep(5500);
 T.log('…a page shown for 5 s is not read', (await pt('countPages')) === 0);
 await search('zanzibar');
@@ -49,10 +49,10 @@ v = await look();
 T.log('Free, on: a "Search inside pages" button + "3 left today" + "Get unlimited with Pro →" (no search yet)', v.cards.length === 0 && v.line === 'Search inside pages3 left todayPROGet unlimited with Pro →' && !(await T.sw.evaluate(() => chrome.storage.local.get('ptday').then((o) => o.ptday))), JSON.stringify(v));
 await f().evaluate(() => document.querySelector('.ptbar .pixbtn').click()); await sleep(320);
 const busy = (await look()).line;
-T.log('…the click shows "Searching inside pages…" for a moment (at least ~0.65 s, even when it is instant)', busy === 'Searching inside pages…', busy);
+T.log('…the click shows "Finding it in your pages…" over skeleton cards for a moment (at least ~0.65 s, even when instant)', busy === 'Finding it in your pages…' && await f().evaluate(() => document.querySelectorAll('.ptbar .ptskel .sk').length === 3), busy);
 await sleep(900);
 const bar1 = (await look()).line;
-T.log('…after the click: "Inside pages: 1 page", Fuzzy | Exact, "2 left today"', /^Inside pages: 1 pageFuzzyExact2 left today/.test(bar1), bar1);
+T.log('…after the click: "Inside pages: 1 page", "2 left today"; "Match case" (off) sits in the search box', /^Inside pages: 1 page.*2 left today/.test(bar1) && await f().evaluate(() => { const m = document.getElementById('match-case'); return !m.hidden && m.getAttribute('aria-checked') === 'false' && !!m.closest('.search'); }), bar1);
 v = await look();
 const card = v.cards.find((c) => c.title === 'words page');
 T.log('a search finds the open tab by its words; the card shows the match marked', !!card && !card.closed && card.mark === 'zanzibar' && /small zanzibar ferry/.test(card.snip), JSON.stringify(v.cards));
@@ -62,16 +62,31 @@ T.log('…tabs whose title matches keep their place (no page text needed, no sni
 const used1 = (await T.sw.evaluate(() => chrome.storage.local.get('ptday').then((o) => o.ptday))) || {};
 T.log('Free: one open with a page search counts once', used1.n === 1, JSON.stringify(used1));
 
-// fuzzy by default: case, apostrophes and punctuation don't matter; Exact wants the words as typed
+// loose by default: case, apostrophes and punctuation don't matter; "Match case" wants the text as typed, capitals and all
 await search('youre set');
 await f().evaluate(() => document.querySelector('.ptbar .pixbtn')?.click()); await sleep(900);
 v = await look();
 const fz = v.cards.find((c) => c.title === 'words page');
-T.log('fuzzy (the default): "youre set" finds "You\'re set" on the page', !!fz && fz.mark === "You're set", JSON.stringify(v.cards));
-await f().evaluate(() => [...document.querySelectorAll('.ptbar .ptmode button')].find((b) => b.textContent === 'Exact').click()); await sleep(900);
+T.log('by default: "youre set" finds "You\'re set" on the page', !!fz && fz.mark === "You're set", JSON.stringify(v.cards));
+await f().evaluate(() => document.getElementById('match-case').click()); await sleep(900);
 v = await look();
-T.log('…Exact: not without the apostrophe ("Inside pages: nothing"); the choice is remembered', !v.cards.some((c) => c.snip) && /Inside pages: nothing/.test(v.line) && (await T.sw.evaluate(() => chrome.storage.local.get('view').then((o) => o.view.ptExact))) === true, v.line);
-await f().evaluate(() => [...document.querySelectorAll('.ptbar .ptmode button')].find((b) => b.textContent === 'Fuzzy').click()); await sleep(600);
+T.log('…Match case: not without the capital and the apostrophe ("Inside pages: nothing"); the choice is remembered', !v.cards.some((c) => c.snip) && /Inside pages: nothing/.test(v.line) && (await T.sw.evaluate(() => chrome.storage.local.get('view').then((o) => o.view.ptExact))) === true, v.line);
+await f().evaluate(() => document.getElementById('match-case').click()); await sleep(600);
+
+// open tabs never shown haven't been read: "N open tabs haven't been read yet · Read them and search"
+const today = await own.evaluate(async () => (await import(chrome.runtime.getURL('lib/review.js'))).dayOf());
+await T.sw.evaluate((d) => chrome.storage.local.set({ ptday: { day: d, n: 0 } }), today);
+await T.sw.evaluate((u) => chrome.tabs.create({ url: u, active: false }), T.url('unread')); await sleep(1200);
+await search('quokka');
+await f().evaluate(() => document.querySelector('.ptbar .pixbtn')?.click()); await sleep(1200);
+const un = (await look()).line;
+T.log('a tab open but never shown: "N open tab(s) haven\'t been read yet" + "Read them and search"', /open tabs? (hasn’t|haven’t) been read yet/.test(un) && /Read them and search/.test(un), un);
+await f().evaluate(() => [...document.querySelectorAll('.ptbar .pixbtn')].find((b) => b.textContent === 'Read them and search').click()); await sleep(250);
+const reading = (await look()).line;
+await sleep(1600);
+v = await look();
+const qk = v.cards.find((c) => c.title === 'unread page');
+T.log('…"Reading your open tabs…", then the search runs again and finds it by its words', reading === 'Reading your open tabs…' && !!qk && qk.mark === 'quokka', JSON.stringify({ reading, cards: v.cards }));
 
 // a page no longer open
 await w.close(); await sleep(800);

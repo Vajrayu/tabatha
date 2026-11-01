@@ -56,7 +56,7 @@ const bar = (f) => f.evaluate(() => { const a = document.getElementById('acts');
   await a.bringToFront(); await sleep(400); await pageOf('t1').bringToFront(); await sleep(400); await a.bringToFront(); await sleep(400);
   await T.tap(a);
   const f = () => T.frame(a);
-  T.log('the toolbar has one "Filters" chip, after Starred', await f().evaluate(() => { const c = document.querySelector('.view').children; return c[0].id === 'star-filter' && c[1].id === 'filters-btn'; }));
+  T.log('the toolbar has one "Filters" chip, after Starred (Tabs | Trails comes first, 1.3.9)', await f().evaluate(() => { const c = [...document.querySelector('.view').children].map((x) => x.id); const k = c.indexOf('star-filter'); return c[0] === 'mode' && k >= 0 && c[k + 1] === 'filters-btn' && c.filter((x) => x === 'filters-btn').length === 1; }));
   await f().evaluate(() => document.getElementById('filters-btn').click()); await sleep(300);
   const menu = await f().evaluate(() => { const m = document.querySelector('.menu.pf'); return m ? { free: m.querySelector('.mrow.free').textContent, call: !!m.querySelector('.pfcall') } : null; });
   T.log('the menu: "Not used in 7+ days" with its count line (pinned and playing tabs left out)', !!menu && /Not used in 7\+ days/.test(menu.free) && /2 tabs · pinned and playing tabs left out/.test(menu.free), JSON.stringify(menu));
@@ -125,7 +125,7 @@ const bar = (f) => f.evaluate(() => { const a = document.getElementById('acts');
   const f = () => T.frame(a);
   await f().evaluate(() => document.getElementById('filters-btn').click()); await sleep(400);
   const m = await f().evaluate(() => { const x = document.querySelector('.menu.pf'); return { call: !!x.querySelector('.pfcall'), heads: [...x.querySelectorAll('.pfhead')].map((b) => b.textContent.replace('›', '').trim()), soon: [...x.querySelectorAll('.pfsoon')].map((b) => b.textContent), free: !!x.querySelector('.mrow.free') }; });
-  T.log('Pro: no callout; Site and Last used as ordinary items (no Window: the window list does that), then Opened on / Closed on / Saved views as "soon"', !m.call && m.free && m.heads.join('|') === 'Site|Last used' && m.soon.join('|') === 'Opened onsoon|Closed onsoon|Saved viewssoon', JSON.stringify(m));
+  T.log('Pro: no callout; Site, Last used, Opened on and Closed on as ordinary items (no Window: the window list does that), then Saved views as "soon"', !m.call && m.free && m.heads.join('|') === 'Site|Last used|Opened on|Closed on' && m.soon.join('|') === 'Saved viewssoon', JSON.stringify(m));
   // Site
   await f().evaluate(() => document.querySelectorAll('.menu.pf .pfhead')[0].click()); await sleep(200);
   const sites = await f().$$eval('.menu.pf .pfbody:not([hidden]) .pfopt span', (n) => n.map((x) => x.textContent));
@@ -179,6 +179,26 @@ const bar = (f) => f.evaluate(() => { const a = document.getElementById('acts');
   await f().evaluate(() => { const o = [...document.querySelectorAll('.menu.pf .pfrow')[1].querySelectorAll('.pfopt')]; o[2].querySelector('input[type=number]').value = '1'; o[2].querySelector('input[type=radio]').click(); }); await sleep(600);
   g = await grid(f());
   T.log('Last used → Older than 1 day keeps none of them (nothing here is a day old)', g.length === 0, g.join());
+  // Opened on / Closed on (1.3.9)
+  await f().evaluate(() => document.getElementById('filters-btn').click()); await sleep(400); // clear
+  await T.sw.evaluate(async () => { const t = (await chrome.tabs.query({})).find((x) => x.url.endsWith('delta.html')); await chrome.tabs.remove(t.id); }); await sleep(800);
+  if (await T.isOpen(a)) { await a.keyboard.press('Escape'); await sleep(300); }
+  await T.tap(a); await sleep(400);
+  const pickDay = (row, k) => f().evaluate(([row, k]) => { const r = [...document.querySelectorAll('.menu.pf .pfrow')].find((x) => x.querySelector('.pfhead').textContent.startsWith(row)); if (r.querySelector('.pfbody').hidden) r.querySelector('.pfhead').click(); r.querySelectorAll('.pfopt input[type=radio]')[k].click(); }, [row, k]);
+  await f().evaluate(() => document.getElementById('filters-btn').click()); await sleep(300);
+  await pickDay('Opened on', 0); await sleep(600); // Today
+  g = await grid(f());
+  const pill = await f().evaluate(() => [...document.querySelectorAll('#acts-btns .fpill')].map((x) => x.textContent));
+  const closedG = await f().$$eval('#closed-grid .card .title', (n) => n.map((x) => x.textContent));
+  T.log('Opened on → Today keeps the tabs first seen today (all of them), hides closed tabs, pill "Opened on: today"', g.length === 4 && closedG.length === 0 && pill.some((x) => /^Opened on: today×$/.test(x)), JSON.stringify({ g, closedG, pill }));
+  await pickDay('Closed on', 0); await sleep(600); // Today (replaces Opened on)
+  g = await grid(f());
+  const closedT = await f().$$eval('#closed-grid .card .title', (n) => n.map((x) => x.textContent));
+  const c2 = await chip(f());
+  T.log('Closed on → Today: no open tabs, the tab closed today in the closed list; it replaces Opened on ("Filters · 1")', g.length === 0 && closedT.includes('delta page') && c2.n === '1', JSON.stringify({ g, closedT, c2 }));
+  await pickDay('Closed on', 1); await sleep(600); // Yesterday
+  const closedY = await f().$$eval('#closed-grid .card .title', (n) => n.map((x) => x.textContent));
+  T.log('Closed on → Yesterday: nothing closed yesterday', closedY.length === 0, JSON.stringify(closedY));
   await T.close();
 }
 
@@ -201,10 +221,15 @@ const bar = (f) => f.evaluate(() => { const a = document.getElementById('acts');
       noTime: !F.test({ ...e, last: { kind: 'older', days: 1 } }, tab({ lastAccessed: undefined }), now),
       and: !F.test({ sites: ['github.com'], last: null, win: 2 }, tab({}), now),
       count: F.count({ sites: ['a'], last: { kind: 'week' }, win: 3 }) === 3,
+      opened: F.test({ ...e, opened: { kind: 'today' } }, tab({}), now, { openedAt: () => mid + 5 }) && !F.test({ ...e, opened: { kind: 'today' } }, tab({}), now, { openedAt: () => mid - 5 }) && !F.test({ ...e, opened: { kind: 'today' } }, tab({}), now),
+      yesterday: F.test({ ...e, opened: { kind: 'yesterday' } }, tab({}), now, { openedAt: () => mid - 5 }) && !F.test({ ...e, opened: { kind: 'yesterday' } }, tab({}), now, { openedAt: () => mid - D - 5 }),
+      date: F.test({ ...e, opened: { kind: 'date', date: '2026-10-19' } }, tab({}), now, { openedAt: () => new Date(2026, 9, 19, 23, 59).getTime() }) && !F.test({ ...e, opened: { kind: 'date', date: '2026-10-19' } }, tab({}), now, { openedAt: () => new Date(2026, 9, 20, 0, 1).getTime() }),
+      closedOn: F.testClosed({ ...e, closed: { kind: 'week' } }, { url: 'https://a.com', ts: now - 6 * D }, now) && !F.testClosed({ ...e, closed: { kind: 'week' } }, { url: 'https://a.com', ts: now - 8 * D }, now) && !F.test({ ...e, closed: { kind: 'today' } }, tab({}), now),
+      openedHidesClosed: !F.testClosed({ ...e, opened: { kind: 'today' } }, { url: 'https://a.com', ts: now }, now),
       sites: JSON.stringify(F.sites([tab({}), tab({ url: 'https://github.com/b' }), tab({ url: 'https://example.org' })])),
     };
   });
-  T.log('Pro filter rules: none, site (www ignored), window, today, this week, older than N days, no time, AND, count', Object.entries(r).filter(([k]) => k !== 'sites').every(([, v]) => v === true), JSON.stringify(r));
+  T.log('Pro filter rules: none, site (www ignored), window, today, this week, older than N days, no time, AND, count, opened today / yesterday / on a date, closed in the last 7 days', Object.entries(r).filter(([k]) => k !== 'sites').every(([, v]) => v === true), JSON.stringify(r));
   T.log('…sites are counted by host, most tabs first', r.sites === '[{"site":"github.com","n":2},{"site":"example.org","n":1}]', r.sites);
   await T.close();
 }

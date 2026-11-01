@@ -35,8 +35,8 @@ import { proTag, proLink, priceTag, peekIcon, upgradeBtn, freeNote } from './lib
 import { mentionAllowed, withMention, withPeek, peekDue, stepDue, withStepShown, withQuiet, isQuiet, dayKey } from './lib/promo-rules.js';
 import { getWeek, hostOf as weekHost, stretchSeconds } from './lib/week.js';
 import { searchPages, forgetPages, countPages, forgetPagesOn } from './lib/pagetext.js';
-import { openMap } from './lib/graph.js';
 import { getTrails } from './lib/trails.js';
+import { trailSections, openTabsOf, pagesOf } from './lib/trailview.js';
 import { count as countUse, getUsage, setUsageOn, markAsked, USAGE_ASK_DAYS, USAGE_ASK_OPENS, USAGE_ASK_GAP_MS } from './lib/usage.js';
 import { getSpaces, addSpace, renameSpace, removeSpace, spaceOf, SPACES_FREE } from './lib/spaces.js';
 import { getKeptNames, keepName, keptNameOf } from './lib/winnames.js';
@@ -112,7 +112,10 @@ const state = {
   ptCounted: false, // this open's page search was counted toward Free's daily searches
   ptLimited: false, // Free has used today's page searches
   spaces: [],      // 1.3.9: workspaces (lib/spaces.js)
-  map: null,       // 1.3.9: the map of your tabs while it is open (lib/graph.js)
+  mode: 'tabs',    // 1.3.9: what the cards show: 'tabs' or 'trails' (lib/trailview.js); Tabs on every open
+  trails: null,    // the trails loaded for the Trails view (null: not yet)
+  trailThumbs: {}, // normalized url → preview, for trail pages no tab shows now
+  trailRange: '7', // the Trails view's range: 'today', '7' or '30' days (remembered)
   usageOn: false,  // 1.3.9: the user shares usage counts (lib/usage.js)
   boot: 0,         // this browser session (bootAt): a workspace follows window wid of session b
   histRecent: null, // "Show more" past the closed-tab log: recent pages from Chrome's history (Pro, when histOn), read on demand
@@ -216,6 +219,7 @@ async function load() {
     state.metrics = view.metrics;
     state.trange = view.trange;
     state.ptExact = view.ptExact;
+    state.trailRange = view.trailRange;
     state.group = view.group;
     state.collapsed = new Set(view.collapsed);
     state.folder = view.folder;
@@ -437,7 +441,7 @@ function clearPageHits() { state.ptHits = []; state.ptOpen = new Set(); state.sn
 function findInPages() {
   clearTimeout(pageTimer);
   const q = state.query.trim();
-  if (!state.ptOn || q.length < 3) return drawPageLine();
+  if (!state.ptOn || q.length < 3 || state.mode === 'trails') return drawPageLine();
   drawPageLine();
   pageTimer = setTimeout(async () => {
     const lim = await limits().catch(() => LIMITS_FREE);
@@ -473,6 +477,8 @@ function findInPages() {
     if (!state.ptCounted && (state.ptOpen.size || state.ptHits.length || state.ptGo)) { state.ptCounted = true; state.ptLeft = Math.max(0, (state.ptLeft ?? 1) - 1); bumpPageDay().catch(() => {}); useCount('page_searches'); }
     state.ptNone = !found.length;
     state.ptFound = found.length;
+    if (state.ptUnread == null) state.ptUnread = (await chrome.runtime.sendMessage({ type: MSG.PAGES_UNREAD }).catch(() => null) || {}).n || 0;
+    if (state.done || state.query.trim() !== q) return;
     refresh({ keepKey: state.entries[state.sel] ? state.entries[state.sel].key : '-', follow: false });
     drawPageLine();
   }, 220);
@@ -486,51 +492,74 @@ async function getPageDay() {
 async function bumpPageDay() { const v = await getPageDay(); await chrome.storage.local.set({ [PAGE_DAY]: { day: v.day, n: v.n + 1 } }); }
 // The bar over the results while searching (three letters or more): it belongs to the search, not to the closed tabs.
 // Off → what it does + "Turn on search inside pages". Free → a "Search inside pages" button, today's searches left and
-// "Get unlimited with Pro"; Pro → searched as you type. When it searched: how many pages, and Fuzzy / Exact.
+// "Get unlimited with Pro"; Pro → searched as you type. While it looks: "Finding it in your pages…" over skeleton cards.
+// After: how many pages, and how many open tabs haven't been read yet ("Read them and search"). "Match case" sits in the
+// search box (off: case, accents and punctuation don't matter).
 function drawPageLine() {
-  const q = state.query.trim();
+  const q = state.mode === 'trails' ? '' : state.query.trim(); // (the Trails view searches its own pages)
   if (!el.ptBar) { el.ptBar = h('div', 'ptbar'); el.ptBar.hidden = true; $('metrics').after(el.ptBar); }
   const bar = el.ptBar;
+  const mc = $('match-case');
+  mc.hidden = !(state.ptOn && q.length >= 3);
+  mc.setAttribute('aria-checked', String(!!state.ptExact));
   if (q.length < 3) { bar.hidden = true; bar.dataset.kind = ''; return; }
   const used = state.ptOn && state.ptLimited && !state.ptCounted;
   const offer = state.ptOn && !state.proOn && !used && !state.ptCounted && !state.ptGo;
-  const kind = !state.ptOn ? 'off' : used ? 'used' : offer ? 'offer:' + state.ptLeft : state.ptBusy ? 'busy' : 'on:' + (state.ptFound ?? '-') + ':' + state.ptExact + ':' + state.ptLeft;
+  const busy = state.ptBusy || state.ptReading;
+  const kind = !state.ptOn ? 'off' : used ? 'used' : offer ? 'offer:' + state.ptLeft : busy ? 'busy:' + !!state.ptReading : 'on:' + (state.ptFound ?? '-') + ':' + state.ptLeft + ':' + (state.ptUnread || 0);
   bar.hidden = false;
   if (bar.dataset.kind === kind) return;
   bar.dataset.kind = kind;
+  bar.classList.toggle('busy', busy && !used && !offer && state.ptOn);
   const icon = h('span', 'pticon');
-  icon.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2.5" y="1.5" width="9" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4.5 4.5h5M4.5 7h5M4.5 9.5h3" stroke="currentColor" stroke-width="1.2"/><circle cx="11.5" cy="11.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M13.4 13.4l1.8 1.8" stroke="currentColor" stroke-width="1.5"/></svg>';
-  const pro = () => [proTag(), proLink(t('ptUnlimited'), () => goPro('page-search'))];
+  icon.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2.5" y="1.5" width="9" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4.5 4.5h5M4.5 7h5M4.5 9.5h3" stroke="currentColor" stroke-width="1.3"/><circle cx="11.5" cy="11.5" r="2.6" fill="#D2FF3C" stroke="currentColor" stroke-width="1.5"/><path d="M13.4 13.4l1.8 1.8" stroke="currentColor" stroke-width="1.6"/></svg>';
+  const pro = () => [h('span', 'grow'), proTag(), proLink(t('ptUnlimited'), () => goPro('page-search'))];
   const go = (label, fn) => { const b = h('button', 'pixbtn small', label); b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) fn(); }); return b; };
+  const msg = (...x) => { const m = h('span', 'ptmsg'); m.append(...x); return m; };
   if (!state.ptOn) {
-    bar.replaceChildren(icon, h('span', 'ptmsg', t('ptBarOff')), go(t('ptTurnOnBtn'), async () => { await turnPagesOn(); state.ptGo = true; findInPages(); el.search.focus({ preventScroll: true }); }));
+    bar.replaceChildren(icon, msg(t('ptBarOff')), go(t('ptTurnOnBtn'), async () => { await turnPagesOn(); state.ptGo = true; findInPages(); el.search.focus({ preventScroll: true }); }));
   } else if (used) {
-    bar.replaceChildren(icon, h('span', 'ptmsg', t('ptUsedLine', LIMITS_FREE.pageSearches)), ...pro());
+    bar.replaceChildren(icon, msg(t('ptUsedLine', LIMITS_FREE.pageSearches)), ...pro());
   } else if (offer) {
     bar.replaceChildren(icon, go(t('ptGoBtn'), () => { state.ptGo = true; findInPages(); el.search.focus({ preventScroll: true }); }),
       h('span', 'ptleft', tn('ptLeft', state.ptLeft ?? LIMITS_FREE.pageSearches)), ...pro());
-  } else if (state.ptBusy) {
-    const busy = h('span', 'ptbusy');
-    busy.append(h('span', 'ptmsg', t('ptSearching')), h('i', 'ptdots'));
-    bar.replaceChildren(icon, busy);
+  } else if (busy) {
+    const skel = h('div', 'ptskel');
+    skel.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 3; i++) { const c = h('span', 'sk'); c.append(h('i', 'skimg'), h('i', 'skline'), h('i', 'skline short')); skel.append(c); }
+    const m = msg(h('b', '', state.ptReading ? t('ptReading') : t('ptFinding')));
+    m.setAttribute('role', 'status');
+    bar.replaceChildren(icon, m, h('i', 'ptspin'), skel);
   } else {
     const n = state.ptFound;
-    const msg = h('span', 'ptmsg');
-    msg.append(h('b', '', t('ptBarIn')), ' ', n == null ? '…' : n ? tn('ptFoundN', n) : t('ptFoundNone'));
-    const seg = h('span', 'ptmode');
-    seg.setAttribute('role', 'group');
-    seg.setAttribute('aria-label', t('ptModeAria'));
-    for (const [exact, key, tip] of [[false, 'ptFuzzy', 'ptFuzzyTitle'], [true, 'ptExact', 'ptExactTitle']]) {
-      const b = h('button', '', t(key));
-      b.type = 'button';
-      b.title = t(tip);
-      b.setAttribute('aria-pressed', String(state.ptExact === exact));
-      b.addEventListener('click', (e) => { e.stopPropagation(); if (!pointerAllowed() || state.ptExact === exact) return; state.ptExact = exact; updateView({ ptExact: exact }).catch(() => {}); findInPages(); });
-      seg.append(b);
-    }
-    bar.replaceChildren(icon, msg, seg, ...(state.proOn ? [] : [h('span', 'ptleft', tn('ptLeft', state.ptLeft ?? 0)), ...pro()]));
+    const parts = [icon, msg(h('b', '', t('ptBarIn')), ' ', n == null ? '…' : n ? tn('ptFoundN', n) : t('ptFoundNone'))];
+    if (state.ptUnread) parts.push(h('span', 'ptsep', '·'), msg(tn('ptUnread', state.ptUnread)), go(t('ptReadBtn'), readUnreadNow));
+    if (!state.proOn) parts.push(...pro().slice(0, 1), h('span', 'ptleft', tn('ptLeft', state.ptLeft ?? 0)), ...pro().slice(1));
+    bar.replaceChildren(...parts);
   }
 }
+// "Read them and search": the worker reads the open tabs that have no text yet (in the background, nothing is shown),
+// then the search runs again.
+async function readUnreadNow() {
+  state.ptReading = true;
+  drawPageLine();
+  const started = Date.now();
+  await chrome.runtime.sendMessage({ type: MSG.PAGES_READ }).catch(() => null);
+  const wait = PT_BUSY_MS - (Date.now() - started);
+  if (wait > 0) await new Promise((res) => setTimeout(res, wait));
+  state.ptReading = false;
+  state.ptUnread = 0;
+  if (!state.done) findInPages();
+}
+$('match-case').addEventListener('click', (e) => {
+  e.preventDefault(); e.stopPropagation();
+  if (!pointerAllowed()) return;
+  state.ptExact = !state.ptExact;
+  updateView({ ptExact: state.ptExact }).catch(() => {});
+  drawPageLine();
+  findInPages();
+  el.search.focus({ preventScroll: true });
+});
 // The walkthrough's "Turn it on" (the step stays, the button becomes a done line).
 function pagesSwitch() {
   const box = h('div', 'row');
@@ -644,6 +673,7 @@ function sectionsFor(open, noPins = false) {
 
 function derive() {
   const q = state.query.trim().toLowerCase();
+  if (state.mode === 'trails') return deriveTrails(q);
   if (state.scope !== 'all' && !state.windows.some((w) => w.id === state.scope)) state.scope = 'all';
 
   const now = Date.now();
@@ -655,7 +685,7 @@ function derive() {
     .filter((t) => state.scope === 'all' || t.windowId === state.scope)
     .filter((t) => !state.starOnly || isStarred(urlOf(t)))
     .filter((t) => !stale || stale.has(t.id))
-    .filter((t) => !pf || pro.filters.test(pf, t, now))
+    .filter((t) => !pf || pro.filters.test(pf, t, now, { openedAt: (x) => state.seen[normalizeUrl(urlOf(x))] || 0 }))
     .filter((t) => !q || matches(q, t.title, urlOf(t)) || state.ptOpen.has(normalizeUrl(urlOf(t))))
     .map((tab) => ({ kind: 'tab', key: 't' + tab.id, tab, preview: state.previews[tab.id] || null }));
   state.mruOrder = open.slice(); // what Alt+Q cycles through: always recent use, whatever the sort
@@ -683,7 +713,9 @@ function derive() {
       .sort((a, b) => b[1].t - a[1].t)
       .map(([k, st]) => ({ kind: 'star', key: 'st' + k, item: { id: k, url: st.u, title: st.ti, ts: st.t }, preview: state.starPreviews[k] || null }));
   } else {
-    closed = !q && !state.showClosed ? [] : closedFor(q).map((item) => ({ kind: 'closed', key: 'c' + item.id, item, preview: item.preview }));
+    // Pro's Opened on hides closed tabs; Closed on reaches the whole closed-tab log (shown even with "Recently closed" hidden).
+    const list = pf && pf.closed ? state.closed.filter((c) => !q || c.fields.some(([title, url]) => matches(q, title, url))) : !q && !state.showClosed ? [] : closedFor(q);
+    closed = (pf && (pf.closed || pf.opened) ? list.filter((c) => pro.filters.testClosed(pf, c, now)) : list).map((item) => ({ kind: 'closed', key: 'c' + item.id, item, preview: item.preview }));
   }
 
   state.entries = [...shown, ...closed];
@@ -693,6 +725,148 @@ function derive() {
   // Ticked tabs that closed, or that the filters now hide, stay ticked only if they still exist.
   const ids = new Set(state.tabs.map((x) => x.id));
   for (const id of state.picked) if (!ids.has(id)) state.picked.delete(id);
+}
+
+// The Trails view: a section per trail (lib/trailview.js), no closed section. Pro sees every page; Free each trail's first
+// and last page. A search finds pages anywhere in any trail.
+function deriveTrails(q) {
+  const full = state.proOn;
+  state.sections = trailSections(state.trails || [], { tabs: state.tabs, boot: state.boot, q, matches, norm: normalizeUrl, urlOf, previews: state.trailThumbs, tabPreviews: state.previews, full, here: CTX.srcTab });
+  for (const sec of state.sections) { for (const e of sec.entries) e.sec = sec.key; sec.collapsed = !q && state.collapsed.has(sec.key) && !state.peek.has(sec.key); }
+  const shown = state.sections.flatMap((x) => (x.collapsed ? [] : x.entries));
+  state.entries = shown;
+  state.openCount = shown.length;
+  state.matchCount = shown.length;
+  state.matches = shown.filter((e) => e.kind === 'tab');
+}
+const TRAIL_SINCE = { today: () => new Date().setHours(0, 0, 0, 0), 7: () => Date.now() - 7 * 86400e3, 30: () => Date.now() - 30 * 86400e3 };
+// Only the latest load counts: an answer for a range the user has already left is dropped. True when this one landed.
+let trailLoad = 0;
+async function loadTrails() {
+  const my = ++trailLoad;
+  const range = !state.proOn && state.trailRange === '30' ? '7' : state.trailRange; // Free keeps 7 days
+  const got = await askWorker({ type: MSG.TRAILS, since: TRAIL_SINCE[range](), min: 1 }, 'trails', () => getTrails({ since: TRAIL_SINCE[range](), min: 1 }));
+  const urls = [...new Set(got.flatMap((tr) => tr.tabs.flatMap((tb) => tb.steps.map((x) => x.u))))].slice(0, 2000);
+  const thumbs = urls.length ? await getPreviews(urls).catch(() => ({})) : {};
+  if (my !== trailLoad) return false;
+  state.trailThumbs = thumbs;
+  state.trails = got;
+  return true;
+}
+async function setMode(mode) {
+  if (mode === state.mode) return;
+  state.mode = mode;
+  document.body.classList.toggle('trails', mode === 'trails');
+  for (const b of document.querySelectorAll('#mode button')) b.setAttribute('aria-checked', String(b.dataset.mode === mode));
+  $('trange').hidden = mode !== 'trails';
+  drawRange();
+  document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
+  state.picked.clear();
+  if (mode === 'trails') {
+    useCount('map');
+    state.trails = null;
+    refresh({ follow: false });
+    if (!(await loadTrails()) || state.done || state.mode !== 'trails') return;
+    refresh({ keepKey: 't' + CTX.srcTab }); // start on where you are (the first card when this tab has no trail)
+    el.search.focus({ preventScroll: true });
+    return;
+  }
+  refresh();
+  el.search.focus({ preventScroll: true });
+}
+function drawRange() {
+  for (const b of document.querySelectorAll('#trange button')) {
+    const locked = b.dataset.r === '30' && !state.proOn;
+    b.setAttribute('aria-checked', String(b.dataset.r === state.trailRange && !locked));
+    b.classList.toggle('locked', locked);
+    b.title = locked ? t('trRangePro') : '';
+  }
+}
+for (const b of document.querySelectorAll('#mode button')) b.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) setMode(b.dataset.mode); });
+for (const b of document.querySelectorAll('#trange button')) b.addEventListener('click', async (e) => {
+  e.stopPropagation();
+  if (!pointerAllowed()) return;
+  if (b.dataset.r === '30' && !state.proOn) return goPro('trails-range');
+  state.trailRange = b.dataset.r;
+  updateView({ trailRange: state.trailRange }).catch(() => {});
+  drawRange();
+  state.trails = null;
+  if (state.mode === 'trails') refresh({ follow: false });
+  if ((await loadTrails()) && !state.done && state.mode === 'trails') refresh();
+});
+// Pages leave their trails (× on a page, Del, "Remove from trails"): in the worker, then the view redraws.
+async function forgetTrailSteps(steps) {
+  if (!steps.length) return;
+  await chrome.runtime.sendMessage({ type: MSG.TRAILS_FORGET, steps }).catch(() => null);
+  const gone = new Set(steps.map((x) => x.tid + ':' + x.i));
+  for (const tr of state.trails || []) for (const tb of tr.tabs) tb.steps = tb.steps.filter((x) => !gone.has(tb.tid + ':' + x.i));
+  for (const tr of state.trails || []) tr.tabs = tr.tabs.filter((tb) => tb.steps.length);
+  state.trails = (state.trails || []).filter((tr) => tr.tabs.length);
+  toast(tn('trForgot', steps.length));
+  refresh({ keepKey: state.entries[state.sel] ? state.entries[state.sel].key : '-', follow: false });
+}
+// A trail's ⋯ (Pro): open its pages as tabs, make them a tab group, bookmark them, save them as a workspace, close its
+// tabs, copy them as a list, or remove it. Free: what these are, and Pro.
+function trailMenu(sec, anchor) {
+  if (!state.proOn) {
+    if (closeIfOpen(anchor)) return;
+    document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
+    const pop = h('div', 'pop trpro');
+    pop._anchor = anchor;
+    pop.append(h('b', '', t('trProTitle')), h('p', 'pfine', t('trProText')));
+    const line = h('div', 'pickpro'); line.append(proTag(), proLink(t('mapProLink'), () => goPro('trails'))); pop.append(line);
+    pop.addEventListener('click', (e) => e.stopPropagation());
+    el.app.append(pop);
+    const r = anchor.getBoundingClientRect();
+    pop.style.left = Math.max(12, Math.min(window.innerWidth - 302, r.left - 240)) + 'px';
+    pop.style.top = (r.bottom + 6) + 'px';
+    return;
+  }
+  const pages = pagesOf(sec, normalizeUrl);
+  const openTabs = openTabsOf(sec, { tabs: state.tabs, boot: state.boot, norm: normalizeUrl, urlOf });
+  const asTabs = pages.map((x) => ({ url: x.u, title: x.ti }));
+  menu(anchor, [
+    { label: t('trOpenTabs', pages.length), fn: () => openTrailPages(pages, false) },
+    { label: t('trMakeGroup'), fn: () => openTrailPages(pages, true, sec.title, openTabs) },
+    { label: t('smBookmark'), fn: () => bookmarkTabs(asTabs, sec.title.slice(0, 60)) },
+    { label: t('trWorkspace'), fn: () => trailWorkspace(sec, pages) },
+    { label: t('actCopy'), fn: () => copyLinks(asTabs, 'plain') },
+    null,
+    ...(openTabs.length ? [{ label: tn('trCloseTabs', openTabs.length), danger: true, sure: tn('trCloseTabs', openTabs.length), fn: async () => { await chrome.tabs.remove(openTabs.map((x) => x.id)).catch(() => {}); toast(tn('closedN', openTabs.length)); reload(); } }] : []),
+    { label: t('trForget'), danger: true, sure: t('trForgetSure'), fn: () => forgetTrailSteps(sec.steps.map((x) => ({ tid: x.tid, i: x.i }))) },
+  ]);
+}
+// Its pages as tabs in this window: the ones not open now are opened (in the background), in the order visited. As a tab
+// group: those, and the trail's open tabs (moved here), become one group named after the trail.
+async function openTrailPages(pages, group, title = '', openTabs = []) {
+  if (group && !state.groupsOn && !(await enableGroups())) return;
+  const have = new Set(state.tabs.map((x) => normalizeUrl(urlOf(x))));
+  asking = true;
+  await markOwnOpen().catch(() => {});
+  const made = [];
+  for (const p of pages) {
+    if (have.has(normalizeUrl(p.u))) continue;
+    try { made.push((await chrome.tabs.create({ url: p.u, windowId: CTX.srcWin, active: false })).id); } catch {}
+  }
+  if (group) {
+    const move = openTabs.filter((x) => x.windowId !== CTX.srcWin).map((x) => x.id);
+    if (move.length) await chrome.tabs.move(move, { windowId: CTX.srcWin, index: -1 }).catch(() => {});
+    const ids = [...openTabs.map((x) => x.id), ...made];
+    try { const gid = await chrome.tabs.group({ tabIds: ids, createProperties: { windowId: CTX.srcWin } }); await chrome.tabGroups.update(gid, { title: title.slice(0, 40), color: 'blue' }); } catch { toast(t('actFailed')); }
+  }
+  setTimeout(() => { asking = false; }, 400);
+  toast(group ? t('trGrouped', title.slice(0, 40)) : tn('trOpened', made.length));
+  reload();
+}
+// A workspace from a trail: its pages, not tied to a window (opening it brings them back in a new window).
+async function trailWorkspace(sec, pages) {
+  const max = (await limits().catch(() => LIMITS_FREE)).spaces || SPACES_FREE;
+  const rec = { wid: Date.now() % 1e9, b: 1, t: Date.now(), k: 1, tabs: pages.slice(0, 500).map((x) => ({ u: x.u, ti: (x.ti || '').slice(0, 200) })), active: pages.length - 1 };
+  const r = await addSpace(rec, sec.title.slice(0, 40), max).catch(() => null);
+  if (!r || r.full) return toast(t('wsFull', max), true);
+  toast(t('wsSaved', r.name));
+  useCount('spaces_saved');
+  reload();
 }
 
 // ------------------------------------------------------------------ render
@@ -1139,14 +1313,29 @@ function renderCard(entry, index) {
     head.append(fav, h('span', 'title', title));
     if (ago && entry.kind === 'closed') head.append(h('span', 'tag', ago));
     if (c.kind !== 'window') head.append(starButton(entry));
+    if (c.trail && state.proOn) { // Trails: a page no tab shows now can leave its trail
+      const x = h('button', 'x');
+      x.type = 'button';
+      x.title = t('trRemovePage');
+      x.setAttribute('aria-label', t('trRemovePage'));
+      x.innerHTML = ICON.close;
+      x.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) forgetTrailSteps([{ tid: entry.step.tid, i: entry.step.i }]); });
+      head.append(x);
+    }
     card.title = t('reopenTip', title) + (c.kind !== 'window' ? '\n' + c.url : '');
     const th = entry.kind === 'star'
       ? thumbFor(entry, { label: t('starred'), sub: hostOf(entry.url), icon: ICON.star })
-      : thumbFor(entry, { label: entry.item && entry.item.page ? t('ptLabel') : entry.item && entry.item.hist ? t('histLabel') : t('closedLabel'), sub: hostOf(entry.url), icon: ICON.history });
+      : thumbFor(entry, { label: entry.item && entry.item.page ? t('ptLabel') : entry.item && entry.item.hist ? t('histLabel') : entry.item && entry.item.trail ? t('trEarlier') : t('closedLabel'), sub: hostOf(entry.url), icon: ICON.history });
     addSnip(th, entry.url);
     card.append(head, th);
   }
 
+  if (entry.you) card.append(h('span', 'trmark you', '● ' + t('trHere'))); // Trails: where you are now
+  if (entry.mark) { // Trails: a tab opened from the trail, or a copy of one of its pages
+    const m = h('span', 'trmark ' + entry.mark, entry.mark === 'copy' ? '⧉ ' + t('mapCopy') : '↳ ' + t('trNewTab'));
+    card.classList.add('marked');
+    card.append(m);
+  }
   card.addEventListener('click', (e) => {
     e.stopPropagation();
     if (!pointerAllowed()) return;
@@ -1172,9 +1361,24 @@ function renderCard(entry, index) {
   return card;
 }
 
+// Free, Trails view: the pages between a trail's first and last, kept back: a blurred stack, how many, and Pro.
+function trailLock(sec) {
+  const box = h('div', 'trlock');
+  const stack = h('div', 'trstack');
+  stack.setAttribute('aria-hidden', 'true');
+  for (const x of sec.steps.slice(1, 4)) { const c = h('span', 'trfake'); const im = h('img'); im.src = favicon(x.u); im.alt = ''; c.append(im, h('i'), h('i')); stack.append(c); }
+  const txt = h('div', 'trlocktx');
+  txt.append(h('b', '', tn('trLocked', sec.locked)), h('span', 'pfine', t('trLockedBody')));
+  const line = h('div', 'pickpro'); line.append(proTag(), proLink(t('mapProLink'), () => goPro('trails')));
+  txt.append(line);
+  box.append(stack, txt);
+  box.addEventListener('click', (e) => e.stopPropagation());
+  return box;
+}
+
 // A section: a header you can click to collapse it (remembered between opens), then its cards.
 function renderSection(sec, startIndex) {
-  const box = h('div', 'gsec' + (sec.group ? ' grouped' : '') + (sec.pin ? ' pinned' : '') + (sec.collapsed ? ' collapsed' : ''));
+  const box = h('div', 'gsec' + (sec.group ? ' grouped' : '') + (sec.trail ? ' trail' : '') + (sec.pin ? ' pinned' : '') + (sec.collapsed ? ' collapsed' : ''));
   box.setAttribute('role', 'group');
   if (!sec.plain) {
     box.setAttribute('aria-label', sec.title);
@@ -1200,7 +1404,8 @@ function renderSection(sec, startIndex) {
       fav.alt = '';
       head.append(fav);
     }
-    head.append(h('span', 'gname', sec.title), h('span', 'n', String(sec.entries.length)));
+    head.append(h('span', 'gname', sec.title), h('span', 'n', String(sec.trail ? sec.pages : sec.entries.length)));
+    if (sec.trail) head.append(h('span', 'trmeta', [timeAgo(sec.t1 / 1000), sec.pages > 1 ? dur(Math.max(60, Math.round((sec.t1 - sec.t0) / 1000))) : '', sec.open ? tn('trOpenN', sec.open) : ''].filter(Boolean).join(' · ')));
     if (sec.collapsed) { // a peek at what's inside
       const peek = h('span', 'peek');
       for (const e of sec.entries.slice(0, 8)) { const i = h('img'); i.src = favicon(urlOf(e.tab)); i.alt = ''; peek.append(i); }
@@ -1209,7 +1414,8 @@ function renderSection(sec, startIndex) {
     head.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) toggleSection(sec.key); });
     const hrow = h('div', 'hrow');
     hrow.append(head);
-    if (sec.gid !== undefined && state.groupInfo.has(sec.gid)) hrow.append(panelBtn('more', 'more', t('groupMenu'), (ev) => liveGroupMenu(sec.gid, ev.currentTarget)));
+    if (sec.trail) hrow.append(panelBtn('more', 'more', t('trMenu'), (ev) => trailMenu(sec, ev.currentTarget)));
+    else if (sec.gid !== undefined && state.groupInfo.has(sec.gid)) hrow.append(panelBtn('more', 'more', t('groupMenu'), (ev) => liveGroupMenu(sec.gid, ev.currentTarget)));
     else if (sec.gid === undefined && sec.entries.length) hrow.append(panelBtn('more', 'more', t('sectionMenu'), (ev) => sectionMenu(sec, ev.currentTarget))); // site, last used, ungrouped
     box.append(hrow);
   }
@@ -1217,6 +1423,7 @@ function renderSection(sec, startIndex) {
     const grid = h('div', 'grid');
     grid.style.setProperty('--w', state.cardW + 'px');
     grid.append(...sec.entries.map((e, i) => renderCard(e, startIndex + i)));
+    if (sec.locked) grid.insertBefore(trailLock(sec), grid.children[1] || null); // Free: the pages between first and last
     box.append(grid);
   }
   return box;
@@ -1249,11 +1456,12 @@ function mxIcon(name) {
 }
 // One metric: an icon and what it is (a small heading), the number, a line under it. Square cream cards with the ink pixel
 // border of the design system (like the Pro step's tiles). A card that opens something says so on hover ("See them →").
-function mxCard(icon, kicker, value, sub, { onClick = null, waiting = '', see = t('mxSee') } = {}) {
+function mxCard(icon, kicker, value, sub, { onClick = null, waiting = '', see = t('mxSee'), info = '' } = {}) {
   const c = h(onClick ? 'button' : 'div', 'mxcard' + (onClick ? ' mxgo' : '') + (waiting ? ' wait' : '')); // ('mxgo', not 'act': that is a toolbar button)
   if (onClick) { c.type = 'button'; c.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) onClick(); }); }
   const head = h('span', 'mxhd');
   head.append(mxIcon(icon), h('span', 'mxk', kicker));
+  if (info) { const i = h('span', 'sinfo', 'i'); i.title = info; i.setAttribute('aria-label', info); head.append(i); } // more on hover
   const subEl = sub instanceof window.Node && !waiting ? sub : h('span', 'mxsub', waiting || sub);
   c.append(head, h('b', 'mxv', waiting ? t('mxGather') : value), subEl);
   if (onClick) c.append(h('span', 'mxsee', see));
@@ -1368,10 +1576,10 @@ function renderMetrics() {
     const days2 = Math.floor((now - old.at) / 86400e3);
     const atLeast = st.since && old.at - st.since < 6 * 3600e3; // it was already open when Tabatha started counting
     const v = days2 < 1 ? t('mxHrs', Math.max(1, Math.floor((now - old.at) / 3600e3))) : atLeast ? t('mxAtLeast', days2) : tn('mxDays', days2);
-    const card = mxCard('oldest', t('mxkOldest'), v, (old.tab.title || hostOf(urlOf(old.tab))), { onClick: () => goToTab(old.tab), see: t('mxGoTo') });
+    const card = mxCard('oldest', t('mxkOldest'), v, (old.tab.title || hostOf(urlOf(old.tab))), { onClick: () => goToTab(old.tab), see: t('mxGoTo'), info: t('mxOldestInfo') }); // (ages are known only from when Tabatha started counting)
     if (atLeast && st.since) card.title = t('mxAtLeastSub', new Date(st.since).toLocaleDateString(uiLang(), { day: 'numeric', month: 'short' }));
     out.push(card);
-  } else out.push(mxCard('oldest', t('mxkOldest'), '–', t('mxWeekWait')));
+  } else out.push(mxCard('oldest', t('mxkOldest'), '–', t('mxWeekWait'), { info: t('mxOldestInfo') }));
   // Tidy up: duplicates, forgotten and sleeping tabs, each a click away.
   const tidy = h('div', 'mxcard mxtidy');
   const th = h('span', 'mxhd'); th.append(mxIcon('dupes'), h('span', 'mxk', t('mxkTidy')));
@@ -1445,8 +1653,6 @@ async function goToTab(tab) {
   } catch {}
   finish('switch');
 }
-// ---- The map of your tabs (1.3.9, Pro; lib/graph.js). Free: a small card says it is Pro (once a day with the link,
-// later the same day a quiet line), never a blurred copy.
 // Trails and page text live in the worker's IndexedDB. The switcher asks the worker for them: drawn over a page, its own
 // storage may be partitioned by that page (an empty database). Read directly only if the worker can't answer.
 async function askWorker(msg, key, direct) {
@@ -1455,53 +1661,6 @@ async function askWorker(msg, key, direct) {
 }
 // Deleting page text goes through the worker too (a delete here could empty only this frame's copy): all of it, or a site's.
 const forgetText = (site) => askWorker({ type: MSG.PAGES_FORGET, ...(site ? { site } : {}) }, '', () => (site ? forgetPagesOn(site) : forgetPages()));
-async function showMap() {
-  if (state.map) return;
-  if (!state.proOn) return mapPro();
-  useCount('map');
-  document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
-  let moved = false;
-  state.map = openMap({
-    root: el.app, tabs: state.tabs, boot: state.boot, current: CTX.srcTab, t, favicon, urlOf, norm: normalizeUrl,
-    trailView: state.mapView, trailRange: state.mapRange,
-    thumb: (x) => (state.previews[x.id] && state.previews[x.id].img) || null,
-    thumbsFor: async (urls) => { const got = await getPreviews(urls); const out = {}; for (const [k, p] of Object.entries(got)) out[k] = p.img; return out; },
-    loadTrails: (since) => askWorker({ type: MSG.TRAILS, since }, 'trails', () => getTrails({ since })),
-    time: (ms) => timeAgo(ms / 1000), span: (a, b) => dur(Math.max(60, Math.round((b - a) / 1000))),
-    onPick: (tab) => { const m = state.map; state.map = null; if (m) m.close(); goToTab(tab); },
-    onOpen: (url) => openUrl(url),
-    onCloseTabs: async (ids) => { try { await chrome.tabs.remove(ids); moved = true; toast(tn('closedN', ids.length)); } catch { toast(t('actFailed')); } },
-    onCopy: async (text) => toast((await copyText(text)) ? t('mapCopied') : t('copyFailed')),
-    onClose: () => {
-      if (state.map) { state.mapView = state.map.trailView; state.mapRange = state.map.trailRange; }
-      state.map = null; $('map-btn').setAttribute('aria-pressed', 'false'); el.search.focus({ preventScroll: true });
-      if (moved && !state.done) reload();
-    },
-  });
-  $('map-btn').setAttribute('aria-pressed', 'true');
-}
-async function mapPro() {
-  const anchor = $('map-btn');
-  if (closeIfOpen(anchor)) return;
-  document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
-  const p = await getPromo().catch(() => null);
-  const call = !p || mentionAllowed(p, 'map');
-  if (call) updatePromo((x) => withMention(x, 'map')).catch(() => {});
-  const pop = h('div', 'pop mappro');
-  pop._anchor = anchor;
-  pop.append(h('b', '', t('mapTitle')), h('p', 'pfine', t('mapProText')));
-  const line = h('div', 'pickpro');
-  line.append(proTag(), ...(call ? [proLink(t('mapProLink'), () => goPro('map'))] : [h('span', '', t('mapProQuiet'))]));
-  pop.append(line);
-  pop.addEventListener('click', (e) => e.stopPropagation());
-  el.app.append(pop);
-  const r = anchor.getBoundingClientRect();
-  pop.style.left = Math.max(12, Math.min(window.innerWidth - 302, r.left - 120)) + 'px';
-  pop.style.top = (r.bottom + 8) + 'px';
-  const close = (e) => { if (!pop.contains(e.target) && !anchor.contains(e.target)) { pop.remove(); document.removeEventListener('mousedown', close, true); } };
-  setTimeout(() => document.addEventListener('mousedown', close, true), 0);
-}
-$('map-btn').addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) showMap(); });
 
 $('metrics-btn').addEventListener('click', (e) => {
   e.stopPropagation();
@@ -1580,7 +1739,22 @@ function render({ follow = true } = {}) {
   if (end) el.closedEnd.textContent = t('closedEnd') + (state.proOn && !state.histOn ? ' ' + t('closedEndHist') : '');
   // While searching, "Recently closed" reaches back 7 days: say so, so nobody expects more.
   el.closedH.textContent = state.starOnly ? t('starredNotOpen') : state.query ? t(state.proOn ? 'closedSearchHPro' : 'closedSearchH') : t('recentlyClosed');
-  el.openEmpty.textContent = state.starOnly && !state.query ? t('noStarredOpen') : t('noMatch');
+  if (!state.query && !state.starOnly) { // "Hide": the section goes (Settings has the same switch; a search still finds closed tabs)
+    const hide = h('button', 'lnk sechide', t('closedHide'));
+    hide.type = 'button';
+    hide.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (!pointerAllowed()) return;
+      state.showClosed = false;
+      await updatePrefs({ showClosed: false }).catch(() => {});
+      refresh({ keepKey: state.entries[state.sel] ? state.entries[state.sel].key : '-', follow: false });
+      toast(t('closedHidden'));
+    });
+    el.closedH.append(hide);
+  }
+  el.openEmpty.textContent = state.mode === 'trails' ? (state.trails === null ? t('mapLoading') : state.query.trim() ? t('noMatch') : t('trNone'))
+    : state.starOnly && !state.query ? t('noStarredOpen') : t('noMatch');
+  $('open-h').textContent = state.mode === 'trails' ? t('mapTitle') : t('openTabs');
   el.openEmpty.hidden = state.matchCount > 0;
   el.closedSection.hidden = closed.length === 0;
   drawClosedCrumb();
@@ -3055,7 +3229,7 @@ const WALK = [
   { id: 'search', since: '1.3.0', title: () => t('tour3Title'), hl: '.search', body: () => [para(t('tour3Body')), keyRows([[K('Ctrl+F', '⌘F')], t('keySearch')])] },
   { id: 'websearch', since: '1.3.7', title: () => t('walkWebTitle'), hl: '.search', body: () => [para(t('walkWebBody'))] },
   // 1.3.9: search inside pages is off until turned on, so the walkthrough offers the switch itself (shown only while off).
-  { id: 'pages', since: '1.3.9', title: () => t('walkPagesTitle'), hl: '.search', when: () => !state.ptOn, body: () => [para(t('walkPagesBody')), para(t(state.proOn ? 'walkPagesPro' : 'walkPagesFree', LIMITS_FREE.pageSearches)), pagesSwitch()] },
+  { id: 'pages', since: '1.3.9', title: () => t('walkPagesTitle'), hl: '.search', when: () => !state.ptOn, body: () => [para(t('walkPagesBody')), pagesSwitch()] },
   { id: 'view', since: '1.3.5', title: () => t('walkViewTitle'), hl: '#group-by', body: () => [para(t('walkViewBody'))] },
   { id: 'filters', since: '1.3.7', title: () => t('walkFiltTitle'), hl: '#filters-btn', body: () => [para(t('walkFiltBody'))] },
   { id: 'windows', since: '1.3.3', changed: '1.3.5', title: () => t('tourWinTitle'), hl: '#wins', when: () => state.windows.length > 1, body: () => [para(t('tourWinBody'))] },
@@ -3379,7 +3553,6 @@ function onbShow() {
   }
   else if (s === 'pages') { // 1.3.9: search inside pages is off until turned on, so the tour offers it
     title = t('walkPagesTitle'); body = t('onbPagesBody'); bubble = t('onbYourCall'); target = el.search.closest('.search');
-    keys = h('p', 'note', t(state.proOn ? 'walkPagesPro' : 'walkPagesFree', LIMITS_FREE.pageSearches));
     row = h('div', 'row');
     row.append(button(t('walkPagesBtn'), 'primary', async () => { await turnPagesOn(); onbNext(); }), h('span', 'grow'), button(t('later'), 'quiet', () => onbNext()));
   }
@@ -3651,12 +3824,15 @@ function askStep1() {
   showDialog('ask', [title, para(t('askBody')), faces, row]);
 }
 function askStep2(mood) {
+  // Love it: asked for a rating. It's okay / Needs work: asked what would help, with the review kept as a quiet second
+  // button (offering the review only to happy users would be review gating, which the store's rules don't allow).
   const good = mood === 'good';
-  const title = h('h3', '', t(good ? 'askGoodTitle' : 'askBadTitle'));
+  const key = good ? 'askGood' : mood === 'okay' ? 'askOkay' : 'askBad';
+  const title = h('h3', '', t(key + 'Title'));
   title.id = 'dlg-title';
   const row = h('div', 'row');
-  if (good) row.append(button(t('reviewBtn'), 'primary', goReview));
-  else row.append(button(t('surveyBtn'), 'primary', async () => { useCount('survey_click'); await reviewDone(); openUrl(siteUrl('/survey', 'extension-prompt', '&mood=' + mood)); }), button(t('reviewBtn'), '', goReview));
+  if (good) row.append(button(t('rateBtn'), 'primary', goReview));
+  else row.append(button(t('surveyBtn'), 'primary', async () => { useCount('survey_click'); await reviewDone(); openUrl(siteUrl('/survey', 'extension-prompt', '&mood=' + mood)); }), button(t('reviewQuiet'), 'quiet', goReview));
   row.append(h('span', 'grow'), button(t('remindLater'), 'quiet', closeDialog));
   // Pro, offered to everyone who answered (Free only: goPro), as its own eye-catching button.
   const pro = h('button', 'pixbtn pro wide');
@@ -3664,7 +3840,7 @@ function askStep2(mood) {
   pro.innerHTML = ICON.crown;
   pro.append(h('span', '', t('proAsk')));
   pro.addEventListener('click', async (e) => { e.stopPropagation(); if (!pointerAllowed()) return; await reviewDone(); goPro('extension-prompt'); });
-  showDialog('ask', [title, para(t(good ? 'askGoodBody' : 'askBadBody')), row, ...(state.proOn ? [] : [h('hr'), pro]), h('p', 'note', t('askNote'))]);
+  showDialog('ask', [title, para(t(key + 'Body')), row, ...(state.proOn ? [] : [h('hr'), pro]), h('p', 'note', t('askNote'))]);
 }
 function askLater() { closeDialog(); }
 
@@ -3905,7 +4081,7 @@ async function openSettings(anchor, { redraw = false } = {}) {
   if (!redraw) useCount('settings');
   document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
   const [prefs, plan, keys] = await Promise.all([
-    getPrefs().catch(() => ({ lang: 'auto', startup: false, restoreOffer: true, showClosed: true, dupeNote: true, nudge: true, flipTip: true, pageText: false, pageSkip: [] })),
+    getPrefs().catch(() => ({ lang: 'auto', startup: false, restoreOffer: true, showClosed: true, dupeNote: true, nudge: true, flipTip: true, pageText: false, pageSkip: [], trails: true })),
     planInfo().catch(() => ({ pro: false, email: '' })),
     chrome.commands.getAll().then((cs) => (cs.find((c) => c.name === 'open-switcher') || {}).shortcut || '').catch(() => ''),
   ]);
@@ -3994,7 +4170,7 @@ async function openSettings(anchor, { redraw = false } = {}) {
   const left = h('div', 'scol');
   left.append(sub('setGStart'), info(check('set-startup', t('setStartup'), prefs.startup, 'startup'), t('setStartupNote')),
     check('set-restore', t('setRestore'), prefs.restoreOffer, 'restoreOffer'), closedRow,
-    sub('setGSearch'), ptRow, forget, ...(!!pro && plan.pro ? historyRow() : []),
+    sub('setGSearch'), ptRow, forget, info(check('set-trails', t('setTrails'), prefs.trails !== false, 'trails'), t(state.proOn ? 'setTrailsNotePro' : 'setTrailsNote')), ...(!!pro && plan.pro ? historyRow() : []),
     sub('setGNotes'), dupeRow, nudgeRow, flipRow,
     sub('setGHelp'), useRow);
   const right = h('div', 'scol');
@@ -4295,10 +4471,6 @@ function trackAlt(e) { altDown = e.altKey && !e.ctrlKey; }
 function onKeyDown(e) {
   if (state.done) return;
   trackAlt(e);
-  if (state.map) { // the map has the keyboard (its own search box clears on Esc first, then the map closes)
-    if (e.key === 'Escape' && !(e.target && e.target.closest && e.target.closest('#map'))) { e.preventDefault(); e.stopPropagation(); state.map.close(); }
-    return;
-  }
   if (state.modal) return dialogKey(e);
   // Typing in any field other than the search box (a group name, a bookmark, Settings), or pressing a
   // button in the panel, a card or a menu: the key belongs to that field or button, not to the switcher.
@@ -4344,7 +4516,13 @@ function onKeyDown(e) {
   if (acts && !keysAllowed()) { e.preventDefault(); finish('cancel'); return; }
 
   // Holding the key sends repeats: close one tab per press, not one per repeat.
-  if (closeKey) { e.preventDefault(); if (e.repeat) return; return closeTab(state.entries[state.sel]); }
+  if (closeKey) {
+    e.preventDefault();
+    if (e.repeat) return;
+    const cur = state.entries[state.sel];
+    if (cur && cur.kind === 'closed' && cur.step && state.proOn) return forgetTrailSteps([{ tid: cur.step.tid, i: cur.step.i }]); // Trails: the page leaves its trail
+    return closeTab(cur);
+  }
   if (altOnly && e.code === 'KeyQ') {
     e.preventDefault();
     // Alt+Q again within 400 ms of the press that opened this switcher (and nothing else done yet): a double tap, straight

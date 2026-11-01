@@ -119,7 +119,7 @@ export async function prunePages(openKeys, days) {
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // The pages whose text has `q` (any case), newest first, each with a snippet
 // around the first match: { u, ti, t, snip: [before, match, after] }.
-// How a query matches page text. Exact: the words as typed, in that order (any case). Fuzzy (the default): case,
+// How a query matches page text. Match case (`exact`): the text as typed, capitals and all. Otherwise (the default): case,
 // apostrophes and punctuation don't matter ("youre set" finds "You're set", "e mail" finds "e-mail"), and when the
 // phrase isn't there, a page with every word somewhere still matches (the snippet is around the first word).
 const PUNCT = "['\u2019\u2018`\u00b4.\\-]?";
@@ -127,7 +127,7 @@ const wordsOf = (q) => q.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f
 const fuzzyWord = (w) => [...w].map(escapeRe).join(PUNCT);
 export function matcher(q, { exact = false } = {}) {
   q = String(q || '').trim();
-  if (exact) { const re = new RegExp(escapeRe(q), 'iu'); return (x) => re.exec(x); }
+  if (exact) { const re = new RegExp(escapeRe(q), 'u'); return (x) => re.exec(x); }
   const ws = wordsOf(q);
   if (!ws.length) return () => null;
   const phrase = new RegExp(ws.map(fuzzyWord).join('[^\\p{L}\\p{N}]{0,3}'), 'iu');

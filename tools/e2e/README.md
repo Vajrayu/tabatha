@@ -17,6 +17,8 @@ node t-view.mjs      # sort, By site, collapsing, stars, one card's Capture prev
 node t-acts.mjs      # quick actions, duplicates, the bookmarks panel (also t-nudge, t-fixes, t-tellme, t-groupcap)
 node t-ui.mjs        # 12 Oct Windows review: close animation, scroll kept, actions bar on top, menus close on a 2nd click, duplicates icon, cards a row, the Alt+Q note
 node t-closehere.mjs # closing the tab Tabatha is on (the first card) reopens Tabatha next door
+node t-trails.mjs    # 1.3.9: Tabs | Trails, Free first/last + Pro, search, remove a page, the ⋯ actions, Keep trails off
+node t-audit3.mjs    # 1 Nov audit: page text deleted in the worker, a workspace opened once, usage on Alt+Q, one trail step per page
 node t-scope.mjs     # ticking in the duplicates view gives the usual actions; Capture from one window comes back to it
 node t-group.mjs     # 1.3.5: Group by (site, last used, none) with the sort, remembered; toolbar split; window navbar; panel tabs; the update walkthrough once; startup on for new installs
 node t-walk.mjs      # 1.3.5–1.3.7: the update walkthrough built from the current UI: only what changed since your version (New/Moved/Changed), the played double tap, fixes only for bugs your version had; oldest update kept; skipped steps; once; before the review question

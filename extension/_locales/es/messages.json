@@ -251,6 +251,9 @@
  "mxkOldest": {
   "message": "Pestaña más antigua"
  },
+ "mxOldestInfo": {
+  "message": "Desde que instalaste Tabatha"
+ },
  "mxDays_one": {
   "message": "$1 día"
  },
@@ -840,16 +843,28 @@
   "message": "Necesita mejorar"
  },
  "askGoodTitle": {
-  "message": "¡Me alegra oírlo!"
+  "message": "¡Qué bien que te encante!"
  },
  "askGoodBody": {
-  "message": "Una reseña es la mejor forma de ayudar a otros a encontrar Tabatha."
+  "message": "¿Podrías dedicar 60 segundos a darle una valoración a Tabatha? Nos ayudaría muchísimo."
  },
  "askBadTitle": {
   "message": "Gracias por tu sinceridad"
  },
  "askBadBody": {
-  "message": "Cuéntame qué haría que te funcionara. Una reseña también es bienvenida, cuando quieras."
+  "message": "Cuéntame qué falló y trabajaré en ello. Leo todas las respuestas."
+ },
+ "rateBtn": {
+  "message": "Valorar Tabatha"
+ },
+ "askOkayTitle": {
+  "message": "¡Gracias! ¿Qué la haría mejor?"
+ },
+ "askOkayBody": {
+  "message": "Cuéntame qué falta o qué estorba. Leo todas las respuestas."
+ },
+ "reviewQuiet": {
+  "message": "O deja una reseña"
  },
  "reviewBtn": {
   "message": "Reseña en Chrome Web Store"
@@ -1535,6 +1550,18 @@
  "fWeek": {
   "message": "Esta semana"
  },
+ "fYesterday": {
+  "message": "Ayer"
+ },
+ "fLast7": {
+  "message": "Últimos 7 días"
+ },
+ "fOnDate": {
+  "message": "El"
+ },
+ "fAnyDay": {
+  "message": "Cualquier día"
+ },
  "fOlder": {
   "message": "Más de"
  },
@@ -1754,38 +1781,35 @@
  "ptUnlimited": {
   "message": "Sin límite con Pro →"
  },
- "ptSearching": {
-  "message": "Buscando dentro de las páginas…"
+ "ptMatchCase": {
+  "message": "Coincidir mayúsculas"
  },
- "ptModeAria": {
-  "message": "Cómo coinciden las palabras"
+ "ptMatchCaseTitle": {
+  "message": "Dentro de las páginas: solo el texto con las mismas mayúsculas, tal como lo escribiste"
  },
- "ptFuzzy": {
-  "message": "Aproximada"
+ "ptFinding": {
+  "message": "Buscándolo en tus páginas…"
  },
- "ptExact": {
-  "message": "Exacta"
+ "ptReading": {
+  "message": "Leyendo tus pestañas abiertas…"
  },
- "ptFuzzyTitle": {
-  "message": "Ignora mayúsculas, apóstrofos y signos; encuentra páginas con todas las palabras"
+ "ptUnread_one": {
+  "message": "$1 pestaña abierta aún no se ha leído"
  },
- "ptExactTitle": {
-  "message": "Solo las palabras tal cual, en ese orden"
+ "ptUnread_other": {
+  "message": "$1 pestañas abiertas aún no se han leído"
+ },
+ "ptReadBtn": {
+  "message": "Leerlas y buscar"
  },
  "walkPagesTitle": {
   "message": "Buscar dentro de las páginas"
  },
  "walkPagesBody": {
-  "message": "Tabatha puede encontrar una pestaña por las palabras de la página, no solo por su título. Está apagado hasta que lo enciendas. El texto se queda en este ordenador y nunca se leen bancos, correo ni sitios parecidos."
+  "message": "Encuentra una pestaña por cualquier palabra de su página, no solo por el título. El texto se queda en este ordenador. Los bancos, el correo y sitios parecidos nunca se leen."
  },
  "onbPagesBody": {
-  "message": "Tabatha también puede encontrar una pestaña por las palabras de su página, no solo por el título. El texto se queda en este ordenador; nunca se leen bancos, correo ni sitios parecidos."
- },
- "walkPagesFree": {
-  "message": "Gratis: $1 búsquedas dentro de páginas al día."
- },
- "walkPagesPro": {
-  "message": "Con Pro: sin límite."
+  "message": "Encuentra una pestaña por cualquier palabra de su página, no solo por el título. El texto se queda en este ordenador. Los bancos, el correo y sitios parecidos nunca se leen."
  },
  "walkPagesBtn": {
   "message": "Activarlo"
@@ -1880,125 +1904,116 @@
  "mapTitle": {
   "message": "Rutas"
  },
- "mapFind": {
-  "message": "Iluminar…"
- },
- "mapClose": {
-  "message": "Volver a la lista (Esc)"
- },
- "mapTrails": {
-  "message": "Rutas"
- },
- "mapGraph": {
-  "message": "Grafo"
- },
- "mapList": {
-  "message": "Lista"
- },
- "mapModeAria": {
-  "message": "Mostrar el mapa por"
- },
- "mapViewAria": {
-  "message": "Rutas como"
- },
- "mapClosedPage": {
-  "message": "cerrada: un clic la abre de nuevo"
- },
- "mapDropHere": {
-  "message": "Suelta una pestaña aquí"
- },
- "mapDragHint": {
-  "message": "Arrastra una pestaña a otra ventana para moverla. Un clic va a la pestaña."
- },
- "mapDragHintGroups": {
-  "message": "Arrastra una pestaña a un grupo para ponerla ahí, o a «Sin grupo» para sacarla."
- },
- "mapStatsWin": {
-  "message": "$1 pestañas · $2 ventanas"
- },
- "mapStatsGroups": {
-  "message": "$1 pestañas · $2 grupos"
- },
- "mapStatsTrails": {
-  "message": "$1 rutas · $2 páginas"
- },
- "mapGroupsOff": {
-  "message": "Activa los grupos de pestañas para ver tus pestañas por grupo y moverlas entre grupos."
- },
- "mapTrailMeta": {
-  "message": "$1 páginas · $2"
- },
- "mapTrailOpen": {
-  "message": "$1 abiertas"
- },
- "mapCloseTrail": {
-  "message": "Cerrar sus pestañas"
- },
- "mapCloseSure": {
-  "message": "¿Cerrar $1? Haz clic otra vez"
- },
- "mapCopyTrail": {
-  "message": "Copiar como lista"
- },
- "mapCopied": {
-  "message": "Ruta copiada"
- },
- "mapOpenedFrom": {
-  "message": "abierta desde $1"
- },
  "mapLoading": {
   "message": "Buscando tus rutas…"
  },
- "mapNoTrails": {
-  "message": "Aún no hay rutas"
+ "modeAria": {
+  "message": "Mostrar pestañas o rutas"
  },
- "mapMore": {
-  "message": "Se muestran las $1 rutas más recientes de $2. Un periodo más corto muestra menos a la vez."
+ "modeTabs": {
+  "message": "Pestañas"
  },
- "mapNoTrailsBody": {
-  "message": "Mientras vas de página en página, Tabatha dibuja cómo llegaste: las páginas por las que pasaste en cada pestaña y las pestañas que abrieron. Vuelve tras navegar un poco."
+ "modeTrails": {
+  "message": "Rutas"
  },
- "mapDupOf": {
-  "message": "duplicada de $1"
+ "modeTrailsTitle": {
+  "message": "Cómo llegaste a cada página: las páginas por las que pasaste y las pestañas que abrieron"
+ },
+ "trRangeAria": {
+  "message": "Rutas de"
+ },
+ "trRangePro": {
+  "message": "30 días de rutas vienen con Pro"
+ },
+ "trMenu": {
+  "message": "Opciones de la ruta"
+ },
+ "trProTitle": {
+  "message": "Haz más con una ruta"
+ },
+ "trProText": {
+  "message": "Con Pro: ve todas las páginas de una ruta, ábrelas como pestañas, haz un grupo de pestañas o un espacio de trabajo, guárdalas en marcadores, quita páginas."
+ },
+ "trOpenTabs": {
+  "message": "Abrir sus $1 páginas como pestañas"
+ },
+ "trMakeGroup": {
+  "message": "Hacer un grupo de pestañas"
+ },
+ "trWorkspace": {
+  "message": "Guardar como espacio de trabajo"
+ },
+ "trCloseTabs_one": {
+  "message": "Cerrar su pestaña abierta"
+ },
+ "trCloseTabs_other": {
+  "message": "Cerrar sus $1 pestañas abiertas"
+ },
+ "trForget": {
+  "message": "Quitar esta ruta"
+ },
+ "trForgetSure": {
+  "message": "Haz clic otra vez para quitarla"
+ },
+ "trGrouped": {
+  "message": "Grupo «$1» creado."
+ },
+ "trOpened_one": {
+  "message": "$1 página abierta."
+ },
+ "trOpened_other": {
+  "message": "$1 páginas abiertas."
+ },
+ "trForgot_one": {
+  "message": "$1 página quitada de tus rutas."
+ },
+ "trForgot_other": {
+  "message": "$1 páginas quitadas de tus rutas."
+ },
+ "trOpenN_one": {
+  "message": "$1 abierta"
+ },
+ "trOpenN_other": {
+  "message": "$1 abiertas"
+ },
+ "trLocked_one": {
+  "message": "$1 página más"
+ },
+ "trLocked_other": {
+  "message": "$1 páginas más"
+ },
+ "trLockedBody": {
+  "message": "Las páginas intermedias se guardan para ti."
+ },
+ "trRemovePage": {
+  "message": "Quitar de la ruta"
+ },
+ "trEarlier": {
+  "message": "Visitada"
+ },
+ "trNewTab": {
+  "message": "pestaña nueva"
+ },
+ "trNone": {
+  "message": "Aún no hay rutas. Al ir de página en página, el camino de cada pestaña aparece aquí."
+ },
+ "setTrails": {
+  "message": "Guardar rutas"
+ },
+ "setTrailsNote": {
+  "message": "Cómo llegaste a cada página, guardado en este ordenador 7 días. Desactivarlo las borra."
+ },
+ "setTrailsNotePro": {
+  "message": "Cómo llegaste a cada página, guardado en este ordenador 90 días. Desactivarlo las borra."
+ },
+ "trHere": {
+  "message": "Estás aquí"
  },
  "mapCopy": {
   "message": "COPIA"
  },
- "mapBySite": {
-  "message": "Sitios"
- },
- "mapByWindow": {
-  "message": "Ventanas"
- },
- "mapByGroup": {
-  "message": "Grupos"
- },
- "mapStats": {
-  "message": "$1 pestañas · $2 centros · $3 duplicados"
- },
- "mapHubTip": {
-  "message": "$1 pestañas"
- },
- "mapLegCur": {
-  "message": "Estás aquí"
- },
- "mapLegDupe": {
-  "message": "Duplicada"
- },
- "mapLegSleep": {
-  "message": "Dormida"
- },
- "mapLegOpener": {
-  "message": "Abierta desde"
- },
- "mapProText": {
-  "message": "Mira cómo llegaste a cada página: las páginas que recorriste y las pestañas que abrieron, como grafo o lista con vistas previas. Repasa el camino o ciérralo con un clic."
- },
  "mapProLink": {
   "message": "Rutas con Pro →"
- },
- "mapProQuiet": {
-  "message": "Parte de Pro."
  },
  "flipTitle": {
   "message": "¿Vas y vienes?"
@@ -2173,6 +2188,12 @@
  },
  "closedSearchHPro": {
   "message": "Cerradas en los últimos 90 días"
+ },
+ "closedHide": {
+  "message": "Ocultar"
+ },
+ "closedHidden": {
+  "message": "Cerradas recientemente está oculto. La búsqueda sigue encontrando pestañas cerradas; Ajustes lo trae de vuelta."
  },
  "cmPro": {
   "message": "La búsqueda llega a 90 días de pestañas cerradas."

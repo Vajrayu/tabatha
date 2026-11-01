@@ -169,6 +169,8 @@ section { max-width: 1640px; margin: 0 auto; }
   font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
   color: var(--fg-3); margin: 14px 8px 10px;
 }
+.section-h .sechide { margin-left: 10px; padding: 0; border: 0; background: none; font: inherit; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--fg-3); text-decoration: underline; cursor: pointer; }
+.section-h .sechide:hover, .section-h .sechide:focus-visible { color: var(--fg); outline: 0; }
 #closed-section { margin-top: 18px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.08); }
 .grid { display: flex; flex-wrap: wrap; justify-content: flex-start; align-content: flex-start; gap: 16px 18px; } /* left-aligned, so headings line up with the cards */
 .grid.small { --w: 210px; justify-content: flex-start; }
@@ -698,6 +700,9 @@ html.window .foot { bottom: 16px; }
 .menu.pf .pffind:focus { outline: 0; border-color: #D2FF3C; }
 .menu.pf .pfopt[hidden], .menu.pf .pfnone[hidden] { display: none; }
 .menu.pf .pfdays { width: 52px; font: inherit; font-size: 12px; background: rgba(0,0,0,.25); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px; }
+.menu.pf .pfdate { font: inherit; font-size: 12px; background: rgba(0,0,0,.25); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px; color-scheme: dark; }
+.menu.pf .pfclear { margin: 2px 4px 4px; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--fg-3); text-decoration: underline; cursor: pointer; }
+.menu.pf .pfclear:hover, .menu.pf .pfclear:focus-visible { color: var(--fg); outline: 0; }
 .menu.pf .pfsoon { grid-auto-flow: column; grid-template-columns: 1fr auto; opacity: .5; cursor: default; }
 .menu.pf .pfnone { margin: 0; color: var(--fg-3); font-size: 12px; }
 .menu.pf .pfcall { margin-top: 8px; padding: 12px; border-radius: 10px; background: linear-gradient(160deg, rgba(210,255,60,.16), rgba(210,255,60,.04)); border: 1px solid rgba(210,255,60,.45); display: grid; gap: 8px; }
@@ -908,6 +913,8 @@ html.solo .modal-back { background: transparent; }
 .mxcard.mxpro .lnk { color: #D2FF3C; font-weight: 800; text-decoration: none; padding: 0; }
 .mxcard.mxpro .lnk:hover { text-decoration: underline; text-underline-offset: 3px; }
 .mxcard .mxhd { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mxcard .sinfo { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; border: 1px solid #1B2A4A; color: #1B2A4A; opacity: .6; font: 700 9.5px/1 Georgia, serif; font-style: italic; cursor: help; flex: none; }
+.mxcard .sinfo:hover { opacity: 1; background: #FFD166; border-color: #FFD166; }
 .mxcard .mxi { display: inline-flex; flex: none; }
 .mxcard .mxi svg { display: block; }
 /* The clutter score: a navy tile (20 pixel blocks, lime → sun → orange → red) and what moves it as chips */
@@ -947,96 +954,52 @@ button.mxchip:hover, button.mxchip:focus-visible { background: #FFD166; outline:
 /* 1.3.9: search inside pages */
 .snip { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 8px; font-size: 11.5px; line-height: 1.35; color: var(--fg); background: rgba(14,16,20,.9); border-top: 1px solid rgba(255,255,255,.12); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .snip mark { background: #FFD166; color: #1d2027; border-radius: 3px; padding: 0 2px; }
-.pop .ptbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin: 6px 14px 12px 6px; padding: 10px 14px; font-size: 13px; color: #1B2A4A; background: #FFF8E7;
+.ptbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin: 4px var(--gutter, 22px) 14px; padding: 10px 14px; font-size: 13px; line-height: 1.35; color: #1B2A4A; background: #FFF8E7;
   box-shadow: 0 -3px 0 #1B2A4A, 0 3px 0 #1B2A4A, -3px 0 0 #1B2A4A, 3px 0 0 #1B2A4A, 6px 6px 0 #D2FF3C; }
-.ptbar .pticon { display: inline-flex; width: 26px; height: 26px; align-items: center; justify-content: center; background: #D2FF3C; box-shadow: 0 0 0 2px #1B2A4A; flex: none; }
+.ptbar .pticon { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; color: #1B2A4A; background: #D2FF3C; box-shadow: 0 0 0 2px #1B2A4A; flex: none; }
+.ptbar .ptmsg { min-width: 0; }
 .ptbar .ptmsg b { font-weight: 800; }
+.ptbar .ptsep { opacity: .5; }
+.ptbar .grow { flex: 1 1 0; }
 .ptbar .ptleft { font: 700 11.5px ui-monospace, "SF Mono", Menlo, monospace; opacity: .75; }
 .ptbar .lnk { color: #1B2A4A; text-decoration: underline; font-weight: 700; }
-.ptbar .ptbusy { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; }
-.ptbar .ptdots { display: inline-block; width: 42px; height: 10px; box-shadow: 0 0 0 2px #1B2A4A; background: linear-gradient(90deg, #1B2A4A 0 33%, transparent 0) 0 0 / 42px 10px repeat-x; animation: ptdots .6s steps(3) infinite; }
-@keyframes ptdots { from { background-position: -42px 0; } to { background-position: 0 0; } }
-@media (prefers-reduced-motion: reduce) { .ptbar .ptdots { animation: none; } }
-.ptbar .ptmode { display: inline-flex; box-shadow: 0 0 0 2px #1B2A4A; margin-left: auto; }
-.ptbar .ptmode button { border: 0; padding: 4px 10px; font: 800 11px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .05em; text-transform: uppercase; color: #1B2A4A; background: #FFF8E7; cursor: pointer; }
-.ptbar .ptmode button + button { box-shadow: -2px 0 0 #1B2A4A; }
-.ptbar .ptmode button[aria-pressed="true"] { background: #1B2A4A; color: #D2FF3C; }
-.ptbar .ptmode button:hover:not([aria-pressed="true"]), .ptbar .ptmode button:focus-visible { background: #FFD166; outline: 0; }
+/* looking: a clear status line, a moving block, and skeleton cards where the pages will show */
+.ptbar .ptspin { width: 14px; height: 14px; background: #1B2A4A; animation: ptspin .8s steps(4) infinite; flex: none; }
+@keyframes ptspin { 0% { transform: translateX(0); } 50% { transform: translateX(28px); } 100% { transform: translateX(0); } }
+.ptbar .ptskel { flex: 1 0 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ptbar .sk { display: grid; gap: 6px; padding: 8px; background: #fff; box-shadow: 0 0 0 2px #1B2A4A; }
+.ptbar .sk i { display: block; background: linear-gradient(90deg, #e9e4d4 0 40%, #f6f2e6 50%, #e9e4d4 60% 100%) 0 0 / 300% 100%; animation: ptshine 1.2s linear infinite; }
+.ptbar .sk .skimg { height: 54px; }
+.ptbar .sk .skline { height: 9px; }
+.ptbar .sk .skline.short { width: 60%; }
+@keyframes ptshine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .ptbar .ptspin, .ptbar .sk i { animation: none; } }
+/* "Match case" in the search box: a tick box, off by default */
+.search .mcase { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 3px 8px; border: 0; border-radius: 6px; font-family: inherit; font-size: 11.5px; font-weight: 600; color: var(--fg-2, #c9ccd3); background: rgba(255,255,255,.06); cursor: pointer; white-space: nowrap; }
+.search .mcase:hover, .search .mcase:focus-visible { background: rgba(255,255,255,.12); color: var(--fg); outline: 0; }
+.search .mcase .mbox { width: 13px; height: 13px; border: 1.5px solid currentColor; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; }
+.search .mcase[aria-checked="true"] { color: #1d2027; background: #FFD166; }
+.search .mcase[aria-checked="true"] .mbox::after { content: ""; width: 7px; height: 4px; border: solid currentColor; border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
 .ptforget { margin-top: -2px; }
 /* 1.3.9: workspaces in the window list */
 .wsrow.live .cwname::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: #C6F432; vertical-align: middle; }
-/* 1.3.9: the map of your tabs (lib/graph.js) */
-@media (prefers-reduced-motion: reduce) { .map { animation: none; } }
-.pop.mappro { width: 300px; }
-
-/* The map (1.3.9): the website's look. A lime board, an ink top bar, cream cards with ink frames and stepped shadows. */
-.map { position: fixed; inset: 0; z-index: 7; display: flex; flex-direction: column; background: #D2FF3C; color: #1B2A4A; animation: mapin .22s steps(4); }
-@keyframes mapin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.maptop { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 18px; background: #1B2A4A; color: #FFF8E7; box-shadow: 0 4px 0 #0d1526; z-index: 2; }
-.maptitle { display: flex; align-items: center; gap: 8px; }
-.maptitle b { font: 800 15px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .06em; text-transform: uppercase; color: #D2FF3C; }
-.maptitle .mappro { font: 800 10px ui-monospace, monospace; padding: 2px 5px; background: #D2FF3C; color: #1B2A4A; }
-.mseg { display: inline-flex; box-shadow: 0 0 0 2px #FFF8E7; }
-.mseg button { border: 0; padding: 5px 11px; font: 800 11px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .06em; text-transform: uppercase; color: #FFF8E7; background: transparent; cursor: pointer; }
-.mseg button + button { box-shadow: -2px 0 0 #FFF8E7; }
-.mseg button[aria-pressed="true"] { background: #D2FF3C; color: #1B2A4A; }
-.mseg button:hover:not([aria-pressed="true"]), .mseg button:focus-visible { background: #FFD166; color: #1B2A4A; outline: 0; }
-.msub { display: inline-flex; gap: 10px; }
-.msub[hidden] { display: none; }
-.mapfind { font: inherit; font-size: 13px; color: #1B2A4A; background: #FFF8E7; border: 0; box-shadow: 0 0 0 2px #FFF8E7; padding: 6px 10px; width: 190px; }
-.mapfind:focus { outline: 0; box-shadow: 0 0 0 2px #FFD166, 3px 3px 0 2px #FFD166; }
-.mapstats { margin-left: auto; font: 700 11.5px ui-monospace, "SF Mono", Menlo, monospace; color: #FFF8E7; opacity: .8; }
-.mapx { width: 32px; height: 32px; border: 0; font: 800 20px/1 system-ui, sans-serif; color: #1B2A4A; background: #FFD166; box-shadow: 0 0 0 2px #FFF8E7; cursor: pointer; }
-.mapx:hover, .mapx:focus-visible { background: #FFE08F; outline: 0; }
-.mapbody { flex: 1; min-height: 0; overflow: auto; padding: 18px 20px 30px; position: relative; }
-.mhint { margin: 0 0 14px; font-size: 12.5px; font-weight: 600; }
-.mnone { max-width: 460px; margin: 60px auto; padding: 22px 24px; background: #FFF8E7; box-shadow: 0 -3px 0 #1B2A4A, 0 3px 0 #1B2A4A, -3px 0 0 #1B2A4A, 3px 0 0 #1B2A4A, 7px 7px 0 #1B2A4A; display: grid; gap: 10px; justify-items: start; }
-.mnone b { font: 800 14px ui-monospace, monospace; text-transform: uppercase; letter-spacing: .06em; }
-.mnone p { margin: 0; font-size: 13px; line-height: 1.5; }
-/* a card */
-.mcard { position: relative; display: flex; flex-direction: column; width: 168px; padding: 0; border: 0; text-align: left; font: inherit; color: #1B2A4A; background: #FFF8E7; cursor: pointer;
-  box-shadow: 0 -3px 0 #1B2A4A, 0 3px 0 #1B2A4A, -3px 0 0 #1B2A4A, 3px 0 0 #1B2A4A, 5px 5px 0 #1B2A4A; transition: transform 80ms steps(2); }
-.mcard:hover, .mcard:focus-visible { outline: 0; transform: translate(-1px, -1px); background: #FFD166; }
-.mcard:active { transform: translate(3px, 3px); }
-.mcard .mthumb { position: relative; display: block; height: 82px; overflow: hidden; background: #1B2A4A; }
-.mcard .mthumb > img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
-.mcard .mthumb.soft { display: flex; align-items: center; justify-content: center; background: hsl(var(--hue) 45% 30%); }
-.mcard .mthumb.soft .fav { width: 30px; height: 30px; object-fit: contain; image-rendering: auto; }
-.mcard .mtext { display: flex; align-items: center; gap: 6px; padding: 6px 8px 7px; min-width: 0; }
-.mcard .mfav { width: 13px; height: 13px; flex: none; }
-.mcard .mtitle { font-size: 11.5px; font-weight: 700; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mcard .mmeta { position: absolute; top: 4px; right: 4px; font: 700 10px ui-monospace, monospace; padding: 1px 4px; background: #1B2A4A; color: #FFF8E7; }
-.mcard .mbadge { position: absolute; left: 4px; top: 4px; font: 800 10px ui-monospace, monospace; padding: 1px 4px; }
-.mcard.cur { background: #D2FF3C; box-shadow: 0 -3px 0 #1B2A4A, 0 3px 0 #1B2A4A, -3px 0 0 #1B2A4A, 3px 0 0 #1B2A4A, 5px 5px 0 #FF9F1C; }
-.mcard.gone { background: transparent; box-shadow: none; outline: 3px dashed #1B2A4A; outline-offset: -3px; }
-.mcard.gone .mthumb { margin: 3px 3px 0; opacity: .7; }
-.mcard.gone:hover, .mcard.gone:focus-visible { background: #FFF8E7; }
-.mcard.hit { background: #FFD166; z-index: 1; }
-.mcard.dim { opacity: .3; }
-/* trails: list */
-.mtrails { display: grid; gap: 22px; }
-.mtrail { background: #FFF8E7; padding: 0 14px 16px; box-shadow: 0 -3px 0 #1B2A4A, 0 3px 0 #1B2A4A, -3px 0 0 #1B2A4A, 3px 0 0 #1B2A4A, 7px 7px 0 #1B2A4A; }
-.mthead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 -14px 12px; padding: 8px 14px; background: #1B2A4A; color: #FFF8E7; }
-.mthead b { font-size: 13px; color: #D2FF3C; max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mthead .mtmeta { font: 700 11px ui-monospace, "SF Mono", Menlo, monospace; opacity: .85; }
-.mthead .mtacts { margin-left: auto; display: inline-flex; gap: 8px; }
-.mtact { border: 0; padding: 3px 9px; font: 800 11px ui-monospace, monospace; letter-spacing: .04em; text-transform: uppercase; color: #1B2A4A; background: #FFD166; cursor: pointer; }
-.mtact:hover, .mtact:focus-visible { background: #D2FF3C; outline: 0; }
-.mtline { margin-left: calc(var(--indent) * 46px); padding: 4px 0 10px; }
-.mtline .mfrom { display: block; margin: 0 0 8px; font-size: 11.5px; font-weight: 700; opacity: .7; }
-.mtrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; row-gap: 16px; }
-.marrow { font: 800 18px/1 ui-monospace, monospace; }
-/* trails: graph */
-.mview { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; }
-.mview.grab { cursor: grabbing; }
-.mstage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.mstage .mlinks { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
-.mstage .mlinks path { fill: none; stroke: #1B2A4A; stroke-width: 3; }
-.mstage .mlinks path.branch { stroke-dasharray: 6 5; }
-.mstage .mlinks path.tip { fill: #1B2A4A; stroke: none; }
-.mstage .mlinks path.dup { stroke: #FF5A4E; stroke-width: 3; stroke-dasharray: 2 4; }
-.mstage .mlinks path.tip.dup { fill: #FF5A4E; stroke: none; }
-.mtline .mfrom.dup { color: #c2372d; opacity: 1; }
-.mcard .mbadge.cp { background: #FF5A4E; color: #FFF8E7; left: 4px; top: 4px; }
-.mstage .mcard.node { position: absolute; }
-.mstage .mthead.lane { position: absolute; left: 0; margin: 0; padding: 4px 10px; background: #1B2A4A; white-space: nowrap; }
+/* 1.3.9: Tabs | Trails. In the Trails view the tab-only tools step aside. */
+.seg.mode button { font-weight: 700; }
+.seg.trange button.locked { opacity: .55; }
+.seg.trange button.locked::after { content: " PRO"; font: 800 9px ui-monospace, monospace; }
+body.trails #star-filter, body.trails #filters-btn, body.trails #sort, body.trails #group-by, body.trails #metrics-btn, body.trails #metrics,
+body.trails .setup, body.trails #closed-section, body.trails .ptbar, body.trails #acts.filtered, body.trails #acts.dupes, body.trails .closedmore, body.trails .closedend { display: none !important; }
+.gsec.trail .trmeta { margin-left: 8px; font-size: 11.5px; font-weight: 500; color: var(--fg-3); text-transform: none; letter-spacing: 0; white-space: nowrap; }
+.card .trmark { position: absolute; left: 8px; bottom: 8px; z-index: 2; padding: 1px 6px; border-radius: 4px; font: 700 10.5px ui-monospace, "SF Mono", Menlo, monospace; color: #1d2027; background: #D2FF3C; pointer-events: none; }
+.card .trmark.copy { background: #FF9EC7; }
+.card .trmark.you { left: auto; right: 8px; background: #FFD166; }
+/* Free: the pages between a trail's first and last page */
+.trlock { position: relative; display: grid; grid-template-rows: auto 1fr; gap: 10px; padding: 12px; border-radius: 10px; border: 1px dashed var(--line, rgba(255,255,255,.18)); background: rgba(255,255,255,.03); min-height: 140px; }
+.trlock .trstack { display: flex; gap: 6px; filter: blur(3px); opacity: .7; }
+.trlock .trfake { flex: 1; display: grid; gap: 5px; padding: 6px; border-radius: 6px; background: rgba(255,255,255,.08); }
+.trlock .trfake img { width: 14px; height: 14px; }
+.trlock .trfake i { display: block; height: 7px; border-radius: 3px; background: rgba(255,255,255,.2); }
+.trlock .trlocktx { display: grid; gap: 4px; align-content: start; }
+.trlock .trlocktx b { font-size: 14px; }
+.trlock .pfine { color: var(--fg-3); font-size: 12px; }
+.pop.trpro { width: 300px; }

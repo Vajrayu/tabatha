@@ -32,7 +32,7 @@ T.log('…"Remind me later", not "Not now"', (await f().$$eval('#dialog button',
 T.log('asks how it is going', (await f().$eval('#dlg-title', (n) => n.textContent)) === 'How is Tabatha working for you?');
 await f().click('text=Needs work'); await c.waitForTimeout(250);
 let btns = await f().$$eval('#dialog button', (x) => x.map((b) => b.textContent));
-T.log('a bad answer offers the survey, the review and Pro (the waitlist has closed)', btns.includes('Tell me what would help') && btns.some((x) => /Review on the Chrome Web Store/.test(x)) && btns.includes('Get Tabatha Pro') && !btns.some((x) => /waitlist/.test(x)), btns.join('|'));
+T.log('a bad answer leads with the survey, keeps the review as a quiet second button (no review gating), and Pro (the waitlist has closed)', btns[0] === 'Tell me what would help' && btns.includes('Or leave a review') && btns.includes('Get Tabatha Pro') && !btns.some((x) => /waitlist/.test(x)), btns.join('|'));
 await c.keyboard.press('Escape'); await c.waitForTimeout(250);
 T.log('Esc closes the dialog only', (await T.isOpen(c)) && !(await modalShown()));
 T.log('ask counted', (await ls('rv')).asks === 1);
@@ -56,7 +56,7 @@ await setRv({ since: now - 5 * day, opens: 20 });
 await reopen();
 await f().click('text=Love it'); await c.waitForTimeout(250);
 btns = await f().$$eval('#dialog button', (x) => x.map((b) => b.textContent));
-T.log('a good answer offers the review first, and Pro', /Review on the Chrome Web Store/.test(btns.find((x) => x !== '') || '') && btns.includes('Get Tabatha Pro'), btns.join('|'));
+T.log('a good answer asks for a rating first ("Rate Tabatha", 1 Nov wording), Remind me later, and Pro', (btns.find((x) => x !== '') || '') === 'Rate Tabatha' && btns.includes('Remind me later') && btns.includes('Get Tabatha Pro'), btns.join('|'));
 await f().click('#dialog .pixbtn.pro'); await c.waitForTimeout(900);
 let urls = await T.sw.evaluate(async () => (await chrome.tabs.query({})).map((t) => t.url || t.pendingUrl));
 T.log('the Pro button opens /pro with only source, version and language', urls.some((u) => /^https:\/\/(tabatha-vert\.vercel\.app|viewtabatha\.com)\/pro\?from=extension-prompt&v=[\d.]+&lang=en$/.test(u)), urls.join(' '));

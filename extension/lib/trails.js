@@ -2,10 +2,11 @@
 // button) the worker writes a step: the address, its title and when. A tab opened from another tab (Chrome's
 // openerTabId) starts a branch from the step its opener was on. A trail is a tab that wasn't opened from another one,
 // with everything that grew from it. Kept on this computer only, in IndexedDB (`tabatha-trails`), like the page text:
-// 90 days, at most TRAIL_MAX steps; Free records nothing (and the worker deletes what is there when Pro ends).
+// 7 days Free, 90 Pro (the plan's trailDays), at most TRAIL_MAX steps; Settings → "Keep trails" off deletes them all.
 //
-// A step: { id (auto), tid, i, u, ti, t, otid?, oi? }. tid = "<browser session>:<tab id>" (tab ids restart with Chrome);
-// i = the step's place in its tab; otid/oi (first step only) = the tab and step it was opened from.
+// A step: { id (auto), tid, i, u, ti, t, v?, pi?, otid?, oi? }. tid = "<browser session>:<tab id>" (tab ids restart with Chrome);
+// i = the step's place in its tab; v = the last time the tab came back to it; pi = the step a new page continued from
+// after going back; otid/oi (first step only) = the tab and step it was opened from.
 export const TRAIL_DAYS = 90;
 export const TRAIL_MAX = 30000;
 const DB = 'tabatha-trails', ST = 'steps';
@@ -31,47 +32,72 @@ export const sameish = (a, b) => (a || '').split('#')[0] === (b || '').split('#'
 export const SAME_PAGE_MS = 5000;
 const pageOf = (u) => { try { const x = new URL(u); return x.origin + x.pathname; } catch { return u; } };
 
-// The last step of a tab: remembered here (the worker is the only writer), else read from the database (the worker may
-// have restarted since). At most LAST_MAX tabs are remembered.
+// The browser's back and forward buttons are not new pages: when a tab moves to the page just before (or just after) the
+// one it is on in its trail, the trail stays as it was and only the place the tab is at moves (`v` = the last time the tab
+// was on that step; the step with the latest `v` is where it is now). A new page opened from a page it went back to gets
+// a new step with `pi` = the step it continued from.
+//
+// A tab's steps: remembered here (the worker is the only writer), else read from the database (the worker may have
+// restarted since). At most LAST_MAX tabs are remembered.
 const LAST_MAX = 500;
-const lastSeen = new Map(); // tid → its last step (with id)
-const remember = (s) => { lastSeen.delete(s.tid); lastSeen.set(s.tid, s); if (lastSeen.size > LAST_MAX) lastSeen.delete(lastSeen.keys().next().value); return s; };
-async function lastOf(d, tid) {
-  if (lastSeen.has(tid)) return lastSeen.get(tid);
+const seenTabs = new Map(); // tid → its steps (with ids), by i
+const remember = (tid, steps) => { seenTabs.delete(tid); seenTabs.set(tid, steps); if (seenTabs.size > LAST_MAX) seenTabs.delete(seenTabs.keys().next().value); return steps; };
+async function stepsOf(d, tid) {
+  if (seenTabs.has(tid)) return seenTabs.get(tid);
   const all = await req(d.transaction(ST).objectStore(ST).index('tid').getAll(tid));
-  return all.length ? remember(all.reduce((a, b) => (b.i > a.i ? b : a))) : null;
+  return remember(tid, all.sort((x, y) => x.i - y.i));
 }
-const putStep = async (d, s) => { const tx = d.transaction(ST, 'readwrite'); tx.objectStore(ST).put(s); await done(tx); return remember(s); };
+const visit = (s) => s.v || s.t;
+export const hereOf = (steps) => steps.reduce((a, b) => (!a || visit(b) >= visit(a) ? b : a), null); // where the tab is now
+const putStep = async (d, s) => {
+  const tx = d.transaction(ST, 'readwrite');
+  tx.objectStore(ST).put(s);
+  await done(tx);
+  const list = seenTabs.get(s.tid);
+  if (list) { const k = list.findIndex((x) => x.id === s.id); if (k >= 0) list[k] = s; }
+  return s;
+};
 
-/** A tab is at `u` now: a new step unless it is the address its last step has. `from` = { tid, i } for a new tab's first step. */
+/** A tab is at `u` now: a new step, unless it is the page it is on, or the one just before or after it (back, forward). `from` = { tid, i } for a new tab's first step. */
 export async function addStep(tid, u, ti, { from = null, now = Date.now() } = {}) {
   if (!keepable(u)) return null;
   const d = await db();
-  const last = await lastOf(d, tid);
-  if (last && sameish(last.u, u)) {
-    if (ti && ti !== last.ti) await putStep(d, { ...last, ti: String(ti).slice(0, 200) });
-    return last;
+  const steps = await stepsOf(d, tid);
+  const cur = hereOf(steps);
+  const title = ti ? { ti: String(ti).slice(0, 200) } : {};
+  if (cur && sameish(cur.u, u)) {
+    if (ti && ti !== cur.ti) return putStep(d, { ...cur, ...title });
+    return cur;
   }
-  if (last && pageOf(last.u) === pageOf(u) && now - last.t < SAME_PAGE_MS) return putStep(d, { ...last, u: u.slice(0, 2000), ...(ti ? { ti: String(ti).slice(0, 200) } : {}), t: now });
+  if (cur) {
+    const k = steps.indexOf(cur);
+    const near = [steps[k - 1], steps[k + 1]].find((x) => x && sameish(x.u, u));
+    if (near) return putStep(d, { ...near, ...title, v: now }); // back or forward
+  }
+  const last = steps[steps.length - 1];
+  if (cur && cur === last && pageOf(cur.u) === pageOf(u) && now - cur.t < SAME_PAGE_MS) return putStep(d, { ...cur, u: u.slice(0, 2000), ...title, t: now, v: now });
   const s = { tid, i: last ? last.i + 1 : 0, u: u.slice(0, 2000), ti: String(ti || '').slice(0, 200), t: now };
+  if (cur && cur !== last) s.pi = cur.i;
   if (!last && from && from.tid) { s.otid = from.tid; s.oi = from.i; }
   const tx = d.transaction(ST, 'readwrite');
   const r = tx.objectStore(ST).add(s);
   await done(tx);
-  return remember({ ...s, id: r.result });
+  const saved = { ...s, id: r.result };
+  steps.push(saved);
+  return saved;
 }
-/** The title arrived after the address: put it on the tab's last step (when it is still that address). */
+/** The title arrived after the address: put it on the step the tab is on (when it is still that address). */
 export async function titleStep(tid, u, ti) {
   if (!ti || !keepable(u)) return;
   const d = await db();
-  const last = await lastOf(d, tid);
-  if (!last || !sameish(last.u, u) || last.ti === ti) return;
-  await putStep(d, { ...last, ti: String(ti).slice(0, 200) });
+  const cur = hereOf(await stepsOf(d, tid));
+  if (!cur || !sameish(cur.u, u) || cur.ti === ti) return;
+  await putStep(d, { ...cur, ti: String(ti).slice(0, 200) });
 }
 /** Where a tab is now in its trail ({ tid, i, u }), for a tab opened from it. */
 export async function stepOf(tid) {
-  const last = await lastOf(await db(), tid);
-  return last ? { tid, i: last.i, u: last.u } : null;
+  const cur = hereOf(await stepsOf(await db(), tid));
+  return cur ? { tid, i: cur.i, u: cur.u } : null;
 }
 
 /** Older than `days`, and the oldest beyond TRAIL_MAX, go. */
@@ -82,7 +108,7 @@ export async function pruneTrails(days = TRAIL_DAYS, now = Date.now()) {
   const n = await req(st.count());
   let over = Math.max(0, n - TRAIL_MAX);
   const edge = now - days * 86400e3;
-  lastSeen.clear(); // (a remembered step may be among those deleted)
+  seenTabs.clear(); // (a remembered step may be among those deleted)
   await new Promise((res, rej) => {
     const c = st.index('t').openCursor();
     c.onsuccess = () => {
@@ -94,8 +120,24 @@ export async function pruneTrails(days = TRAIL_DAYS, now = Date.now()) {
   });
   await done(tx);
 }
+/** Settings and the trail view's ×: these pages ({ tid, i }) leave their trails. */
+export async function forgetSteps(list) {
+  const want = new Map();
+  for (const x of list) if (x && typeof x.tid === 'string' && Number.isInteger(x.i)) { if (!want.has(x.tid)) want.set(x.tid, new Set()); want.get(x.tid).add(x.i); }
+  if (!want.size) return 0;
+  const d = await db();
+  const tx = d.transaction(ST, 'readwrite');
+  const st = tx.objectStore(ST);
+  let n = 0;
+  for (const [tid, is] of want) {
+    seenTabs.delete(tid); // (its steps may be among them)
+    for (const s of await req(st.index('tid').getAll(tid))) if (is.has(s.i)) { st.delete(s.id); n++; }
+  }
+  await done(tx);
+  return n;
+}
 export async function forgetTrails() {
-  lastSeen.clear();
+  seenTabs.clear();
   const d = await db();
   const tx = d.transaction(ST, 'readwrite');
   tx.objectStore(ST).clear();
@@ -141,7 +183,7 @@ export function buildTrails(steps, { min = 2 } = {}) {
     const all = list.flatMap((x) => x.steps);
     if (all.length < min) continue;
     out.push({ id: root.tid, t0: Math.min(...all.map((s) => s.t)), t1: Math.max(...all.map((s) => s.t)), pages: all.length,
-      tabs: list.map((x) => ({ tid: x.tid, from: x.from, dup: !!x.dup, steps: x.steps.map((s) => ({ u: s.u, ti: s.ti, t: s.t, i: s.i })) })) });
+      tabs: list.map((x) => { const here = hereOf(x.steps); return { tid: x.tid, from: x.from, dup: !!x.dup, steps: x.steps.map((s) => ({ u: s.u, ti: s.ti, t: s.t, i: s.i, ...(s === here ? { here: true } : {}) })) }; }) });
   }
   return out.sort((a, b) => b.t1 - a.t1);
 }

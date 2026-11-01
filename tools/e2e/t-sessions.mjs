@@ -44,7 +44,7 @@ async function restart(T, prev, home) {
     await chrome.storage.session.set({ bootAt: now, snapHold: { until: now + 120000, settled: false }, startupWait: { until: now + 60000 } });
     await chrome.storage.session.remove('lastOpen');
     const prefs = (await chrome.storage.local.get('prefs')).prefs || {};
-    await chrome.storage.local.set({ prevSession: p, closedwins: [], lastSession: [{ wid: 999, t: 1, b: 1, k: 1, tabs: [{ u: 'https://marker.example/', ti: 'marker' }], active: 0 }], prefs: { ...prefs, restoreOffer: true, startup: false } });
+    await chrome.storage.local.set({ prevSession: p, closedwins: [], lastSession: [{ wid: 999, t: 1, b: 1, k: 1, tabs: [{ u: 'https://marker.example/', ti: 'marker' }], active: 0 }], prefs: { ...prefs, restoreOffer: true, startup: true } }); // (startup off means no card: 1 Nov)
   }, prev);
   await T.sw.evaluate(async ([u, w1]) => { await chrome.windows.create({ url: u, focused: true }); await chrome.windows.update(w1, { focused: true }); }, [T.url('alpha'), home.win]);
   await home.page.bringToFront();

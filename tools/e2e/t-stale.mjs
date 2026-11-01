@@ -188,6 +188,8 @@ const selKey = (fr) => within(fr.evaluate(() => { const c = document.querySelect
   await T.skipFirstRun();
   const own = await T.ctx.newPage(); // one of Tabatha's own pages: reads storage and makes windows while the worker is stopped
   await own.goto(await T.sw.evaluate(() => chrome.runtime.getURL('sweep.html')));
+  // (new installs have "Open Tabatha when Chrome starts" off since 1 Nov: these checks are about the start-up open)
+  await own.evaluate(async () => { const p = (await chrome.storage.local.get('prefs')).prefs || {}; await chrome.storage.local.set({ prefs: { ...p, startup: true } }); });
   await a.bringToFront();
   const S = (k) => own.evaluate((k) => chrome.storage.session.get(k).then((o) => o[k] ?? null), k);
   const setWait = (until) => own.evaluate((until) => chrome.storage.session.set({ startupWait: { until } }), until);

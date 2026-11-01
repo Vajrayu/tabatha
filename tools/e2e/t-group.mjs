@@ -63,5 +63,5 @@ const U = await launch(process.env.EXT);
 await U.open(['alpha']);
 await new Promise((r) => setTimeout(r, 800));
 const prefs = await U.sw.evaluate(() => chrome.storage.local.get(['prefs', 'wnFrom']));
-U.log('a new install has "Open Tabatha when Chrome starts" on', prefs.prefs && prefs.prefs.startup === true, JSON.stringify(prefs));
+U.log('a new install has "Open Tabatha when Chrome starts" off', !prefs.prefs || prefs.prefs.startup !== true, JSON.stringify(prefs));
 await U.close();

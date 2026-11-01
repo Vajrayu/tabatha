@@ -21,7 +21,7 @@ const add = (n, win) => ev(async ({ n, win, port }) => {
 const fresh = () => ev(async () => {
   const all = await chrome.storage.local.get(null);
   await chrome.storage.local.remove(Object.keys(all).filter((k) => k.startsWith('pv:') || k === 'pvidx'));
-  await chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: true, cap: '' }, wnFrom: '1.3.6' }); // an updater with most previews missing (a new install meets this card as a tour task: t-tour)
+  await chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: true, cap: '' }, wnFrom: '1.3.7' }); // (from 1.3.7: older ones start with the tour's search task since 1.3.8) an updater with most previews missing (a new install meets this card as a tour task: t-tour)
 });
 const lang = (l) => ev((l) => chrome.storage.local.get('prefs').then((o) => chrome.storage.local.set({ prefs: { ...(o.prefs || {}), lang: l } })), l);
 const t0 = Date.now(); const dbg = (x) => { if (process.env.DBG) console.log('  ..', ((Date.now() - t0) / 1000).toFixed(1), x); };
@@ -108,5 +108,7 @@ await a.waitForTimeout(500);
 const toast = back ? await within(f().evaluate(() => document.getElementById('toast').textContent)) : null;
 const m = /^Done: (\d+) previews?\.$/.exec(String(toast));
 T.log('Stop ends early; Tabatha reopens with "Done: N previews."', !!m && +m[1] > 0 && +m[1] < 50, String(toast));
-T.log('…then the walkthrough', /^Jump back in a blink/.test(String(await within(f().evaluate(() => document.getElementById('dlg-title') && document.getElementById('dlg-title').textContent))).trim()));
+let walkTitle = '';
+for (let i = 0; i < 15 && !/^Search inside pages/.test(walkTitle); i++) { walkTitle = String(await within(f().evaluate(() => document.getElementById('dlg-title') && document.getElementById('dlg-title').textContent))).trim(); if (!/^Search inside pages/.test(walkTitle)) await a.waitForTimeout(200); }
+T.log('…then the walkthrough (1.3.9: it opens on Search inside pages)', /^Search inside pages/.test(walkTitle), walkTitle);
 await T.close();

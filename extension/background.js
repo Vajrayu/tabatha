@@ -39,7 +39,7 @@ import { peekRows, PALETTE } from './lib/ybit.js';
 import { noteCount, noteSeen } from './lib/tabstats.js';
 import { getSpaces, followSpaces } from './lib/spaces.js';
 import { followNames } from './lib/winnames.js';
-import { addStep, titleStep, stepOf, pruneTrails, forgetTrails, getTrails, sameish, TRAIL_DAYS } from './lib/trails.js';
+import { addStep, titleStep, stepOf, pruneTrails, forgetTrails, forgetSteps, getTrails, sameish } from './lib/trails.js';
 import { count, sendIfDue, getUsage, weekOf } from './lib/usage.js';
 import { savePage, pageSavedAt, prunePages, isSensitive, searchPages, forgetPages, forgetPagesOn, countPages, PAGE_MAX, PAGE_READ_MS, PAGE_FRESH_MS } from './lib/pagetext.js';
 
@@ -245,13 +245,14 @@ chrome.tabs.onReplaced.addListener((addedId, removedId) => {
 
 // ------------------------------------------------------------- trails (1.3.9, Pro; lib/trails.js)
 // Each new address a tab moves to is a step; a tab opened from another starts a branch from the step its opener was on.
-// Pro only (checked at most every 5 s); nothing is recorded without it. Steps of one tab are written in order.
+// Kept for everyone while Settings → "Keep trails" is on (checked at most every 5 s): Free sees each trail's first and last
+// page, Pro all of it; 7 days Free, 90 Pro. Steps of one tab are written in order.
 const trailAlias = new Map(); // a tab Chrome replaced (prerendering) → the trail id it had
 const trailFrom = new Map(); // a new tab → where it was opened from ({ tid, i }), until its first step is written
 const trailQueue = new Map(); // tid → the last write, so a tab's steps never race each other
 let trailCheck = { at: 0, on: false };
 async function trailing() {
-  if (Date.now() - trailCheck.at > 5e3) trailCheck = { at: Date.now(), on: !!(await limits().catch(() => ({}))).trails };
+  if (Date.now() - trailCheck.at > 5e3) trailCheck = { at: Date.now(), on: (await getPrefs().catch(() => ({}))).trails !== false };
   return trailCheck.on;
 }
 const tidOf = async (tabId) => trailAlias.get(tabId) || `${await bootId()}:${tabId}`;
@@ -260,7 +261,7 @@ const tidOf = async (tabId) => trailAlias.get(tabId) || `${await bootId()}:${tab
 const TRAIL_PRUNE_EVERY = 500;
 let trailWrites = 0;
 function trailWrite(tid, fn) {
-  if (++trailWrites % TRAIL_PRUNE_EVERY === 0) pruneTrails(TRAIL_DAYS).catch(() => {});
+  if (++trailWrites % TRAIL_PRUNE_EVERY === 0) limits().then((lim) => pruneTrails(lim.trailDays)).catch(() => {});
   const next = (trailQueue.get(tid) || Promise.resolve()).then(fn).catch(() => {});
   trailQueue.set(tid, next);
   next.then(() => { if (trailQueue.get(tid) === next) trailQueue.delete(tid); });
@@ -434,16 +435,39 @@ async function readShownPage() {
   const [tab] = await chrome.tabs.query({ active: true, windowId: w.id });
   if (!tab || tab.status !== 'complete' || tab.discarded || isOwnUrl(tab.url) || isSensitive(tab.url, prefs.pageSkip)) return;
   if (Date.now() - (await pageSavedAt(tab.url)) < PAGE_FRESH_MS) return;
+  if (await readTab(tab)) if (++pageReads % 40 === 0) prunePagesNow().catch(() => {});
+}
+// Read one awake tab's visible text and keep it. True when kept.
+async function readTab(tab) {
   // (cut in the page: a huge page's whole text needn't cross over when only PAGE_MAX characters are kept)
   const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: (max) => (document.body ? document.body.innerText.slice(0, max) : ''), args: [PAGE_MAX * 2] }).catch(() => []);
   const text = r && typeof r.result === 'string' ? r.result : '';
-  if (text.trim().length < 40) return;
+  if (text.trim().length < 40) return false;
   const still = await chrome.tabs.get(tab.id).catch(() => null);
-  if (!still || still.url !== tab.url) return; // moved on to another page meanwhile
+  if (!still || still.url !== tab.url) return false; // moved on to another page meanwhile
   const now = await getPrefs(); // the switch or the site list may have changed while the page was read
-  if (!now.pageText || isSensitive(tab.url, now.pageSkip)) return;
+  if (!now.pageText || isSensitive(tab.url, now.pageSkip)) return false;
   await savePage(tab.url, still.title || tab.title, text);
-  if (++pageReads % 40 === 0) prunePagesNow().catch(() => {});
+  return true;
+}
+// Open tabs that could be read but have no text yet (awake, loaded, web pages, not sensitive or on the user's list):
+// "N open tabs haven't been read yet · Read them and search". Sleeping tabs are left out (reading them would reload them).
+async function unreadTabs() {
+  const prefs = await getPrefs();
+  if (!prefs.pageText) return [];
+  const tabs = (await chrome.tabs.query({ windowType: 'normal' })).filter((x) => !x.incognito && !x.discarded && x.status === 'complete' && /^https?:/.test(x.url || '') && !isSensitive(x.url, prefs.pageSkip));
+  const out = [];
+  for (const x of tabs) if (!(await pageSavedAt(x.url))) out.push(x);
+  return out;
+}
+let readingAll = null; // one "read them" at a time (a second ask waits for the first)
+function readUnread() {
+  if (!readingAll) readingAll = (async () => {
+    let n = 0;
+    for (const x of (await unreadTabs()).slice(0, 300)) if (await readTab(x).catch(() => false)) n++;
+    return n;
+  })().finally(() => { readingAll = null; });
+  return readingAll;
 }
 async function prunePagesNow() {
   if (!(await getPrefs()).pageText) return;
@@ -456,6 +480,7 @@ async function prunePagesNow() {
 chrome.storage.onChanged.addListener((c, area) => {
   if (area !== 'local' || !c[KEY.PREFS]) return;
   const was = c[KEY.PREFS].oldValue || {}, now = c[KEY.PREFS].newValue || {};
+  if (was.trails !== false && now.trails === false) { trailCheck = { at: 0, on: false }; forgetTrails().catch(() => {}); }
   if (was.pageText === true && now.pageText !== true) return void forgetPages().catch(() => {});
   const before = new Set(Array.isArray(was.pageSkip) ? was.pageSkip : []);
   for (const site of Array.isArray(now.pageSkip) ? now.pageSkip : []) if (typeof site === 'string' && !before.has(site)) forgetPagesOn(site).catch(() => {});
@@ -687,7 +712,7 @@ async function setup({ fresh = false } = {}) {
   prunePast().catch(() => {}); // Pro's past sessions (none without Pro)
   // search inside pages: drop what is too old; while the switch is off, all of it (if there is a database at all)
   getPrefs().then(async (p) => (p.pageText ? prunePagesNow() : (await globalThis.indexedDB.databases()).some((x) => x.name === 'tabatha-pages') && forgetPages())).catch(() => {});
-  limits().then((lim) => (lim.trails ? pruneTrails(TRAIL_DAYS) : forgetTrails())).catch(() => {}); // trails: Pro keeps 90 days; without Pro, none
+  Promise.all([limits(), getPrefs()]).then(([lim, p]) => (p.trails ? pruneTrails(lim.trailDays) : forgetTrails())).catch(() => {}); // trails: 7 days Free, 90 Pro; none while "Keep trails" is off
   usageSend().catch(() => {}); // usage reports (opt-in): a week that ended goes out
   flushWeek().catch(() => {}); weekLook(); // "Your week": write what waits (this also drops days past 56) and start timing
   chrome.tabs.query({ windowType: 'normal' }).then(rememberTabs).catch(() => {}); // what each open tab is, for the log
@@ -757,6 +782,10 @@ async function startupGo() {
 }
 async function startupDecide() {
   const prefs = await getPrefs().catch(() => ({ startup: false, restoreOffer: true }));
+  // "Open Tabatha when Chrome starts" off means nothing opens at start, the restore card included (uninstall answers,
+  // 31 Oct and 1 Nov: Chrome set to open a New Tab page leaves every window "missing", so the card came at every start
+  // with that switch off). Missing windows still go to the Closed windows list.
+  if (!prefs.startup) prefs.restoreOffer = false;
   const prev = await getPrevSession().catch(() => []);
   const now = prefs.startup && (!prefs.restoreOffer || !prev.length) && !(await openedSinceBoot()); // no card can come: don't wait
   if (now) trigger(1, null, 'startup');
@@ -815,8 +844,8 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   await setup({ fresh: true });
   if (details.reason === 'install') {
     await updateOnboard({ at: Date.now(), flyout: false, tour: false, step: '', wel: false }).catch(() => {});
-    // New installs open Tabatha when Chrome starts (Settings can turn it off). Updates keep whatever the user had.
-    await updatePrefs({ startup: true }).catch(() => {});
+    // New installs don't open Tabatha when Chrome starts (Settings can turn it on): uninstall answers on 1.3.7 and 1.3.8 said
+    // it showed up too much (1 Nov). Updates keep whatever the user had.
     openWelcome().catch(() => {});
   }
   // An update: the next open walks through what changed since this version (see WALK in switcher.js).
@@ -1450,7 +1479,11 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     case MSG.TRAILS:
       // The map's trails, read here: the switcher drawn over a page may get a storage of its own (partitioned by that page).
       if (!fromSwitcher(sender)) return;
-      getTrails({ since: Number(msg.since) || 0 }).then((trails) => respond({ ok: true, trails }), () => respond({ ok: false, trails: [] }));
+      getTrails({ since: Number(msg.since) || 0, min: msg.min === 1 ? 1 : 2 }).then((trails) => respond({ ok: true, trails }), () => respond({ ok: false, trails: [] }));
+      return true;
+    case MSG.TRAILS_FORGET:
+      if (!fromSwitcher(sender) || !Array.isArray(msg.steps)) return;
+      forgetSteps(msg.steps.slice(0, 5000)).then((n) => respond({ ok: true, n }), () => respond({ ok: false }));
       return true;
     case MSG.PAGES:
       if (!fromSwitcher(sender) || typeof msg.q !== 'string') return;
@@ -1465,6 +1498,14 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     case MSG.PAGES_COUNT:
       if (!fromSwitcher(sender)) return;
       countPages().then((n) => respond({ ok: true, n }), () => respond({ ok: false }));
+      return true;
+    case MSG.PAGES_UNREAD:
+      if (!fromSwitcher(sender)) return;
+      unreadTabs().then((x) => respond({ ok: true, n: x.length }), () => respond({ ok: false }));
+      return true;
+    case MSG.PAGES_READ:
+      if (!fromSwitcher(sender)) return;
+      readUnread().then((n) => respond({ ok: true, n }), () => respond({ ok: false }));
       return true;
     case MSG.SPACE_OPEN:
       // A workspace: its window if it is open (focused), else brought back like a closed window (asleep).

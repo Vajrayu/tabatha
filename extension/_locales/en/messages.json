@@ -251,6 +251,9 @@
  "mxkOldest": {
   "message": "Oldest open tab"
  },
+ "mxOldestInfo": {
+  "message": "Since you installed Tabatha"
+ },
  "mxDays_one": {
   "message": "$1 day"
  },
@@ -840,16 +843,28 @@
   "message": "Needs work"
  },
  "askGoodTitle": {
-  "message": "Glad to hear it!"
+  "message": "Glad you love it!"
  },
  "askGoodBody": {
-  "message": "A review is the best way to help other people find Tabatha."
+  "message": "Would you please take 60 seconds and give Tabatha a rating? It would help us a lot."
  },
  "askBadTitle": {
   "message": "Thanks for being honest"
  },
  "askBadBody": {
-  "message": "Tell me what would make it work for you. A review is welcome too, whenever you like."
+  "message": "Tell me what went wrong and I’ll work on it. I read every answer."
+ },
+ "rateBtn": {
+  "message": "Rate Tabatha"
+ },
+ "askOkayTitle": {
+  "message": "Thanks! What would make it better?"
+ },
+ "askOkayBody": {
+  "message": "Tell me what’s missing or getting in the way. I read every answer."
+ },
+ "reviewQuiet": {
+  "message": "Or leave a review"
  },
  "reviewBtn": {
   "message": "Review on the Chrome Web Store"
@@ -1535,6 +1550,18 @@
  "fWeek": {
   "message": "This week"
  },
+ "fYesterday": {
+  "message": "Yesterday"
+ },
+ "fLast7": {
+  "message": "Last 7 days"
+ },
+ "fOnDate": {
+  "message": "On"
+ },
+ "fAnyDay": {
+  "message": "Any day"
+ },
  "fOlder": {
   "message": "Older than"
  },
@@ -1754,38 +1781,35 @@
  "ptUnlimited": {
   "message": "Get unlimited with Pro →"
  },
- "ptSearching": {
-  "message": "Searching inside pages…"
+ "ptMatchCase": {
+  "message": "Match case"
  },
- "ptModeAria": {
-  "message": "How the words match"
+ "ptMatchCaseTitle": {
+  "message": "Inside pages: only text with the same capital letters, as typed"
  },
- "ptFuzzy": {
-  "message": "Fuzzy"
+ "ptFinding": {
+  "message": "Finding it in your pages…"
  },
- "ptExact": {
-  "message": "Exact"
+ "ptReading": {
+  "message": "Reading your open tabs…"
  },
- "ptFuzzyTitle": {
-  "message": "Ignores case, apostrophes and punctuation; finds pages with all the words"
+ "ptUnread_one": {
+  "message": "$1 open tab hasn’t been read yet"
  },
- "ptExactTitle": {
-  "message": "Only the words as typed, in that order"
+ "ptUnread_other": {
+  "message": "$1 open tabs haven’t been read yet"
+ },
+ "ptReadBtn": {
+  "message": "Read them and search"
  },
  "walkPagesTitle": {
   "message": "Search inside pages"
  },
  "walkPagesBody": {
-  "message": "Tabatha can find a tab by the words on the page, not only its title. It is off until you turn it on. The text stays on this computer, and banking, email and similar sites are never read."
+  "message": "Find a tab by any word on its page, not just its title. The text stays on this computer. Banking, email and similar sites are never read."
  },
  "onbPagesBody": {
-  "message": "Tabatha can also find a tab by the words on its page, not just its title. The text stays on this computer; banking, email and similar sites are never read."
- },
- "walkPagesFree": {
-  "message": "Free: $1 searches inside pages a day."
- },
- "walkPagesPro": {
-  "message": "With Pro: as many as you like."
+  "message": "Find a tab by any word on its page, not just its title. The text stays on this computer. Banking, email and similar sites are never read."
  },
  "walkPagesBtn": {
   "message": "Turn it on"
@@ -1880,125 +1904,116 @@
  "mapTitle": {
   "message": "Trails"
  },
- "mapFind": {
-  "message": "Light up…"
- },
- "mapClose": {
-  "message": "Back to the list (Esc)"
- },
- "mapTrails": {
-  "message": "Trails"
- },
- "mapGraph": {
-  "message": "Graph"
- },
- "mapList": {
-  "message": "List"
- },
- "mapModeAria": {
-  "message": "Show the map by"
- },
- "mapViewAria": {
-  "message": "Trails as"
- },
- "mapClosedPage": {
-  "message": "closed: a click opens it again"
- },
- "mapDropHere": {
-  "message": "Drop a tab here"
- },
- "mapDragHint": {
-  "message": "Drag a tab to another window to move it there. A click goes to the tab."
- },
- "mapDragHintGroups": {
-  "message": "Drag a tab onto a group to put it there, or onto Ungrouped to take it out."
- },
- "mapStatsWin": {
-  "message": "$1 tabs · $2 windows"
- },
- "mapStatsGroups": {
-  "message": "$1 tabs · $2 groups"
- },
- "mapStatsTrails": {
-  "message": "$1 trails · $2 pages"
- },
- "mapGroupsOff": {
-  "message": "Turn on tab groups to see your tabs by group and move them between groups."
- },
- "mapTrailMeta": {
-  "message": "$1 pages · $2"
- },
- "mapTrailOpen": {
-  "message": "$1 open"
- },
- "mapCloseTrail": {
-  "message": "Close its tabs"
- },
- "mapCloseSure": {
-  "message": "Close $1? Click again"
- },
- "mapCopyTrail": {
-  "message": "Copy as list"
- },
- "mapCopied": {
-  "message": "Trail copied"
- },
- "mapOpenedFrom": {
-  "message": "opened from $1"
- },
  "mapLoading": {
   "message": "Finding your trails…"
  },
- "mapNoTrails": {
-  "message": "No trails yet"
+ "modeAria": {
+  "message": "Show tabs or trails"
  },
- "mapMore": {
-  "message": "Showing the $1 most recent trails of $2. A shorter range shows fewer at a time."
+ "modeTabs": {
+  "message": "Tabs"
  },
- "mapNoTrailsBody": {
-  "message": "As you click from page to page, Tabatha draws how you got there: the pages you moved through in each tab, and the tabs they opened. Come back after a little browsing."
+ "modeTrails": {
+  "message": "Trails"
  },
- "mapDupOf": {
-  "message": "duplicated from $1"
+ "modeTrailsTitle": {
+  "message": "How you got to each page: the pages you moved through, and the tabs they opened"
+ },
+ "trRangeAria": {
+  "message": "Trails from"
+ },
+ "trRangePro": {
+  "message": "30 days of trails come with Pro"
+ },
+ "trMenu": {
+  "message": "Trail options"
+ },
+ "trProTitle": {
+  "message": "Do more with a trail"
+ },
+ "trProText": {
+  "message": "With Pro: see every page of a trail, open them as tabs, make a tab group or a workspace, bookmark them, remove pages."
+ },
+ "trOpenTabs": {
+  "message": "Open its $1 pages as tabs"
+ },
+ "trMakeGroup": {
+  "message": "Make it a tab group"
+ },
+ "trWorkspace": {
+  "message": "Save as a workspace"
+ },
+ "trCloseTabs_one": {
+  "message": "Close its open tab"
+ },
+ "trCloseTabs_other": {
+  "message": "Close its $1 open tabs"
+ },
+ "trForget": {
+  "message": "Remove this trail"
+ },
+ "trForgetSure": {
+  "message": "Click again to remove it"
+ },
+ "trGrouped": {
+  "message": "Tab group “$1” made."
+ },
+ "trOpened_one": {
+  "message": "$1 page opened."
+ },
+ "trOpened_other": {
+  "message": "$1 pages opened."
+ },
+ "trForgot_one": {
+  "message": "$1 page removed from your trails."
+ },
+ "trForgot_other": {
+  "message": "$1 pages removed from your trails."
+ },
+ "trOpenN_one": {
+  "message": "$1 open"
+ },
+ "trOpenN_other": {
+  "message": "$1 open"
+ },
+ "trLocked_one": {
+  "message": "$1 more page"
+ },
+ "trLocked_other": {
+  "message": "$1 more pages"
+ },
+ "trLockedBody": {
+  "message": "The pages in between are kept for you."
+ },
+ "trRemovePage": {
+  "message": "Remove from trail"
+ },
+ "trEarlier": {
+  "message": "Visited"
+ },
+ "trNewTab": {
+  "message": "new tab"
+ },
+ "trNone": {
+  "message": "No trails yet. As you move from page to page, each tab’s path shows up here."
+ },
+ "setTrails": {
+  "message": "Keep trails"
+ },
+ "setTrailsNote": {
+  "message": "How you got to each page, kept on this computer for 7 days. Off deletes them."
+ },
+ "setTrailsNotePro": {
+  "message": "How you got to each page, kept on this computer for 90 days. Off deletes them."
+ },
+ "trHere": {
+  "message": "You are here"
  },
  "mapCopy": {
   "message": "COPY"
  },
- "mapBySite": {
-  "message": "Sites"
- },
- "mapByWindow": {
-  "message": "Windows"
- },
- "mapByGroup": {
-  "message": "Groups"
- },
- "mapStats": {
-  "message": "$1 tabs · $2 hubs · $3 duplicates"
- },
- "mapHubTip": {
-  "message": "$1 tabs"
- },
- "mapLegCur": {
-  "message": "You are here"
- },
- "mapLegDupe": {
-  "message": "Duplicate"
- },
- "mapLegSleep": {
-  "message": "Asleep"
- },
- "mapLegOpener": {
-  "message": "Opened from"
- },
- "mapProText": {
-  "message": "See how you got to every page: the pages you clicked through and the tabs they opened, as a graph or a list of previews. Retrace a rabbit hole, or close it in one click."
- },
  "mapProLink": {
   "message": "Get trails with Pro →"
- },
- "mapProQuiet": {
-  "message": "Part of Pro."
  },
  "flipTitle": {
   "message": "Going back and forth?"
@@ -2173,6 +2188,12 @@
  },
  "closedSearchHPro": {
   "message": "Closed in the last 90 days"
+ },
+ "closedHide": {
+  "message": "Hide"
+ },
+ "closedHidden": {
+  "message": "Recently closed is hidden. A search still finds closed tabs; Settings brings it back."
  },
  "cmPro": {
   "message": "Search reaches 90 days of closed tabs."
