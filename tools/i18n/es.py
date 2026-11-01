@@ -246,6 +246,7 @@ M = {
  "walkFixesTitle": "También arreglado desde la última vez",
  "walkFixesMore_one": "y $1 más",
  "walkFixesMore_other": "y $1 más",
+ "fix139WebSearch": "Buscar en la web desde Tabatha abre los resultados, no una pestaña vacía.", "fix138ProStep": "La tarjeta tras este recorrido se abre entera, en el centro.",
  "fix136ColdBoot": "Alt+Q y el icono de Tabatha ya no dejan de funcionar al encender el ordenador.",
  "fix136ListText": "Esta lista ya se lee bien.",
  "fix136ProButton": "El botón Pro ya no desaparece tras actuar sobre las pestañas seleccionadas.",

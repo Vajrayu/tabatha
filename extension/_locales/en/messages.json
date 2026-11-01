@@ -1181,6 +1181,12 @@
  "walkFixesMore_other": {
   "message": "and $1 more"
  },
+ "fix139WebSearch": {
+  "message": "Searching the web from Tabatha opens the results, not an empty tab."
+ },
+ "fix138ProStep": {
+  "message": "The card after this walkthrough opens whole, in the middle."
+ },
  "fix136ColdBoot": {
   "message": "Alt+Q and the Tabatha icon no longer go dead after you switch your computer on."
  },

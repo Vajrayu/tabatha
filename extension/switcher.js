@@ -2669,6 +2669,8 @@ const WALK = [
 // A fix is listed only to someone who had a version with the bug (from >= that version) and not yet the fix. Bugs that
 // never reached a released version are never listed. Delete a line when it stops being true.
 const FIXES = {
+  '1.3.9': [['fix139WebSearch', '1.3.7']],
+  '1.3.8': [['fix138ProStep', '1.3.7']],
   '1.3.6': [['fix136ColdBoot', '1.3.3'], ['fix136ListText', '1.3.5'], ['fix136ProButton', '1.3.5']],
   '1.3.5': [['fix135Dark', '1.3.4'], ['fix135Previews', '1.3.0'], ['fix135Smooth', '1.3.0']],
   '1.3.4': [['fix134CloseHere', '1.3.0'], ['fix134Capture', '1.3.3'], ['fix134Clicks', '1.3.0'], ['fix134Frozen', '1.3.0']],

@@ -143,6 +143,17 @@ const ps = !f() ? null : await within(f().evaluate(() => { const d = document.ge
 T.log('the Pro step after an update walkthrough: centred, no arrow, inside the window', !!ps && ps.pro && !ps.side && !ps.left && ps.inside && ps.mid, show(steps) + ' / ' + lastBtn + ' / ' + JSON.stringify(ps));
 await a.keyboard.press('Escape'); await a.waitForTimeout(400); await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 
+// 1.3.9: from 1.3.7, the Settings step (changed) and both fixes; from 1.3.8, only the web search fix (the Pro step's place
+// was fixed in 1.3.8 itself).
+await ev(() => chrome.storage.local.set({ wnFrom: '1.3.7' }));
+steps = await walk();
+T.log('1.3.7 → now: Settings (changed), then "Also fixed": search the web and the Pro step', show(steps) === 'Settings [Changed] · Also fixed since you last looked' && JSON.stringify(last(steps)) === JSON.stringify(['Searching the web from Tabatha opens the results, not an empty tab.', 'The card after this walkthrough opens whole, in the middle.']), show(steps) + ' / ' + last(steps).join(' | '));
+await done(); await a.keyboard.press('Escape'); await a.waitForTimeout(400);
+await ev(() => chrome.storage.local.set({ wnFrom: '1.3.8' }));
+steps = await walk();
+T.log('1.3.8 → now: Settings (changed), then only the search fix', show(steps) === 'Settings [Changed] · Also fixed since you last looked' && JSON.stringify(last(steps)) === JSON.stringify(['Searching the web from Tabatha opens the results, not an empty tab.']), show(steps) + ' / ' + last(steps).join(' | '));
+await done(); await a.keyboard.press('Escape'); await a.waitForTimeout(400);
+
 // One window: the window step's when() is false.
 await ev(async () => { const ws = await chrome.windows.getAll(); for (const w of ws.slice(1)) await chrome.windows.remove(w.id); });
 await ev(() => chrome.storage.local.set({ wnFrom: '1.3.4' }));

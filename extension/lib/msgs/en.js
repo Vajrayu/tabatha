@@ -394,6 +394,8 @@ export default {
 "walkFixesTitle": "Also fixed since you last looked",
 "walkFixesMore_one": "and $1 more",
 "walkFixesMore_other": "and $1 more",
+"fix139WebSearch": "Searching the web from Tabatha opens the results, not an empty tab.",
+"fix138ProStep": "The card after this walkthrough opens whole, in the middle.",
 "fix136ColdBoot": "Alt+Q and the Tabatha icon no longer go dead after you switch your computer on.",
 "fix136ListText": "This list is easy to read now.",
 "fix136ProButton": "The Pro button stays after you act on selected tabs.",

@@ -1181,6 +1181,12 @@
  "walkFixesMore_other": {
   "message": "y $1 más"
  },
+ "fix139WebSearch": {
+  "message": "Buscar en la web desde Tabatha abre los resultados, no una pestaña vacía."
+ },
+ "fix138ProStep": {
+  "message": "La tarjeta tras este recorrido se abre entera, en el centro."
+ },
  "fix136ColdBoot": {
   "message": "Alt+Q y el icono de Tabatha ya no dejan de funcionar al encender el ordenador."
  },
