@@ -443,7 +443,11 @@ function findInPages() {
       const u = await getPageDay().catch(() => ({ n: 0 }));
       state.ptLimited = u.n >= lim.pageSearches;
     }
+    state.ptLeft = Math.max(0, lim.pageSearches - ((await getPageDay().catch(() => ({ n: 0 }))).n || 0));
     if (state.ptLimited) return drawPageLine();
+    // Free: a search inside pages is one of today's few, so it waits for a click ("Search inside pages · N left today"),
+    // offered when the titles found nothing. Once clicked, the rest of this open searches inside pages by itself.
+    if (!state.proOn && !state.ptCounted && !state.ptGo) return drawPageLine();
     const found = await searchPages(q).catch(() => []);
     if (state.done || state.query.trim() !== q) return;
     const openKeys = new Set(state.tabs.map((x) => normalizeUrl(urlOf(x))));
@@ -457,7 +461,8 @@ function findInPages() {
       state.ptHits.push({ id: 'p' + hashOf(p.k), kind: 'tab', url: p.u, title: p.ti || hostOf(p.u), ts: p.t, count: 1, session: null, fields: [[p.ti, p.u]], preview: null, page: true });
       if (state.ptHits.length >= 24) break;
     }
-    if (!state.ptCounted && (state.ptOpen.size || state.ptHits.length)) { state.ptCounted = true; bumpPageDay().catch(() => {}); useCount('page_searches'); }
+    if (!state.ptCounted && (state.ptOpen.size || state.ptHits.length || state.ptGo)) { state.ptCounted = true; bumpPageDay().catch(() => {}); useCount('page_searches'); }
+    state.ptNone = !found.length;
     refresh({ keepKey: state.entries[state.sel] ? state.entries[state.sel].key : '-', follow: false });
     drawPageLine();
   }, 220);
@@ -474,15 +479,30 @@ function drawPageLine() {
   const q = state.query.trim();
   const off = !state.ptOn && q.length >= 3 && !state.entries.length;
   const used = state.ptOn && state.ptLimited && q.length >= 3;
+  const offer = state.ptOn && !state.proOn && !used && !state.ptCounted && !state.ptGo && q.length >= 3 && !state.entries.length;
+  const none = state.ptOn && state.ptGo && state.ptNone && q.length >= 3 && !state.entries.length;
   if (!el.ptLine) { el.ptLine = h('div', 'crumb ptline'); (el.closedCrumb || el.closedGrid).after(el.ptLine); }
-  el.ptLine.hidden = !off && !used;
+  el.ptLine.hidden = !off && !used && !offer && !none;
   if (el.ptLine.hidden) return;
   if (el.closedSection.hidden) el.closedSection.hidden = false;
-  const kind = off ? 'off' : 'used';
+  const kind = off ? 'off' : used ? 'used' : offer ? 'offer:' + state.ptLeft : 'none';
   if (el.ptLine.dataset.kind === kind) return;
   el.ptLine.dataset.kind = kind;
   if (off) el.ptLine.replaceChildren(h('span', '', t('ptOffLine')), proLink(t('ptTurnOn'), () => turnPagesOn()));
+  else if (offer) {
+    const go = h('button', 'ptgo', t('ptGoBtn'));
+    go.type = 'button';
+    go.addEventListener('click', (e) => { e.stopPropagation(); if (!pointerAllowed()) return; state.ptGo = true; findInPages(); el.search.focus({ preventScroll: true }); });
+    el.ptLine.replaceChildren(h('span', '', t('ptGoLine')), go, h('span', 'ptleft', tn('ptLeft', state.ptLeft ?? LIMITS_FREE.pageSearches)));
+  } else if (none) el.ptLine.replaceChildren(h('span', '', t('ptNone')));
   else el.ptLine.replaceChildren(h('span', '', t('ptUsedLine', LIMITS_FREE.pageSearches)), proTag(), proLink(t('ptUsedLink'), () => goPro('page-search')));
+}
+// The walkthrough's "Turn it on" (the step stays, the button becomes a done line).
+function pagesSwitch() {
+  const box = h('div', 'row');
+  const b = button(t('walkPagesBtn'), 'primary', async () => { await turnPagesOn(); box.replaceChildren(h('p', 'note', '✓ ' + t('walkPagesDone'))); });
+  box.append(b);
+  return box;
 }
 async function turnPagesOn() {
   await updatePrefs({ pageText: true }).catch(() => {});
@@ -2967,6 +2987,8 @@ const WALK = [
   { id: 'move', since: '1.3.0', title: () => t('tour2Title'), hl: '.card[aria-selected="true"]', body: () => [keyRows([[K('←'), K('→'), K('↑'), K('↓')], t('keyPick')], [[K('Enter')], t('keyOpen')], [[K('Del', '⌘⌫')], t('keyClose')], [[K('Esc')], t('keyLeave')])] },
   { id: 'search', since: '1.3.0', title: () => t('tour3Title'), hl: '.search', body: () => [para(t('tour3Body')), keyRows([[K('Ctrl+F', '⌘F')], t('keySearch')])] },
   { id: 'websearch', since: '1.3.7', title: () => t('walkWebTitle'), hl: '.search', body: () => [para(t('walkWebBody'))] },
+  // 1.3.9: search inside pages is off until turned on, so the walkthrough offers the switch itself (shown only while off).
+  { id: 'pages', since: '1.3.9', title: () => t('walkPagesTitle'), hl: '.search', when: () => !state.ptOn, body: () => [para(t('walkPagesBody')), para(t(state.proOn ? 'walkPagesPro' : 'walkPagesFree', LIMITS_FREE.pageSearches)), pagesSwitch()] },
   { id: 'view', since: '1.3.5', title: () => t('walkViewTitle'), hl: '#group-by', body: () => [para(t('walkViewBody'))] },
   { id: 'filters', since: '1.3.7', title: () => t('walkFiltTitle'), hl: '#filters-btn', body: () => [para(t('walkFiltBody'))] },
   { id: 'windows', since: '1.3.3', changed: '1.3.5', title: () => t('tourWinTitle'), hl: '#wins', when: () => state.windows.length > 1, body: () => [para(t('tourWinBody'))] },

@@ -1658,6 +1658,39 @@
  "ptOnToast": {
   "message": "On. Pages you look at from now on can be found by their words."
  },
+ "walkPagesTitle": {
+  "message": "Search inside pages"
+ },
+ "walkPagesBody": {
+  "message": "Tabatha can find a tab by the words on the page, not only its title. It is off until you turn it on. The text stays on this computer, and banking, email and similar sites are never read."
+ },
+ "walkPagesFree": {
+  "message": "Free: $1 searches inside pages a day."
+ },
+ "walkPagesPro": {
+  "message": "With Pro: as many as you like."
+ },
+ "walkPagesBtn": {
+  "message": "Turn it on"
+ },
+ "walkPagesDone": {
+  "message": "On. Pages you look at from now on can be found by their words."
+ },
+ "ptGoLine": {
+  "message": "No titles match."
+ },
+ "ptGoBtn": {
+  "message": "Search inside pages"
+ },
+ "ptLeft_one": {
+  "message": "$1 left today"
+ },
+ "ptLeft_other": {
+  "message": "$1 left today"
+ },
+ "ptNone": {
+  "message": "Nothing inside pages either."
+ },
  "ptUsedLine": {
   "message": "You’ve used today’s $1 searches inside pages."
  },

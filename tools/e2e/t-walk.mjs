@@ -73,7 +73,7 @@ const done = async () => { await a.keyboard.press('Escape'); await a.waitForTime
 let steps = await walk();
 const TYPE_TASK = 'type: Find any tab by typing.';
 T.log('1.3.3 → now: first the tour\'s search task (the way a new install learns it)', tourSeen === TYPE_TASK, tourSeen);
-const ALL_137 = 'Search the web from here. [New] · Sort and group [New] · Filters, in one place. [New] · Your windows [Changed] · Chrome closed? Get your windows back. [New]';
+const ALL_137 = 'Search the web from here. [New] · Search inside pages [New] · Sort and group [New] · Filters, in one place. [New] · Your windows [Changed] · Chrome closed? Get your windows back. [New]';
 T.log('…then, after Skip, the walkthrough without the double tap (taught by the tour): search the web, Group by, filters, window list (changed), bring back windows, actions bar (moved), panel tabs (changed), then the fixes',
   show(steps) === ALL_137 + ' · Many at once [Moved] · Groups and bookmarks [Changed] · Settings [Changed] · Also fixed since you last looked', show(steps));
 const fixes = steps.length ? steps[steps.length - 1].items : [];
@@ -100,7 +100,7 @@ T.log('Done on the last card ends it and marks it seen', (await f().evaluate(() 
 await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 
 // 1.3.5 → now: 1.3.7's four steps, then 1.3.6's three fixes (all bugs 1.3.5 had).
-const ONLY_137 = 'Search the web from here. [New] · Filters, in one place. [New] · Chrome closed? Get your windows back. [New]';
+const ONLY_137 = 'Search the web from here. [New] · Search inside pages [New] · Filters, in one place. [New] · Chrome closed? Get your windows back. [New]';
 await ev(() => chrome.storage.local.set({ wnFrom: '1.3.5' }));
 steps = await walk();
 T.log('1.3.5 → now: 1.3.7\'s steps, then the cold-boot fix, the readable list and the Pro button',
@@ -147,11 +147,11 @@ await a.keyboard.press('Escape'); await a.waitForTimeout(400); await a.keyboard.
 // was fixed in 1.3.8 itself).
 await ev(() => chrome.storage.local.set({ wnFrom: '1.3.7' }));
 steps = await walk();
-T.log('1.3.7 → now: Settings (changed), then "Also fixed": search the web and the Pro step', show(steps) === 'Settings [Changed] · Also fixed since you last looked' && JSON.stringify(last(steps)) === JSON.stringify(['Searching the web from Tabatha opens the results, not an empty tab.', 'The card after this walkthrough opens whole, in the middle.']), show(steps) + ' / ' + last(steps).join(' | '));
+T.log('1.3.7 → now: Settings (changed), then "Also fixed": search the web and the Pro step', show(steps) === 'Search inside pages [New] · Settings [Changed] · Also fixed since you last looked' && JSON.stringify(last(steps)) === JSON.stringify(['Searching the web from Tabatha opens the results, not an empty tab.', 'The card after this walkthrough opens whole, in the middle.']), show(steps) + ' / ' + last(steps).join(' | '));
 await done(); await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 await ev(() => chrome.storage.local.set({ wnFrom: '1.3.8' }));
 steps = await walk();
-T.log('1.3.8 → now: Settings (changed), then only the search fix', show(steps) === 'Settings [Changed] · Also fixed since you last looked' && JSON.stringify(last(steps)) === JSON.stringify(['Searching the web from Tabatha opens the results, not an empty tab.']), show(steps) + ' / ' + last(steps).join(' | '));
+T.log('1.3.8 → now: Settings (changed), then only the search fix', show(steps) === 'Search inside pages [New] · Settings [Changed] · Also fixed since you last looked' && JSON.stringify(last(steps)) === JSON.stringify(['Searching the web from Tabatha opens the results, not an empty tab.']), show(steps) + ' / ' + last(steps).join(' | '));
 await done(); await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 
 // One window: the window step's when() is false.
@@ -159,7 +159,7 @@ await ev(async () => { const ws = await chrome.windows.getAll(); for (const w of
 await ev(() => chrome.storage.local.set({ wnFrom: '1.3.4' }));
 await a.waitForTimeout(500);
 steps = await walk();
-T.log('with one window the window step is left out', show(steps) === 'Search the web from here. [New] · Sort and group [New] · Filters, in one place. [New] · Chrome closed? Get your windows back. [New] · Groups and bookmarks [Changed] · Settings [Changed] · Also fixed since you last looked', show(steps));
+T.log('with one window the window step is left out', show(steps) === 'Search the web from here. [New] · Search inside pages [New] · Sort and group [New] · Filters, in one place. [New] · Chrome closed? Get your windows back. [New] · Groups and bookmarks [Changed] · Settings [Changed] · Also fixed since you last looked', show(steps));
 await done(); await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 
 // The review question would be due: the walkthrough comes first, the question waits for a later open.

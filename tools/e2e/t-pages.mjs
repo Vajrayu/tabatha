@@ -46,6 +46,9 @@ T.log('…its text is found in any case, with the words around it', hits.length 
 await T.sw.evaluate(() => chrome.storage.local.remove('ptday'));
 await search('zanzibar');
 v = await look();
+T.log('Free, on: titles find nothing → "No titles match." + a "Search inside pages" button + "3 left today" (no search yet)', v.cards.length === 0 && v.line === 'No titles match.Search inside pages3 left today' && !(await T.sw.evaluate(() => chrome.storage.local.get('ptday').then((o) => o.ptday))), JSON.stringify(v));
+await f().evaluate(() => document.querySelector('.ptline .ptgo').click()); await sleep(900);
+v = await look();
 const card = v.cards.find((c) => c.title === 'words page');
 T.log('a search finds the open tab by its words; the card shows the match marked', !!card && !card.closed && card.mark === 'zanzibar' && /small zanzibar ferry/.test(card.snip), JSON.stringify(v.cards));
 await search('page');
@@ -57,6 +60,7 @@ T.log('Free: one open with a page search counts once', used1.n === 1, JSON.strin
 // a page no longer open
 await w.close(); await sleep(800);
 await search('ferry');
+await f().evaluate(() => document.querySelector('.ptline .ptgo')?.click()); await sleep(900);
 v = await look();
 const gone = v.cards.find((c) => c.title === 'words page');
 T.log('a page no longer open: with the closed ones, "Found inside the page" (or the closed card) with the snippet', !!gone && gone.closed && gone.mark === 'ferry', JSON.stringify(v.cards));
@@ -66,6 +70,7 @@ await T.sw.evaluate(() => chrome.storage.local.set({ ptday: { day: new Date().to
 const day = await own.evaluate(async () => (await import(chrome.runtime.getURL('lib/review.js'))).dayOf());
 await T.sw.evaluate((d) => chrome.storage.local.set({ ptday: { day: d, n: 3 } }), day);
 await search('ferry');
+await f().evaluate(() => document.querySelector('.ptline .ptgo')?.click()); await sleep(900);
 v = await look();
 T.log('Free, 3 used today: no page results, "You’ve used today’s 3 searches inside pages." + Pro link', !v.cards.some((c) => c.snip) && /^You’ve used today’s 3 searches inside pages\.PROSearch inside pages without a limit →$/.test(v.line), JSON.stringify(v));
 await a.keyboard.press('Escape'); await sleep(200); await a.keyboard.press('Escape'); await sleep(300);

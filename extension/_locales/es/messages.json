@@ -1658,6 +1658,39 @@
  "ptOnToast": {
   "message": "Activado. Las páginas que mires a partir de ahora se podrán encontrar por sus palabras."
  },
+ "walkPagesTitle": {
+  "message": "Buscar dentro de las páginas"
+ },
+ "walkPagesBody": {
+  "message": "Tabatha puede encontrar una pestaña por las palabras de la página, no solo por su título. Está apagado hasta que lo enciendas. El texto se queda en este ordenador y nunca se leen bancos, correo ni sitios parecidos."
+ },
+ "walkPagesFree": {
+  "message": "Gratis: $1 búsquedas dentro de páginas al día."
+ },
+ "walkPagesPro": {
+  "message": "Con Pro: sin límite."
+ },
+ "walkPagesBtn": {
+  "message": "Activarlo"
+ },
+ "walkPagesDone": {
+  "message": "Activado. Las páginas que mires desde ahora se podrán encontrar por sus palabras."
+ },
+ "ptGoLine": {
+  "message": "Ningún título coincide."
+ },
+ "ptGoBtn": {
+  "message": "Buscar dentro de las páginas"
+ },
+ "ptLeft_one": {
+  "message": "queda $1 hoy"
+ },
+ "ptLeft_other": {
+  "message": "quedan $1 hoy"
+ },
+ "ptNone": {
+  "message": "Tampoco hay nada dentro de las páginas."
+ },
  "ptUsedLine": {
   "message": "Ya usaste las $1 búsquedas dentro de páginas de hoy."
  },
