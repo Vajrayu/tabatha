@@ -3302,7 +3302,7 @@ function plainCaptureError(msg) {
   if (/chrome:|extensions gallery|cannot access/i.test(m)) return { text: t('capErrPage') };
   return { text: t('capErrOther') };
 }
-const SHORTCUT_QUIET_MS = 7 * 24 * 3600 * 1000; // "Not now" on the Alt+Q note keeps it away for a week
+const SHORTCUT_QUIET_MS = 24 * 3600 * 1000; // "Not now" on the Alt+Q note keeps it away for a day (a week until 1.3.9)
 async function healthCheck() {
   try { state.hostOk = await chrome.permissions.contains({ origins: ['<all_urls>'] }); } catch { state.hostOk = true; }
   // Alt+Q itself can be left unassigned by Chrome (another app or extension owns it): say so, with the fix.
@@ -3310,7 +3310,8 @@ async function healthCheck() {
   try { const c = (await chrome.commands.getAll()).find((x) => x.name === 'open-switcher'); if (c && !c.shortcut) shortcut = 'missing'; } catch {}
   if (shortcut === 'missing') {
     const said = (await chrome.storage.local.get(KEY.SHORTCUT_LATER).catch(() => ({})))[KEY.SHORTCUT_LATER] || 0;
-    if (Date.now() - said > SHORTCUT_QUIET_MS) {
+    // Opened from the toolbar icon: maybe because the key did nothing (a Chrome page, a new tab): always said then.
+    if (CTX.via === 'icon' || Date.now() - said > SHORTCUT_QUIET_MS) {
       return showAlert(t('shortcutMissing', IS_MAC ? 'Option+Q' : 'Alt+Q'), t('shortcutFix'), () => openUrl('chrome://extensions/shortcuts'), '', () => {
         chrome.storage.local.set({ [KEY.SHORTCUT_LATER]: Date.now() }).catch(() => {});
         el.alert.hidden = true;
@@ -3452,14 +3453,16 @@ async function openSettings(anchor, { redraw = false } = {}) {
   const nudgeRow = check('set-nudge', t('setNudge'), prefs.nudge, 'nudge');
   nudgeRow.querySelector('input').addEventListener('change', (e) => { if (e.target.checked) updateNudge((x) => ({ ...x, never: false, shown: 0 })).catch(() => {}); });
   closedRow.querySelector('input').addEventListener('change', (e) => { state.showClosed = e.target.checked; refresh(); });
-  const sc = h('button', 'setrow');
+  const sc = h('button', 'setrow' + (keys ? '' : ' warn'));
   sc.type = 'button';
   sc.id = 'set-keys';
   sc.append(h('span', '', t('setKeys')), h('kbd', '', keys || t('setKeysNone')), h('span', 'chev', '›'));
   sc.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) openUrl('chrome://extensions/shortcuts'); });
+  // 1.3.9: no shortcut is easy to miss (Alt+Q still works on websites through hotkey.js): say what it costs.
+  const scNote = keys ? [] : [h('p', 'pfine warnline', t('setKeysWarn', IS_MAC ? 'Option+Q' : 'Alt+Q'))];
   pop.append(h('h4', '', t('settings')), h('label', '', t('setLang')), lang,
     check('set-startup', t('setStartup'), prefs.startup, 'startup'), h('p', 'pfine', t('setStartupNote')),
-    check('set-restore', t('setRestore'), prefs.restoreOffer, 'restoreOffer'), closedRow, dupeRow, nudgeRow, ...(!!pro && plan.pro ? historyRow() : []), sc, settingsProCard(!!pro && plan.pro, plan.email));
+    check('set-restore', t('setRestore'), prefs.restoreOffer, 'restoreOffer'), closedRow, dupeRow, nudgeRow, ...(!!pro && plan.pro ? historyRow() : []), sc, ...scNote, settingsProCard(!!pro && plan.pro, plan.email));
   pop.addEventListener('click', (e) => e.stopPropagation());
   pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); pop.remove(); el.search.focus(); } });
   pop._anchor = anchor;

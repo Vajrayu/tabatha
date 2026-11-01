@@ -894,3 +894,7 @@ html.solo .modal-back { background: transparent; }
 .closedend { margin: 10px 0 0; text-align: center; font-size: 12.5px; color: var(--fg-3); }
 .procard .pcremove { justify-self: start; margin-top: 10px; padding: 0; border: 0; background: none; color: var(--fg-3); font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .procard .pcremove:hover { color: #ff9b8a; }
+/* 1.3.9: no keyboard shortcut set in Chrome */
+.pop .setrow.warn { border-color: #FFD166; }
+.pop .setrow.warn kbd { background: #FFD166; color: #1d2027; font-weight: 700; }
+.pop .warnline { color: #FFD166; }

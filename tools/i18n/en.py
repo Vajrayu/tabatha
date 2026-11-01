@@ -383,6 +383,7 @@ M = {
  "setClosed": "Show recently closed tabs (a search still finds them)",
  "setKeys": "Keyboard shortcut",
  "setKeysNone": "Not set",
+ "setKeysWarn": "Without it, $1 works only on websites: not on new tabs or Chrome’s own pages. Click above to set it.",
  "pcName": "Tabatha Pro",
  "pcFreeSub": "Never lose a tab again.",
  "pcFree1": "Find any tab you closed in the last 90 days",

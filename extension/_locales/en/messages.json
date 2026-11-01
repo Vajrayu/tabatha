@@ -1607,6 +1607,9 @@
  "setKeysNone": {
   "message": "Not set"
  },
+ "setKeysWarn": {
+  "message": "Without it, $1 works only on websites: not on new tabs or Chrome’s own pages. Click above to set it."
+ },
  "pcName": {
   "message": "Tabatha Pro"
  },

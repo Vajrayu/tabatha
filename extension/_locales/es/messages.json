@@ -1607,6 +1607,9 @@
  "setKeysNone": {
   "message": "Sin asignar"
  },
+ "setKeysWarn": {
+  "message": "Sin él, $1 solo funciona en sitios web: no en pestañas nuevas ni en las páginas de Chrome. Haz clic arriba para asignarlo."
+ },
  "pcName": {
   "message": "Tabatha Pro"
  },

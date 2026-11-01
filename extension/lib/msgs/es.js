@@ -536,6 +536,7 @@ export default {
 "setClosed": "Mostrar las pestañas cerradas hace poco (la búsqueda las sigue encontrando)",
 "setKeys": "Atajo de teclado",
 "setKeysNone": "Sin asignar",
+"setKeysWarn": "Sin él, $1 solo funciona en sitios web: no en pestañas nuevas ni en las páginas de Chrome. Haz clic arriba para asignarlo.",
 "pcName": "Tabatha Pro",
 "pcFreeSub": "No vuelvas a perder una pestaña.",
 "pcFree1": "Encuentra cualquier pestaña que cerraste en los últimos 90 días",

@@ -69,7 +69,16 @@ const clickIn = (f, sel, text) => f.evaluate(([s, tx]) => { const b = [...docume
   // the shortcut row and the Pro links open their pages
   await clickIn(f(), '#set-keys'); await sleep(800);
   T.log('› on the shortcut row opens chrome://extensions/shortcuts', (await urls(T)).some((u) => u === 'chrome://extensions/shortcuts'), (await urls(T)).join(' '));
+  // 1.3.9: no shortcut set in Chrome (simulated: the test browser always has one): the row says "Not set" in amber and a line
+  // says what that costs; with a shortcut, neither
   await a.bringToFront(); await openSet(T, a);
+  const hasWarn = await f().evaluate(() => !!document.querySelector('#set-keys.warn') || !!document.querySelector('.pop .warnline'));
+  await f().evaluate(() => { document.querySelectorAll('.pop').forEach((x) => x.remove()); chrome.commands.getAll = async () => [{ name: 'open-switcher', shortcut: '' }]; document.getElementById('settings-btn').click(); });
+  await sleep(500);
+  const warn = await f().evaluate(() => ({ row: !!document.querySelector('#set-keys.warn'), kbd: document.querySelector('#set-keys kbd').textContent, line: document.querySelector('.pop .warnline')?.textContent || '' }));
+  T.log('no shortcut: "Keyboard shortcut · Not set" in amber, and "Without it, Option/Alt+Q works only on websites…" (with one set: no warning)', !hasWarn && warn.row && warn.kbd === 'Not set' && /^Without it, (Option|Alt)\+Q works only on websites: not on new tabs or Chrome’s own pages\./.test(warn.line), JSON.stringify({ hasWarn, warn }));
+  await f().evaluate(() => document.querySelectorAll('.pop').forEach((x) => x.remove()));
+  await openSet(T, a);
   await clickIn(f(), '.procard .pixbtn'); await sleep(800);
   T.log('Get Pro opens the site\'s /pro (from=extension-settings)', (await urls(T)).some((u) => /viewtabatha\.com\/pro\?from=extension-settings&/.test(u) || /tabatha-vert\.vercel\.app\/pro\?from=extension-settings&/.test(u)), (await urls(T)).join(' '));
   await a.bringToFront(); await openSet(T, a);
