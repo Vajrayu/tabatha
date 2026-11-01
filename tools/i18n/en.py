@@ -432,7 +432,7 @@ M = {
  "pcFree1": "Find any tab you closed in the last 90 days",
  "pcFree2": "Bring back any window, even weeks later",
  "pcFree3": "Pick exactly which tabs come back",
- "pcMore": "…and more on the way: Bin, workspaces, page search →",
+ "pcMore": "…plus the map with trails, unlimited search inside pages and workspaces →",
  "pcFine": "Not ready yet? Everything free stays free, forever.",
  "pcProSub": "Signed in as $1. Pro is on in this Chrome.",
  "pcPro1": "Closed tabs and sessions kept 90 days",

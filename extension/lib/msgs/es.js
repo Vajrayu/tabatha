@@ -683,7 +683,7 @@ export default {
 "pcFree1": "Encuentra cualquier pestaña que cerraste en los últimos 90 días",
 "pcFree2": "Recupera cualquier ventana, incluso semanas después",
 "pcFree3": "Elige exactamente qué pestañas vuelven",
-"pcMore": "…y más en camino: papelera, espacios de trabajo, búsqueda en páginas →",
+"pcMore": "…y además el mapa con rutas, búsqueda en páginas sin límite y espacios de trabajo →",
 "pcFine": "¿Aún no? Todo lo gratis seguirá siendo gratis, para siempre.",
 "pcProSub": "Sesión iniciada como $1. Pro está activo en este Chrome.",
 "pcPro1": "Pestañas y sesiones cerradas guardadas 90 días",
