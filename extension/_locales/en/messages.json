@@ -1658,6 +1658,111 @@
  "ptLabel": {
   "message": "Found inside the page"
  },
+ "wsHead": {
+  "message": "Workspaces"
+ },
+ "wsSave": {
+  "message": "Save as workspace"
+ },
+ "wsSaveTitle": {
+  "message": "Save this window as a workspace"
+ },
+ "wsSaveBtn": {
+  "message": "Save workspace"
+ },
+ "wsSaveNote": {
+  "message": "It keeps up with this window while it is open. Close the window and the workspace stays here, ready to open again."
+ },
+ "wsName": {
+  "message": "Workspace name"
+ },
+ "wsNamePh": {
+  "message": "e.g. Research, Trip, Work"
+ },
+ "wsRename": {
+  "message": "Rename workspace"
+ },
+ "wsRemove": {
+  "message": "Remove workspace (the window stays)"
+ },
+ "wsOpen": {
+  "message": "Open workspace"
+ },
+ "wsMenu": {
+  "message": "Workspace options"
+ },
+ "wsOpenMeta": {
+  "message": "$1 · open"
+ },
+ "wsGoTip": {
+  "message": "Go to “$1”"
+ },
+ "wsOpenTip": {
+  "message": "Open “$1” ($2, asleep)"
+ },
+ "wsSaved": {
+  "message": "Saved as “$1”."
+ },
+ "wsRemoved": {
+  "message": "“$1” is no longer a workspace."
+ },
+ "wsOpened": {
+  "message": "“$1” is back."
+ },
+ "wsEmpty": {
+  "message": "This window has no pages to keep."
+ },
+ "wsFull": {
+  "message": "Free keeps $1 workspaces."
+ },
+ "wsProLink": {
+  "message": "As many as you like with Pro →"
+ },
+ "mapTitle": {
+  "message": "Map of your tabs"
+ },
+ "mapFind": {
+  "message": "Light up…"
+ },
+ "mapClose": {
+  "message": "Back to the list (Esc)"
+ },
+ "mapBySite": {
+  "message": "Sites"
+ },
+ "mapByWindow": {
+  "message": "Windows"
+ },
+ "mapByGroup": {
+  "message": "Groups"
+ },
+ "mapStats": {
+  "message": "$1 tabs · $2 hubs · $3 duplicates"
+ },
+ "mapHubTip": {
+  "message": "$1 tabs"
+ },
+ "mapLegCur": {
+  "message": "You are here"
+ },
+ "mapLegDupe": {
+  "message": "Duplicate"
+ },
+ "mapLegSleep": {
+  "message": "Asleep"
+ },
+ "mapLegOpener": {
+  "message": "Opened from"
+ },
+ "mapProText": {
+  "message": "See all your tabs as a living map: by site, window or group, with the trails of which tab opened which. Click any dot to go there."
+ },
+ "mapProLink": {
+  "message": "Get the map with Pro →"
+ },
+ "mapProQuiet": {
+  "message": "Part of Pro."
+ },
  "pcName": {
   "message": "Tabatha Pro"
  },

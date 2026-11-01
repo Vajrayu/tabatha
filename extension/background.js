@@ -37,6 +37,7 @@ import { restoreWindows } from './lib/restore.js';
 import { hostOf, track, bump, flushWeek } from './lib/week.js';
 import { peekRows, PALETTE } from './lib/ybit.js';
 import { noteCount, noteSeen } from './lib/tabstats.js';
+import { getSpaces, followSpaces } from './lib/spaces.js';
 import { savePage, pageSavedAt, prunePages, isSensitive, PAGE_READ_MS, PAGE_FRESH_MS } from './lib/pagetext.js';
 
 // With use_dynamic_url this is a per-session random origin, so pages can't
@@ -264,7 +265,9 @@ async function writeSnapshot() {
   const groups = new Map();
   if (hasGroupsApi()) for (const g of await chrome.tabGroups.query({}).catch(() => [])) groups.set(g.id, g);
   const focused = await chrome.windows.getLastFocused().then((w) => w.id).catch(() => null);
-  await setLastSession(snapshotOf(wins, { boot: await bootId(), groups, focused }));
+  const snap = snapshotOf(wins, { boot: await bootId(), groups, focused });
+  await setLastSession(snap);
+  await followSpaces(snap).catch(() => {}); // workspaces follow their windows (lib/spaces.js)
 }
 // A window closed: keep it (as last written down) in the closed-windows list. Not while the start-up check holds
 // snapshots: then lastSession is not this session's yet.
@@ -278,6 +281,19 @@ chrome.tabs.onCreated.addListener(() => queueSnapshot());
 chrome.tabs.onUpdated.addListener((tabId, info) => { if (info.url || info.title || info.pinned !== undefined || info.groupId !== undefined) queueSnapshot(); });
 chrome.tabs.onRemoved.addListener((tabId, info) => queueSnapshot(info && info.isWindowClosing ? LIMITS.SNAPSHOT_CLOSE_MS : LIMITS.SNAPSHOT_MS));
 for (const ev of [chrome.tabs.onMoved, chrome.tabs.onAttached, chrome.tabs.onDetached, chrome.tabs.onActivated, chrome.windows.onCreated]) ev.addListener(() => queueSnapshot());
+
+// Workspaces (1.3.9): open one from the switcher's list. Its window if Chrome still has it, else a new window with its
+// pages (the tab it showed awake, the rest asleep); the next snapshot ties the workspace to that window.
+async function openSpace(id) {
+  const s = (await getSpaces()).find((x) => x.id === id);
+  if (!s) return { windows: 0 };
+  const boot = await bootId();
+  const w = s.b === boot ? await chrome.windows.get(s.wid).catch(() => null) : null;
+  if (w) { await chrome.windows.update(w.id, { focused: true }); return { windows: 0, focused: true }; }
+  const r = await restoreWindows([s]);
+  queueSnapshot(300);
+  return r;
+}
 
 // ------------------------------------------------------------ "Your week" (1.3.7): counting only
 // Tabs opened and closed, and the seconds on each site while it is the active tab of the focused normal window (lib/week.js).
@@ -1257,6 +1273,11 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       })().catch(() => {});
       return;
     }
+    case MSG.SPACE_OPEN:
+      // A workspace: its window if it is open (focused), else brought back like a closed window (asleep).
+      if (!fromSwitcher(sender) || typeof msg.id !== 'string') return;
+      openSpace(msg.id).then((r) => respond({ ok: true, ...r }), () => respond({ ok: false }));
+      return true;
     case MSG.RESTORE:
       if (!fromSwitcher(sender) || !Array.isArray(msg.wins)) return;
       restoreAsked(msg.wins).then((r) => respond({ ok: true, windows: r.windows, tabs: r.tabs }), () => respond({ ok: false }));

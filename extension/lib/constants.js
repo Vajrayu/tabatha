@@ -20,6 +20,7 @@ export const MSG = Object.freeze({
   FLIP: 'tabatha:flip',     // background -> open switcher: a double tap flipped to the previous tab, close without showing
   DUPE: 'tabatha:dupe',     // the duplicate note answered (content script -> background): { act: 'go'|'keep' }
   CLOSE_HERE: 'tabatha:close-here', // switcher -> background: close the tab the overlay sits on, then open Tabatha over `next`
+  SPACE_OPEN: 'tabatha:space-open', // switcher -> background: open (or focus) this workspace ({ id })
   RESTORE: 'tabatha:restore', // switcher -> background: bring back these windows, asleep ({ wins })
   RESTORE_PROGRESS: 'tabatha:restore-progress', // background -> switcher: { done, total } tabs opened so far
   TOUR_FLIP: 'tabatha:tour-flip', // switcher -> background: the tour's double tap: jump to the previous tab and open Tabatha there ({ src, step, replay })

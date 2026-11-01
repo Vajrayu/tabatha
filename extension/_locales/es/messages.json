@@ -1658,6 +1658,111 @@
  "ptLabel": {
   "message": "Encontrado en la página"
  },
+ "wsHead": {
+  "message": "Espacios de trabajo"
+ },
+ "wsSave": {
+  "message": "Guardar como espacio"
+ },
+ "wsSaveTitle": {
+  "message": "Guardar esta ventana como espacio de trabajo"
+ },
+ "wsSaveBtn": {
+  "message": "Guardar espacio"
+ },
+ "wsSaveNote": {
+  "message": "Mientras la ventana esté abierta, el espacio la sigue. Cierra la ventana y el espacio se queda aquí, listo para abrirlo otra vez."
+ },
+ "wsName": {
+  "message": "Nombre del espacio"
+ },
+ "wsNamePh": {
+  "message": "p. ej. Estudio, Viaje, Trabajo"
+ },
+ "wsRename": {
+  "message": "Renombrar espacio"
+ },
+ "wsRemove": {
+  "message": "Quitar espacio (la ventana se queda)"
+ },
+ "wsOpen": {
+  "message": "Abrir espacio"
+ },
+ "wsMenu": {
+  "message": "Opciones del espacio"
+ },
+ "wsOpenMeta": {
+  "message": "$1 · abierto"
+ },
+ "wsGoTip": {
+  "message": "Ir a «$1»"
+ },
+ "wsOpenTip": {
+  "message": "Abrir «$1» ($2, dormidas)"
+ },
+ "wsSaved": {
+  "message": "Guardado como «$1»."
+ },
+ "wsRemoved": {
+  "message": "«$1» ya no es un espacio."
+ },
+ "wsOpened": {
+  "message": "«$1» ha vuelto."
+ },
+ "wsEmpty": {
+  "message": "Esta ventana no tiene páginas que guardar."
+ },
+ "wsFull": {
+  "message": "La versión gratis guarda $1 espacios."
+ },
+ "wsProLink": {
+  "message": "Tantos como quieras con Pro →"
+ },
+ "mapTitle": {
+  "message": "Mapa de tus pestañas"
+ },
+ "mapFind": {
+  "message": "Iluminar…"
+ },
+ "mapClose": {
+  "message": "Volver a la lista (Esc)"
+ },
+ "mapBySite": {
+  "message": "Sitios"
+ },
+ "mapByWindow": {
+  "message": "Ventanas"
+ },
+ "mapByGroup": {
+  "message": "Grupos"
+ },
+ "mapStats": {
+  "message": "$1 pestañas · $2 centros · $3 duplicados"
+ },
+ "mapHubTip": {
+  "message": "$1 pestañas"
+ },
+ "mapLegCur": {
+  "message": "Estás aquí"
+ },
+ "mapLegDupe": {
+  "message": "Duplicada"
+ },
+ "mapLegSleep": {
+  "message": "Dormida"
+ },
+ "mapLegOpener": {
+  "message": "Abierta desde"
+ },
+ "mapProText": {
+  "message": "Todas tus pestañas como un mapa vivo: por sitio, ventana o grupo, con el rastro de qué pestaña abrió cuál. Haz clic en un punto para ir allí."
+ },
+ "mapProLink": {
+  "message": "El mapa, con Pro →"
+ },
+ "mapProQuiet": {
+  "message": "Parte de Pro."
+ },
  "pcName": {
   "message": "Tabatha Pro"
  },

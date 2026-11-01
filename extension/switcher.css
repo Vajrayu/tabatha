@@ -902,3 +902,30 @@ html.solo .modal-back { background: transparent; }
 .snip { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 8px; font-size: 11.5px; line-height: 1.35; color: var(--fg); background: rgba(14,16,20,.9); border-top: 1px solid rgba(255,255,255,.12); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .snip mark { background: #FFD166; color: #1d2027; border-radius: 3px; padding: 0 2px; }
 .pop .ptforget { margin-top: -2px; }
+/* 1.3.9: workspaces in the window list */
+.wsrow.live .cwname::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: #C6F432; vertical-align: middle; }
+/* 1.3.9: the map of your tabs (lib/graph.js) */
+.map { position: fixed; inset: 0; z-index: 7; background: radial-gradient(ellipse at 50% 40%, #1b2030 0%, #0d0f14 70%); display: flex; flex-direction: column; animation: mapin .28s ease-out; }
+@keyframes mapin { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .map { animation: none; } }
+.maptop { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.08); flex-wrap: wrap; }
+.maptitle { font-size: 15px; color: #f4f1e8; }
+.mapmode button { font: inherit; font-size: 12px; }
+.mapfind { font: inherit; font-size: 13px; color: var(--fg); background: rgba(0,0,0,.35); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; width: 180px; }
+.mapfind:focus { outline: 0; border-color: #FFD166; }
+.mapstats { color: var(--fg-3); font-size: 12px; margin-left: auto; }
+.mapx { font: inherit; font-size: 20px; line-height: 1; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--fg); cursor: pointer; }
+.mapx:hover { border-color: #FFD166; }
+.mapcv { flex: 1; width: 100%; min-height: 0; cursor: grab; touch-action: none; }
+.maptip { position: absolute; max-width: 260px; padding: 8px; border-radius: 10px; background: #1d2027; border: 1px solid rgba(255,255,255,.18); box-shadow: 0 12px 30px rgba(0,0,0,.6); display: grid; gap: 4px; pointer-events: none; font-size: 12px; color: var(--fg-2); }
+.maptip[hidden] { display: none; }
+.maptip img { width: 100%; border-radius: 6px; display: block; }
+.maptip b { color: var(--fg); font-size: 12.5px; }
+.maplegend { position: absolute; left: 16px; bottom: 14px; display: flex; gap: 14px; flex-wrap: wrap; font-size: 11.5px; color: var(--fg-3); pointer-events: none; }
+.maplegend .lg { display: inline-flex; align-items: center; gap: 6px; }
+.maplegend i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid; display: inline-block; }
+.maplegend .cur i { border-color: #C6F432; box-shadow: 0 0 6px #C6F432; }
+.maplegend .dupe i { border-color: #ff5c5c; }
+.maplegend .sleep i { border-color: rgba(255,255,255,.35); opacity: .5; }
+.maplegend .open i { border: 0; border-top: 2px dashed #FFD166; border-radius: 0; height: 0; width: 14px; }
+.pop.mappro { width: 300px; }

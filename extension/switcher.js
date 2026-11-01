@@ -35,6 +35,8 @@ import { proTag, proLink, priceTag, peekIcon, upgradeBtn, freeNote } from './lib
 import { mentionAllowed, withMention, withPeek, peekDue, stepDue, withStepShown, withQuiet, isQuiet, dayKey } from './lib/promo-rules.js';
 import { getWeek, hostOf as weekHost, stretchSeconds } from './lib/week.js';
 import { searchPages, forgetPages, countPages } from './lib/pagetext.js';
+import { openMap } from './lib/graph.js';
+import { getSpaces, addSpace, renameSpace, removeSpace, spaceOf, SPACES_FREE } from './lib/spaces.js';
 import { getTabStats, getSeen, clutter } from './lib/tabstats.js';
 import { peek as peekSprite } from './lib/ybit.js';
 
@@ -106,6 +108,10 @@ const state = {
   snips: new Map(),  // normalized URL -> [before, match, after] around the match, shown on the card
   ptCounted: false, // this open's page search was counted toward Free's daily searches
   ptLimited: false, // Free has used today's page searches
+  spaces: [],      // 1.3.9: workspaces (lib/spaces.js)
+  map: null,       // 1.3.9: the map of your tabs while it is open (lib/graph.js)
+  mapMode: 'site',
+  boot: 0,         // this browser session (bootAt): a workspace follows window wid of session b
   histRecent: null, // "Show more" past the closed-tab log: recent pages from Chrome's history (Pro, when histOn), read on demand
   stats: null,     // tab counts per day and the record (lib/tabstats.js), Pro's metrics
   seen: {},        // when Tabatha first saw each open page ("oldest open tab")
@@ -240,6 +246,8 @@ async function load() {
   // follow the order the windows were opened in, so "Window 2" stays
   // "Window 2" however you move between them.
   const names = await getWinNames().catch(() => ({})); // names you gave windows (until Chrome quits)
+  state.spaces = await getSpaces().catch(() => []);
+  state.boot = (await chrome.storage.session.get(KEY.BOOT_AT).catch(() => ({})))[KEY.BOOT_AT] || 0;
   const order = [CTX.srcWin];
   for (const t of tabs) if (!order.includes(t.windowId)) order.push(t.windowId);
   const byAge = order.filter((id) => id !== CTX.srcWin).sort((a, b) => a - b);
@@ -247,9 +255,11 @@ async function load() {
     .map((id) => {
       const wt = tabs.filter((t) => t.windowId === id);
       const active = wt.find((t) => t.active) || wt[0];
+      const space = spaceOf(state.spaces, id, state.boot);
       return {
         id,
-        label: names[id] || (id === CTX.srcWin ? t('thisWindow') : t('windowN', byAge.indexOf(id) + 2)),
+        space,
+        label: names[id] || (space ? space.name : id === CTX.srcWin ? t('thisWindow') : t('windowN', byAge.indexOf(id) + 2)),
         named: !!names[id],
         count: wt.length,
         activeTitle: active ? active.title || '' : '',
@@ -270,7 +280,8 @@ async function load() {
 async function loadClosedWins() {
   const open = openKeysOf(state.tabs);
   const days = (await limits().catch(() => ({ closedDays: 7 }))).closedDays;
-  state.closedWins = (await getClosedWins(days).catch(() => [])).filter((w) => !isBack(w, open));
+  const spaceKeys = new Set(state.spaces.map(winKey)); // a workspace's window is under Workspaces, not Closed windows
+  state.closedWins = (await getClosedWins(days).catch(() => [])).filter((w) => !isBack(w, open) && !spaceKeys.has(winKey(w)));
 }
 
 // Previews of starred pages that no tab has open (shown under the Starred filter).
@@ -643,10 +654,11 @@ function cardWidth(n) {
 function renderWindows() {
   const multi = state.windows.length > 1;
   const closed = state.closedWins.length > 0;
-  el.wins.hidden = !multi && !closed;
+  const spaces = state.spaces.length > 0;
+  el.wins.hidden = !multi && !closed && !spaces;
   el.winHint.hidden = !multi;
-  el.body.classList.toggle('with-wins', multi || closed);
-  if (!multi && !closed) return el.wins.replaceChildren();
+  el.body.classList.toggle('with-wins', multi || closed || spaces);
+  if (!multi && !closed && !spaces) return el.wins.replaceChildren();
   const rows = multi ? [{ id: 'all', label: t('allWindows'), count: state.tabs.length, activeTitle: '' }, ...state.windows] : [];
   el.wins.replaceChildren(...rows.map((w) => {
     const row = h('div', 'winrow');
@@ -670,6 +682,7 @@ function renderWindows() {
     if (w.id !== 'all') row.append(panelBtn('more wmore', 'more', t('winMenu'), (ev) => windowMenu(w, ev.currentTarget)));
     return row;
   }));
+  if (spaces) el.wins.append(...spaceRows());
   if (closed) el.wins.append(...closedWinRows());
 }
 
@@ -760,10 +773,111 @@ function windowMenu(w, anchor) {
     { label: t('gmSelect'), fn: () => { tabs.forEach((x) => state.picked.add(x.id)); refresh(); } },
     { label: t('wmBookmark'), fn: () => bookmarkTabs(tabs, w.label) },
     { label: t('wmGroup'), fn: () => groupPopover(tabs, anchor, w.named ? w.label : '') },
+    w.space ? { label: t('wsRename'), fn: () => spaceName(anchor, { space: w.space }) } : { label: t('wsSave'), fn: () => spaceName(anchor, { win: w }) },
+    ...(w.space ? [{ label: t('wsRemove'), fn: () => dropSpace(w.space) }] : []),
     null,
     { label: t('wmDelete'), danger: true, sure: tn('wmDeleteSure', tabs.length), fn: async () => { await chrome.windows.remove(w.id); if (!state.done) setTimeout(() => reload(), 600); } },
   ]);
 }
+// ---- Workspaces (1.3.9; lib/spaces.js). Under the open windows: each workspace, open or not. A click opens it (its window
+// if open, else brought back asleep, like a closed window); ⋯ renames, copies its links or removes it (the window stays).
+function spaceRows() {
+  const out = [h('div', 'whead', t('wsHead'))];
+  for (const s of state.spaces) {
+    const live = s.b === state.boot && state.windows.some((w) => w.id === s.wid);
+    const row = h('div', 'winrow wsrow' + (live ? ' live' : ''));
+    row.dataset.id = s.id;
+    const b = h('button', 'cwin wsbtn');
+    b.type = 'button';
+    const ico = h('span', 'wico');
+    const img = h('img'); img.src = favicon((s.tabs[s.active] || s.tabs[0]).u); img.alt = ''; ico.append(img);
+    const txt = h('span', 'cwtx');
+    txt.append(h('span', 'cwname', s.name), h('span', 'meta', live ? t('wsOpenMeta', tn('tabs', s.tabs.length)) : tn('tabs', s.tabs.length)));
+    b.append(ico, txt);
+    if (!live) { const go = h('span', 'cwgo'); go.innerHTML = ICON.restore; b.append(go); }
+    b.title = live ? t('wsGoTip', s.name) : t('wsOpenTip', s.name, tn('tabs', s.tabs.length));
+    b.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) openSpaceRow(s); });
+    row.append(b, panelBtn('more wmore', 'more', t('wsMenu'), (ev) => spaceMenu(s, ev.currentTarget)));
+    out.push(row);
+  }
+  return out;
+}
+async function openSpaceRow(s) { // its window if open (the worker focuses it), else brought back
+  asking = true; // the window opening must not count as the user leaving Tabatha
+  const r = await chrome.runtime.sendMessage({ type: MSG.SPACE_OPEN, id: s.id }).catch(() => null);
+  setTimeout(() => { asking = false; }, 600);
+  if (!r || !r.ok) return toast(t('rsFailed'), true);
+  if (r.focused) return finish('switch');
+  toast(t('wsOpened', s.name));
+  if (!state.done) setTimeout(() => reload(), 700);
+}
+function spaceMenu(s, anchor) {
+  const tabs = s.tabs.map((x) => ({ url: x.u, title: x.ti }));
+  menu(anchor, [
+    { label: t('wsOpen'), fn: () => openSpaceRow(s) },
+    { label: t('wsRename'), fn: () => spaceName(anchor, { space: s }) },
+    { label: t('actCopy'), fn: () => copyLinks(tabs, 'plain') },
+    { label: t('actCopyMd'), fn: () => copyLinks(tabs, 'md') },
+    null,
+    { label: t('wsRemove'), danger: true, fn: () => dropSpace(s) },
+  ]);
+}
+async function dropSpace(s) {
+  await removeSpace(s.id).catch(() => {});
+  toast(t('wsRemoved', s.name));
+  reload();
+}
+// The name card: save window `win` as a workspace, or rename `space`. Free with SPACES_FREE workspaces: the card says
+// so, with the way to Pro, instead of a name field.
+async function spaceName(anchor, { win = null, space = null }) {
+  document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
+  const pop = h('form', 'pop wspop');
+  pop.addEventListener('click', (e) => e.stopPropagation());
+  pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); pop.remove(); el.search.focus(); } });
+  const place = () => {
+    el.app.append(pop);
+    const r = anchor.getBoundingClientRect();
+    pop.style.left = Math.max(12, Math.min(window.innerWidth - 302, r.left)) + 'px';
+    const ph = pop.offsetHeight;
+    pop.style.top = (r.bottom + 6 + ph > window.innerHeight - 8 ? Math.max(8, r.top - ph - 8) : r.bottom + 6) + 'px';
+  };
+  const max = (await limits().catch(() => LIMITS_FREE)).spaces || SPACES_FREE;
+  if (win && state.spaces.length >= max) {
+    const row = h('div', 'row');
+    row.append(h('span', 'grow'), button(t('nudgeOk'), 'quiet small', () => pop.remove()));
+    const line = h('div', 'pickpro');
+    line.append(proTag(), proLink(t('wsProLink'), () => goPro('workspaces')));
+    pop.append(h('label', '', t('wsFull', max)), line, row);
+    return place();
+  }
+  const name = h('input');
+  name.value = space ? space.name : win && win.named ? win.label : '';
+  name.placeholder = t('wsNamePh');
+  name.maxLength = 40;
+  name.setAttribute('aria-label', t('wsName'));
+  const row = h('div', 'row');
+  const ok = h('button', 'btn primary small', t(space ? 'save' : 'wsSaveBtn'));
+  ok.type = 'submit';
+  row.append(h('span', 'grow'), button(t('cancel'), 'quiet small', () => pop.remove()), ok);
+  pop.append(h('label', '', t(space ? 'wsName' : 'wsSaveTitle')), name, ...(space ? [] : [h('p', 'pfine', t('wsSaveNote'))]), row);
+  pop.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const n = name.value.trim() || (win ? win.label : '');
+    if (!n) return name.focus();
+    pop.remove();
+    if (space) { await renameSpace(space.id, n).catch(() => {}); return reload(); }
+    const wt = state.tabs.filter((x) => x.windowId === win.id && /^(https?|file|ftp):/.test(urlOf(x)));
+    if (!wt.length) return toast(t('wsEmpty'), true);
+    const rec = { wid: win.id, b: state.boot || 1, t: Date.now(), k: 1, tabs: wt.map((x) => ({ u: urlOf(x), ti: (x.title || '').slice(0, 200), ...(x.pinned ? { pin: 1 } : {}) })), active: Math.max(0, wt.findIndex((x) => x.active)) };
+    const r = await addSpace(rec, n, max).catch(() => null);
+    if (!r || r.full) return toast(t('wsFull', max), true);
+    toast(t('wsSaved', n));
+    reload();
+  });
+  place();
+  setTimeout(() => { name.focus(); name.select(); }, 0);
+}
+
 // A small card with just a name. Empty = back to "Window N". The name lasts until Chrome quits.
 function renameWindow(w, anchor) {
   document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
@@ -1218,6 +1332,55 @@ async function goToTab(tab) {
   } catch {}
   finish('switch');
 }
+// ---- The map of your tabs (1.3.9, Pro; lib/graph.js). Free: a small card says it is Pro (once a day with the link,
+// later the same day a quiet line), never a blurred copy.
+const MAP_MODES = ['site', 'window', 'group'];
+function mapKey(tab, mode) {
+  if (mode === 'window') { const w = state.windows.find((x) => x.id === tab.windowId); return ['w' + tab.windowId, w ? w.label : t('windowN', 1)]; }
+  if (mode === 'group') { const g = tab.groupId >= 0 && state.groupInfo.get(tab.groupId); return g ? ['g' + tab.groupId, g.title || t('unnamedGroup')] : ['u', t('ungrouped')]; }
+  const site = siteOf(urlOf(tab));
+  return ['s' + (site || '-'), site || t('otherSites')];
+}
+async function showMap() {
+  if (state.map) return;
+  if (!state.proOn) return mapPro();
+  document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
+  const counts = new Map();
+  for (const x of state.tabs) { const k = normalizeUrl(urlOf(x)); counts.set(k, (counts.get(k) || 0) + 1); }
+  const mode = MAP_MODES.includes(state.mapMode) ? state.mapMode : 'site';
+  state.map = openMap({
+    root: el.app, tabs: state.tabs, previews: state.previews, mode,
+    modes: [['site', t('mapBySite')], ['window', t('mapByWindow')], ['group', t('mapByGroup')]],
+    keyOf: mapKey, dupe: (x) => counts.get(normalizeUrl(urlOf(x))) > 1, asleep: (x) => !!x.discarded && state.slept.has(x.id),
+    secs: (x) => secsOf(x), dur, current: CTX.srcTab, favicon, t,
+    onPick: (tab) => { const m = state.map; state.map = null; if (m) m.close(); goToTab(tab); },
+    onClose: () => { if (state.map) state.mapMode = state.map.mode; state.map = null; $('map-btn').setAttribute('aria-pressed', 'false'); el.search.focus({ preventScroll: true }); },
+  });
+  $('map-btn').setAttribute('aria-pressed', 'true');
+}
+async function mapPro() {
+  const anchor = $('map-btn');
+  if (closeIfOpen(anchor)) return;
+  document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
+  const p = await getPromo().catch(() => null);
+  const call = !p || mentionAllowed(p, 'map');
+  if (call) updatePromo((x) => withMention(x, 'map')).catch(() => {});
+  const pop = h('div', 'pop mappro');
+  pop._anchor = anchor;
+  pop.append(h('b', '', t('mapTitle')), h('p', 'pfine', t('mapProText')));
+  const line = h('div', 'pickpro');
+  line.append(proTag(), ...(call ? [proLink(t('mapProLink'), () => goPro('map'))] : [h('span', '', t('mapProQuiet'))]));
+  pop.append(line);
+  pop.addEventListener('click', (e) => e.stopPropagation());
+  el.app.append(pop);
+  const r = anchor.getBoundingClientRect();
+  pop.style.left = Math.max(12, Math.min(window.innerWidth - 302, r.left - 120)) + 'px';
+  pop.style.top = (r.bottom + 8) + 'px';
+  const close = (e) => { if (!pop.contains(e.target) && !anchor.contains(e.target)) { pop.remove(); document.removeEventListener('mousedown', close, true); } };
+  setTimeout(() => document.addEventListener('mousedown', close, true), 0);
+}
+$('map-btn').addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) showMap(); });
+
 $('metrics-btn').addEventListener('click', (e) => {
   e.stopPropagation();
   if (!pointerAllowed()) return;
@@ -3838,6 +4001,10 @@ function trackAlt(e) { altDown = e.altKey && !e.ctrlKey; }
 function onKeyDown(e) {
   if (state.done) return;
   trackAlt(e);
+  if (state.map) { // the map has the keyboard (its own search box); Esc goes back to the switcher
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); state.map.close(); }
+    return;
+  }
   if (state.modal) return dialogKey(e);
   // Typing in any field other than the search box (a group name, a bookmark, Settings), or pressing a
   // button in the panel, a card or a menu: the key belongs to that field or button, not to the switcher.

@@ -33,7 +33,7 @@ const click = (f, sel) => f.evaluate((s) => document.querySelector(s).click(), s
   const wmore = (i) => f().locator('#wins .winrow').nth(i).locator('.wmore');
   await wmore(1).evaluate((b) => b.click()); await a.waitForTimeout(250);
   const mi = await items(f());
-  T.log('a window\'s menu: Rename · Select its tabs · Bookmark the window · Make a tab group · Delete window', JSON.stringify(mi) === JSON.stringify(['Rename', 'Select its tabs', 'Bookmark the window', 'Make a tab group', 'Delete window']), JSON.stringify(mi));
+  T.log('a window\'s menu: Rename · Select its tabs · Bookmark the window · Make a tab group · (1.3.9) Save as workspace · Delete window', JSON.stringify(mi) === JSON.stringify(['Rename', 'Select its tabs', 'Bookmark the window', 'Make a tab group', 'Save as workspace', 'Delete window']), JSON.stringify(mi));
 
   // rename
   await pickItem(f(), 'Rename'); await a.waitForTimeout(250);

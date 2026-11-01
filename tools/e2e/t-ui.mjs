@@ -28,7 +28,7 @@ await a.setViewportSize({ width: 1280, height: 800 }); await a.waitForTimeout(30
 await T.tap(a);
 
 // Closing a tab: its card animates out, and the view stays where it was.
-await f().evaluate(() => { document.getElementById('scroller').scrollTop = 600; });
+const before = await f().evaluate(() => { const sc = document.getElementById('scroller'); sc.scrollTop = 600; return sc.scrollTop; }); // (as far as the list goes, up to 600)
 await a.waitForTimeout(200);
 const victim = f().locator('#open-grid .card', { hasText: 'gamma' }).nth(8);
 const vid = await victim.getAttribute('id');
@@ -38,7 +38,7 @@ await a.waitForTimeout(60);
 T.log('a closing card animates out (fades and shrinks) first', await f().evaluate((id) => { const c = document.getElementById(id); return !!c && c.classList.contains('closing'); }, vid));
 await a.waitForTimeout(800);
 const st = await f().evaluate(() => document.getElementById('scroller').scrollTop);
-T.log('…and closing a tab doesn\'t jump back to the top', st > 300, String(st));
+T.log('…and closing a tab doesn\'t jump back to the top', before > 100 && st >= before - 160, `${before} -> ${st}`);
 
 // Ticking a tab: the actions bar shows right under the toolbar, and the cards start below it.
 await f().evaluate(() => { document.getElementById('scroller').scrollTop = 0; });

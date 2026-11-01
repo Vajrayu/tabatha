@@ -1898,6 +1898,111 @@
  "ptLabel": {
   "message": "Найдено на странице"
  },
+ "wsHead": {
+  "message": "Рабочие пространства"
+ },
+ "wsSave": {
+  "message": "Сохранить как пространство"
+ },
+ "wsSaveTitle": {
+  "message": "Сохранить это окно как рабочее пространство"
+ },
+ "wsSaveBtn": {
+  "message": "Сохранить"
+ },
+ "wsSaveNote": {
+  "message": "Пока окно открыто, пространство следует за ним. Закроете окно — пространство останется здесь, и его можно открыть снова."
+ },
+ "wsName": {
+  "message": "Название пространства"
+ },
+ "wsNamePh": {
+  "message": "например, Учёба, Поездка, Работа"
+ },
+ "wsRename": {
+  "message": "Переименовать пространство"
+ },
+ "wsRemove": {
+  "message": "Убрать пространство (окно останется)"
+ },
+ "wsOpen": {
+  "message": "Открыть пространство"
+ },
+ "wsMenu": {
+  "message": "Действия с пространством"
+ },
+ "wsOpenMeta": {
+  "message": "$1 · открыто"
+ },
+ "wsGoTip": {
+  "message": "Перейти к «$1»"
+ },
+ "wsOpenTip": {
+  "message": "Открыть «$1» ($2, спящими)"
+ },
+ "wsSaved": {
+  "message": "Сохранено как «$1»."
+ },
+ "wsRemoved": {
+  "message": "«$1» больше не пространство."
+ },
+ "wsOpened": {
+  "message": "«$1» снова открыто."
+ },
+ "wsEmpty": {
+  "message": "В этом окне нет страниц, которые можно сохранить."
+ },
+ "wsFull": {
+  "message": "В бесплатной версии — $1 пространства."
+ },
+ "wsProLink": {
+  "message": "Сколько угодно с Pro →"
+ },
+ "mapTitle": {
+  "message": "Карта вкладок"
+ },
+ "mapFind": {
+  "message": "Подсветить…"
+ },
+ "mapClose": {
+  "message": "Назад к списку (Esc)"
+ },
+ "mapBySite": {
+  "message": "Сайты"
+ },
+ "mapByWindow": {
+  "message": "Окна"
+ },
+ "mapByGroup": {
+  "message": "Группы"
+ },
+ "mapStats": {
+  "message": "Вкладок: $1 · центров: $2 · дубликатов: $3"
+ },
+ "mapHubTip": {
+  "message": "Вкладок: $1"
+ },
+ "mapLegCur": {
+  "message": "Вы здесь"
+ },
+ "mapLegDupe": {
+  "message": "Дубликат"
+ },
+ "mapLegSleep": {
+  "message": "Спит"
+ },
+ "mapLegOpener": {
+  "message": "Открыта из"
+ },
+ "mapProText": {
+  "message": "Все вкладки — живой картой: по сайтам, окнам или группам, со следами того, какая вкладка открыла какую. Нажмите на точку, чтобы перейти."
+ },
+ "mapProLink": {
+  "message": "Карта — в Pro →"
+ },
+ "mapProQuiet": {
+  "message": "Входит в Pro."
+ },
  "pcName": {
   "message": "Tabatha Pro"
  },
