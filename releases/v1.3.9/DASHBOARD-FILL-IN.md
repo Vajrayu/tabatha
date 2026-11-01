@@ -14,8 +14,9 @@ A feature update on top of the 1.3.8 in the store: search inside pages (off unti
 - The manifest's security policy changes `connect-src 'none'` → `connect-src https://yypdvmcjwxekodsyfokx.supabase.co/functions/v1/usage` (one address, for the opt-in usage counts).
 
 ## 2. Store listing tab
-- Descriptions: the "Nothing ever leaves your computer" line must change wherever it appears (see `store-listing.md` once updated: "Nothing leaves your computer unless you choose to share usage counts"). Add the new features (search inside pages, workspaces, the map).
-- Screenshots: add the map and workspaces when ready (Claude can shoot them with `tools/screenshots/run.sh`).
+- **English description: replace it all** with the "Description (English)" block in `store-listing.md` (rewritten value-first on 1 Nov; the old one is quoted in its history). The summary comes from the package (`extDesc`, changed: "Alt+Tab for Chrome tabs with live previews: find any tab in a second, reopen what you closed, see how you got there. Private.").
+- Russian and Spanish descriptions: keep the current ones until the English is approved and translated (the privacy line in them already says "unless you choose to share usage counts").
+- Screenshots: add the map (trails as a graph), the bento insights and search inside pages (Claude can shoot them with `tools/screenshots/run.sh` once you OK the look).
 
 ## 3. Privacy tab
 **Single purpose** (unchanged).

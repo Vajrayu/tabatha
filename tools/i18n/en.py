@@ -2,7 +2,7 @@ M = {
  "localeCode": "en",
  "extName": "Tabatha: Visual Tab Switcher with Live Previews",
  "extShortName": "Tabatha",
- "extDesc": "Alt+Tab for Chrome tabs: live previews, instant search and recently closed tabs. Free, private, nothing leaves your computer.",
+ "extDesc": "Alt+Tab for Chrome tabs with live previews: find any tab in a second, reopen what you closed, see how you got there. Private.",
  "cmdOpen": "Open Tabatha / move to next tab",
  "cmdReverse": "Open Tabatha / move to previous tab",
  "actionTitle": "Tabatha (Alt+Q)",

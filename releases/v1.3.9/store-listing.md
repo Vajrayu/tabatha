@@ -8,39 +8,8 @@ The source text for the listing. `DASHBOARD-FILL-IN.md` (this folder) says where
 
 Only what changed is listed; the old wording is quoted so nothing is lost. The full 1.3.2 listing is in `../v1.3.2/store-listing.md`.
 
-- **1 Nov (1.3.9), all three languages:** the "read and change" paragraph no longer says Tabatha never reads pages (search inside pages can, when turned on) and "nothing leaves your computer" became "nothing leaves your computer unless you choose to share usage counts"; PRIVATE BY DESIGN: the "blocked from making any network requests at all" sentence became one about the single opt-in address; FAQ "Does Tabatha send my tabs or screenshots anywhere?" answer updated; WHAT YOU GET: three new bullets after "Search the web" (search inside pages, workspaces, the map). Before: "It doesn't change your pages, it reads a page's text only if you turn on search inside pages, and nothing leaves your computer unless you choose to share usage counts." / "The extension can't reach the internet, with one exception you choose: if you say yes to "Help Tabatha improve", it sends counts of feature use (never pages, titles or addresses) once a week." / "Everything stays on your computer, and the extension is blocked from making network requests." (copied from `../v1.3.7/store-listing.md`).
+- **1 Nov (1.3.9, later), English rewritten value-first** (the owner, 1 Nov: grow paying users): leads with what people get (WHY PEOPLE KEEP IT), then HOW IT WORKS, FREE and PRO side by side, PRIVACY IN PLAIN WORDS (the old WHY IT ASKS FOR ACCESS said Tabatha "never reads or changes what's on the page", no longer true with search inside pages), shortcuts on one line, four questions; open source is a closing line. Summary (extDesc, en) became "Alt+Tab for Chrome tabs with live previews: find any tab in a second, reopen what you closed, see how you got there. Private." (was: "Alt+Tab for Chrome tabs: live previews, instant search and recently closed tabs. Free, private, nothing leaves your computer."). **Russian and Spanish still carry the earlier text: translate once the English is approved.** The whole previous English description, as it was:
 
-- **25 Oct (later), all three languages:** "Bring back your windows" now says Free picks windows and tabs, two windows free, and lists the two latest closed windows (was: "Windows you close are listed on the left."); the Pro bullet says "bringing back every window you had (not just two)" (was: "choosing which windows and tabs to bring back").
-- **25 Oct (before submitting 1.3.7), all three languages:** WHAT YOU GET: "Recently closed" adds "Show more"; two new bullets after "Bring back your windows" (Filters with pinned tabs first; Your numbers, the chart icon); the Pro bullet lists what Pro adds now (history in search, more filters, choosing what to bring back, the numbers). PRIVATE BY DESIGN: a Chrome history line (optional, Pro). FAQ "Is there a paid version?" updated. "click a window chip" → "click a window in the list on the left" (the chips went in 1.3.3). Before: the Pro bullet ended "adds a longer memory: closed tabs and windows for 90 days, and earlier sessions."; the FAQ said "adds a longer memory for closed tabs and windows".
-
-**1.3.7** (22 Oct 2026, update). Name, summary: unchanged.
-- **Description, all three languages:** three new bullets in WHAT YOU GET, after "Recently closed" (the double tap, searching the web, bringing windows back after a restart); the "Free, with a small Buy Me a Coffee button" bullet became two (everything above stays free; an optional one-time Pro adds a longer memory; the coffee button); one new PRIVATE BY DESIGN bullet (open windows written down on the computer, a simple count of tabs and time per site for 8 weeks, never uploaded); "No accounts" became "No account needed (Pro uses one on the website)" and "the Pro waitlist" became "Pro" in the list of buttons; the FAQ answer "Is there a paid version?" now says what Pro is. The website address is viewtabatha.com. Before:
-  - en: `• Free, with a small Buy Me a Coffee button in the corner if you want to say thanks.` / `- Is there a paid version? No. Tabatha is free. A Pro version with extras for heavy tab users is being considered: the button in the corner adds you to the waitlist.` / `• No accounts, no analytics, no tracking, no ads. … Its buttons (Help, Feedback, the Pro waitlist, Buy Me a Coffee) …`
-  - ru and es: the same three lines of 1.3.5, see `../v1.3.5/store-listing.md`.
-- **Privacy tab:** new `search` (no install warning) justification, `storage` now also holds the window list and the 8-week counts, `tabs` is also used to write down the open windows. See `DASHBOARD-FILL-IN.md`.
-
-**1.3.5** (14 Oct 2026, update)
-- **Description, all three languages:** two new lines after the opening paragraph, before HOW IT WORKS / КАК ЭТО РАБОТАЕТ / CÓMO FUNCIONA. Nothing was removed or reworded (the longer "WHY IT ASKS FOR ACCESS TO ALL SITES" section further down stays). Before, the opening paragraph was followed directly by the HOW IT WORKS heading.
-  - en: `Previews appear as you visit your tabs, or capture them all with one click.`
-  - ru: `Превью появляются, когда вы открываете вкладки, или сделайте их все одним кликом.`
-  - es: `Las vistas previas aparecen a medida que visitas tus pestañas, o captúralas todas con un clic.`
-  - Why every site (added 14 Oct, after a new user's install showed Chrome's "Read and change all your data on all websites" and "Proceed with caution" warnings), en: `Chrome will say Tabatha can "read and change all your data on all websites". It needs that to take a small screenshot of each tab for its preview and to show the switcher on top of the page. It doesn't change your pages, it reads a page's text only if you turn on search inside pages, and nothing leaves your computer unless you choose to share usage counts.`
-  - ru: `Chrome сообщит, что Tabatha может «читать и изменять все ваши данные на всех сайтах». Это нужно, чтобы делать небольшой снимок каждой вкладки для превью и показывать переключатель поверх страницы. Tabatha не меняет ваши страницы, читает текст страницы, только если вы включите поиск по страницам, и ничего не покидает ваш компьютер, если вы сами не решите делиться счётчиками использования.`
-  - es: `Chrome dirá que Tabatha puede «leer y cambiar todos tus datos en todos los sitios web». Lo necesita para hacer una pequeña captura de cada pestaña para su vista previa y para mostrar el cambiador encima de la página. No cambia tus páginas, lee el texto de una página solo si activas la búsqueda dentro de páginas, y nada sale de tu ordenador salvo que decidas compartir cifras de uso.`
-- Name, summary, Privacy tab, test instructions: unchanged.
-
-**1.3.4** (13 Oct 2026, update): no listing change.
-
-**1.3.3** (11 Oct 2026, update)
-- **Languages:** the extension now has Russian and Spanish (`_locales/ru`, `_locales/es`). The store then shows a language picker for the listing: the Russian and Spanish descriptions below go there. The name and summary come from each language's `messages.json`:
-  - ru name: `Tabatha: переключатель вкладок с живыми превью` (46/75); summary (119/132): `Alt+Tab для вкладок Chrome: живые превью, мгновенный поиск и закрытые вкладки. Бесплатно, приватно, всё остаётся у вас.`
-  - es name: `Tabatha: cambiador visual de pestañas con vistas previas` (56/75); summary (132/132): `Alt+Tab para pestañas de Chrome: vistas previas, búsqueda al instante y pestañas cerradas. Gratis, privado, todo queda en tu equipo.`
-  - English name and summary unchanged.
-- **Description (English):** new bullets under WHAT YOU GET for sort and stars (the 8 Oct toolbar), quick actions, duplicates, the side panel with saved groups and bookmarks, the tab count on the icon, the languages. The tab-groups bullet changed: was *"Close a group, or its whole window, and Tabatha keeps it under "Saved tab groups" until you remove it; Enter brings it back as a real tab group. Turn it on from the footer: Chrome then asks for one extra permission."*, now says the saved groups are in the side panel and the switch is in the toolbar. The "Capture all previews" bullet now says it is in the toolbar (was: footer) and mentions per-card capture. PRIVATE BY DESIGN: new lines on bookmarks and on the waitlist/survey/uninstall pages. QUESTIONS: new answers about bookmarks and Pro. KEYBOARD SHORTCUTS: Alt+S (star), Alt+P (capture one), Ctrl/Cmd+click (select).
-- **Privacy tab:** `storage` justification rewritten (stars, layout, nudge counters); new `bookmarks` (optional) justification; `tabs` justification adds the quick actions; `scripting` adds the "use Alt+Q" note. Data usage: consider ticking **User activity** as well (see the fill-in sheet).
-- **Test instructions:** rewritten for sort, stars, quick actions and the panel.
-
-## Description (English)
 ```
 Too many tabs? Tabatha is a visual tab switcher for Chrome. Press Alt+Q to see live previews of every open tab, search across all your windows and reopen the tabs you just closed. It's Alt+Tab for your browser tabs, and a simple tab manager that never sends your tabs anywhere.
 
@@ -121,6 +90,94 @@ QUESTIONS
 - Does it work on a Mac? Yes. Alt is the Option key.
 
 Open source: https://github.com/Vajrayu/tabatha
+```
+
+- **1 Nov (1.3.9), all three languages:** the "read and change" paragraph no longer says Tabatha never reads pages (search inside pages can, when turned on) and "nothing leaves your computer" became "nothing leaves your computer unless you choose to share usage counts"; PRIVATE BY DESIGN: the "blocked from making any network requests at all" sentence became one about the single opt-in address; FAQ "Does Tabatha send my tabs or screenshots anywhere?" answer updated; WHAT YOU GET: three new bullets after "Search the web" (search inside pages, workspaces, the map). Before: "It doesn't change your pages, it reads a page's text only if you turn on search inside pages, and nothing leaves your computer unless you choose to share usage counts." / "The extension can't reach the internet, with one exception you choose: if you say yes to "Help Tabatha improve", it sends counts of feature use (never pages, titles or addresses) once a week." / "Everything stays on your computer, and the extension is blocked from making network requests." (copied from `../v1.3.7/store-listing.md`).
+
+- **25 Oct (later), all three languages:** "Bring back your windows" now says Free picks windows and tabs, two windows free, and lists the two latest closed windows (was: "Windows you close are listed on the left."); the Pro bullet says "bringing back every window you had (not just two)" (was: "choosing which windows and tabs to bring back").
+- **25 Oct (before submitting 1.3.7), all three languages:** WHAT YOU GET: "Recently closed" adds "Show more"; two new bullets after "Bring back your windows" (Filters with pinned tabs first; Your numbers, the chart icon); the Pro bullet lists what Pro adds now (history in search, more filters, choosing what to bring back, the numbers). PRIVATE BY DESIGN: a Chrome history line (optional, Pro). FAQ "Is there a paid version?" updated. "click a window chip" → "click a window in the list on the left" (the chips went in 1.3.3). Before: the Pro bullet ended "adds a longer memory: closed tabs and windows for 90 days, and earlier sessions."; the FAQ said "adds a longer memory for closed tabs and windows".
+
+**1.3.7** (22 Oct 2026, update). Name, summary: unchanged.
+- **Description, all three languages:** three new bullets in WHAT YOU GET, after "Recently closed" (the double tap, searching the web, bringing windows back after a restart); the "Free, with a small Buy Me a Coffee button" bullet became two (everything above stays free; an optional one-time Pro adds a longer memory; the coffee button); one new PRIVATE BY DESIGN bullet (open windows written down on the computer, a simple count of tabs and time per site for 8 weeks, never uploaded); "No accounts" became "No account needed (Pro uses one on the website)" and "the Pro waitlist" became "Pro" in the list of buttons; the FAQ answer "Is there a paid version?" now says what Pro is. The website address is viewtabatha.com. Before:
+  - en: `• Free, with a small Buy Me a Coffee button in the corner if you want to say thanks.` / `- Is there a paid version? No. Tabatha is free. A Pro version with extras for heavy tab users is being considered: the button in the corner adds you to the waitlist.` / `• No accounts, no analytics, no tracking, no ads. … Its buttons (Help, Feedback, the Pro waitlist, Buy Me a Coffee) …`
+  - ru and es: the same three lines of 1.3.5, see `../v1.3.5/store-listing.md`.
+- **Privacy tab:** new `search` (no install warning) justification, `storage` now also holds the window list and the 8-week counts, `tabs` is also used to write down the open windows. See `DASHBOARD-FILL-IN.md`.
+
+**1.3.5** (14 Oct 2026, update)
+- **Description, all three languages:** two new lines after the opening paragraph, before HOW IT WORKS / КАК ЭТО РАБОТАЕТ / CÓMO FUNCIONA. Nothing was removed or reworded (the longer "WHY IT ASKS FOR ACCESS TO ALL SITES" section further down stays). Before, the opening paragraph was followed directly by the HOW IT WORKS heading.
+  - en: `Previews appear as you visit your tabs, or capture them all with one click.`
+  - ru: `Превью появляются, когда вы открываете вкладки, или сделайте их все одним кликом.`
+  - es: `Las vistas previas aparecen a medida que visitas tus pestañas, o captúralas todas con un clic.`
+  - Why every site (added 14 Oct, after a new user's install showed Chrome's "Read and change all your data on all websites" and "Proceed with caution" warnings), en: `Chrome will say Tabatha can "read and change all your data on all websites". It needs that to take a small screenshot of each tab for its preview and to show the switcher on top of the page. It doesn't change your pages, it reads a page's text only if you turn on search inside pages, and nothing leaves your computer unless you choose to share usage counts.`
+  - ru: `Chrome сообщит, что Tabatha может «читать и изменять все ваши данные на всех сайтах». Это нужно, чтобы делать небольшой снимок каждой вкладки для превью и показывать переключатель поверх страницы. Tabatha не меняет ваши страницы, читает текст страницы, только если вы включите поиск по страницам, и ничего не покидает ваш компьютер, если вы сами не решите делиться счётчиками использования.`
+  - es: `Chrome dirá que Tabatha puede «leer y cambiar todos tus datos en todos los sitios web». Lo necesita para hacer una pequeña captura de cada pestaña para su vista previa y para mostrar el cambiador encima de la página. No cambia tus páginas, lee el texto de una página solo si activas la búsqueda dentro de páginas, y nada sale de tu ordenador salvo que decidas compartir cifras de uso.`
+- Name, summary, Privacy tab, test instructions: unchanged.
+
+**1.3.4** (13 Oct 2026, update): no listing change.
+
+**1.3.3** (11 Oct 2026, update)
+- **Languages:** the extension now has Russian and Spanish (`_locales/ru`, `_locales/es`). The store then shows a language picker for the listing: the Russian and Spanish descriptions below go there. The name and summary come from each language's `messages.json`:
+  - ru name: `Tabatha: переключатель вкладок с живыми превью` (46/75); summary (119/132): `Alt+Tab для вкладок Chrome: живые превью, мгновенный поиск и закрытые вкладки. Бесплатно, приватно, всё остаётся у вас.`
+  - es name: `Tabatha: cambiador visual de pestañas con vistas previas` (56/75); summary (132/132): `Alt+Tab para pestañas de Chrome: vistas previas, búsqueda al instante y pestañas cerradas. Gratis, privado, todo queda en tu equipo.`
+  - English name and summary unchanged.
+- **Description (English):** new bullets under WHAT YOU GET for sort and stars (the 8 Oct toolbar), quick actions, duplicates, the side panel with saved groups and bookmarks, the tab count on the icon, the languages. The tab-groups bullet changed: was *"Close a group, or its whole window, and Tabatha keeps it under "Saved tab groups" until you remove it; Enter brings it back as a real tab group. Turn it on from the footer: Chrome then asks for one extra permission."*, now says the saved groups are in the side panel and the switch is in the toolbar. The "Capture all previews" bullet now says it is in the toolbar (was: footer) and mentions per-card capture. PRIVATE BY DESIGN: new lines on bookmarks and on the waitlist/survey/uninstall pages. QUESTIONS: new answers about bookmarks and Pro. KEYBOARD SHORTCUTS: Alt+S (star), Alt+P (capture one), Ctrl/Cmd+click (select).
+- **Privacy tab:** `storage` justification rewritten (stars, layout, nudge counters); new `bookmarks` (optional) justification; `tabs` justification adds the quick actions; `scripting` adds the "use Alt+Q" note. Data usage: consider ticking **User activity** as well (see the fill-in sheet).
+- **Test instructions:** rewritten for sort, stars, quick actions and the panel.
+
+## Description (English)
+```
+Too many tabs? See them all, find any one in a second, and get back to where you were.
+
+Tabatha is a visual tab switcher for Chrome. Press Alt+Q (Option+Q on a Mac) and every open tab appears as a live preview, across all your windows. Type a few letters to find one, press Enter to go there. It's Alt+Tab for your browser, and the tab manager for people who keep a lot of tabs open.
+
+WHY PEOPLE KEEP IT
+• Find any tab in a second: by its title, its address, or (if you turn it on) the words on the page. Forgot what it was called? Search inside pages finds "that article about ferries" by what it said.
+• Never lose a tab you closed: tabs and whole windows you closed come back with a click, with a picture of what they looked like. Chrome restarted without your windows? Tabatha offers them back.
+• Clean up hundreds of tabs in a minute: close duplicates in one click, see the tabs you haven't touched in a week, act on everything a search finds (close, bookmark, group, move, sleep).
+• Keep projects apart: save a window as a workspace. It keeps up as you work, and comes back whole when you need it.
+• See how you got there (Pro): trails show the pages you clicked through and the tabs they opened, as a map of preview cards, so a rabbit hole is one click to retrace or one click to close.
+• Private by design: your tabs, previews and history stay on your computer. No account needed, no ads, no tracking.
+
+HOW IT WORKS
+• Tap Alt+Q and Tabatha stays open: arrow keys or the mouse to move, type to search, Enter to open, Esc to close.
+• Prefer Alt+Tab style? Hold Alt and tap Q to step through your tabs, most recently used first, then let go.
+• Tap Alt+Q twice, fast, to jump straight back to the tab you were just on.
+• Nothing matches? Shift+Enter searches the web with your own search engine.
+
+FREE
+• Live previews of every tab, in every window, sorted by most recently used (or newest, oldest, A–Z, time spent), grouped by tab group or site.
+• Search open tabs and tabs closed in the last 7 days; search inside pages 3 times a day.
+• Recently closed tabs and your two latest closed windows, with previews; bring back the windows Chrome forgot (two at a time).
+• Close duplicates, bulk actions, stars, filters, your Chrome tab groups and bookmarks in a side panel.
+• 3 workspaces, and window names until Chrome quits.
+• Your numbers: tabs open, opened today, and how many windows.
+• Every note Tabatha shows can be switched off in Settings; Settings → Sites keeps any site out entirely.
+
+PRO (one-time purchase, from the website)
+• The map of your tabs, with trails: how you got to every page, as a graph or a list of preview cards; your windows and groups side by side, drag a tab to move it.
+• Search inside pages without a limit, and your Chrome history in search if you want it.
+• A long memory: closed tabs and windows for 90 days, earlier sessions, every window you had after a restart.
+• Unlimited workspaces, and window names that survive a restart.
+• Insights: time per site over a day, a week or a month, your top sites, the oldest tab you still have open, forgotten tabs, and a playful clutter score. All counted on your computer.
+Everything that is free stays free.
+
+PRIVACY, IN PLAIN WORDS
+• Chrome will say Tabatha can "read and change all your data on all websites". That's Chrome's wording for the two things Tabatha needs: a small picture of the tab on screen (for its preview) and Alt+Q on every page. It never changes your pages. It reads a page's text only if you turn on search inside pages, and never on banking, email, payment or sign-in sites.
+• Previews, closed tabs, windows, workspaces, trails and page text are kept on your computer only, and deleted when you uninstall Tabatha.
+• Nothing leaves your computer. The one exception is your choice: if you say yes to "Help Tabatha improve", it sends counts of feature use once a week (never addresses, titles, sites or text).
+• Tabatha doesn't run in Incognito windows.
+
+KEYBOARD SHORTCUTS
+Alt+Q: open Tabatha / next tab · Alt+Shift+Q: previous tab · Alt+W: one window · Alt+S: star · Alt+P: capture a preview · Enter: open · Delete (Mac: Cmd+Backspace): close · Ctrl/Cmd+click: select · Shift+Enter: search the web · Esc: clear or close. Change the shortcut at chrome://extensions/shortcuts.
+
+QUESTIONS
+- Why does a tab have no preview? Chrome only lets extensions picture the tab on screen, so a tab gets its preview the first time you look at it. "Capture all" in the toolbar does the rest in a few seconds.
+- Alt+Q does nothing? Another extension may have it. Open chrome://extensions/shortcuts and set it for Tabatha; Tabatha's Settings tells you when it isn't set.
+- Is Pro a subscription? No. Pro is a one-time purchase.
+- Does it work on Windows and Mac? Yes. On a Mac, Alt is the Option key.
+
+Help, the manual and a feedback form: https://viewtabatha.com
+The code is public: https://github.com/Vajrayu/tabatha
 ```
 
 ## Description (Russian, draft: needs a native speaker's check)
