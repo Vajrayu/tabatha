@@ -42,6 +42,7 @@ M = {
  "mxM": "$1 min",
  "mxS": "menos de un minuto",
  "mxkTabs": "Pestañas abiertas",
+ "mxkTimeOnline": "Tiempo en línea", "mxkTidy": "Ordenar", "mxAllSites": "Los $1 sitios →", "mxFewer": "Menos sitios", "clDupes_one": "$1 duplicada", "clDupes_other": "$1 duplicadas", "clStale_one": "$1 olvidada", "clStale_other": "$1 olvidadas", "clUngrouped_one": "$1 sin grupo", "clUngrouped_other": "$1 sin grupo",
  "mxkToday": "En línea hoy",
  "mxkWeek": "Abiertas esta semana",
  "mxkStale": "Pestañas olvidadas",

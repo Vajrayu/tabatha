@@ -179,6 +179,54 @@
  "mxkTabs": {
   "message": "Открыто вкладок"
  },
+ "mxkTimeOnline": {
+  "message": "Время в сети"
+ },
+ "mxkTidy": {
+  "message": "Навести порядок"
+ },
+ "mxAllSites": {
+  "message": "Все сайты ($1) →"
+ },
+ "mxFewer": {
+  "message": "Меньше сайтов"
+ },
+ "clDupes_one": {
+  "message": "$1 дубликат"
+ },
+ "clDupes_few": {
+  "message": "$1 дубликата"
+ },
+ "clDupes_many": {
+  "message": "$1 дубликатов"
+ },
+ "clDupes_other": {
+  "message": "$1 дубликата"
+ },
+ "clStale_one": {
+  "message": "$1 забыта"
+ },
+ "clStale_few": {
+  "message": "$1 забыты"
+ },
+ "clStale_many": {
+  "message": "$1 забыто"
+ },
+ "clStale_other": {
+  "message": "$1 забыто"
+ },
+ "clUngrouped_one": {
+  "message": "$1 без группы"
+ },
+ "clUngrouped_few": {
+  "message": "$1 без группы"
+ },
+ "clUngrouped_many": {
+  "message": "$1 без группы"
+ },
+ "clUngrouped_other": {
+  "message": "$1 без группы"
+ },
  "mxkToday": {
   "message": "В интернете сегодня"
  },

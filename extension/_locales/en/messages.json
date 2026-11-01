@@ -167,6 +167,36 @@
  "mxkTabs": {
   "message": "Tabs open"
  },
+ "mxkTimeOnline": {
+  "message": "Time online"
+ },
+ "mxkTidy": {
+  "message": "Tidy up"
+ },
+ "mxAllSites": {
+  "message": "All $1 sites →"
+ },
+ "mxFewer": {
+  "message": "Fewer sites"
+ },
+ "clDupes_one": {
+  "message": "$1 duplicate"
+ },
+ "clDupes_other": {
+  "message": "$1 duplicates"
+ },
+ "clStale_one": {
+  "message": "$1 forgotten"
+ },
+ "clStale_other": {
+  "message": "$1 forgotten"
+ },
+ "clUngrouped_one": {
+  "message": "$1 ungrouped"
+ },
+ "clUngrouped_other": {
+  "message": "$1 ungrouped"
+ },
  "mxkToday": {
   "message": "Time online today"
  },

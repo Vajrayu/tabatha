@@ -167,6 +167,36 @@
  "mxkTabs": {
   "message": "Pestañas abiertas"
  },
+ "mxkTimeOnline": {
+  "message": "Tiempo en línea"
+ },
+ "mxkTidy": {
+  "message": "Ordenar"
+ },
+ "mxAllSites": {
+  "message": "Los $1 sitios →"
+ },
+ "mxFewer": {
+  "message": "Menos sitios"
+ },
+ "clDupes_one": {
+  "message": "$1 duplicada"
+ },
+ "clDupes_other": {
+  "message": "$1 duplicadas"
+ },
+ "clStale_one": {
+  "message": "$1 olvidada"
+ },
+ "clStale_other": {
+  "message": "$1 olvidadas"
+ },
+ "clUngrouped_one": {
+  "message": "$1 sin grupo"
+ },
+ "clUngrouped_other": {
+  "message": "$1 sin grupo"
+ },
  "mxkToday": {
   "message": "En línea hoy"
  },

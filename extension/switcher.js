@@ -1268,13 +1268,9 @@ function mxRange() {
   }
   return box;
 }
-// The 10 sites with the most time over the range. A row shows that site's tabs (a search for it).
+// The top sites over the range (inside the time tile). A row shows that site's tabs (a search for it).
 function mxTop(rows) {
-  const card = h('div', 'mxcard mxtop');
-  const head = h('span', 'mxhd');
-  head.append(mxIcon('time'), h('span', 'mxk', t('mxkTop')));
-  card.append(head);
-  if (!rows.length) { card.append(h('span', 'mxsub', t('mxTopEmpty'))); return card; }
+  if (!rows.length) return h('span', 'mxsub', t('mxTopEmpty'));
   const max = rows[0][1] || 1;
   const list = h('ol', 'mxtl');
   for (const [host, n] of rows) {
@@ -1288,27 +1284,29 @@ function mxTop(rows) {
     b.addEventListener('click', (e) => { e.stopPropagation(); if (!pointerAllowed()) return; el.search.value = host; state.query = host; state.sel = 0; refresh({ keepKey: '-' }); toTop(); el.search.focus({ preventScroll: true }); });
     li.append(b); list.append(li);
   }
-  card.append(list);
-  return card;
+  return list;
 }
-// The clutter score: not a card but a meter across the strip (20 pixel blocks, lime to red), with a word and a line
-// saying what moves it. Just for fun; no sum is shown.
-function mxScore(cl) {
+// The clutter score as a tile: the number and word, a 20-block meter (lime to red), and what moves it as chips
+// (duplicates and forgotten tabs are a click away). Just for fun; no sum is shown.
+function mxScore(cl, { dupes = 0, stale = 0, ungrouped = 0 } = {}) {
   const word = cl.score <= 25 ? t('clTidy') : cl.score <= 50 ? t('clLived') : cl.score <= 75 ? t('clBusy') : t('clChaos');
-  const box = h('div', 'mxscore');
+  const box = h('div', 'mxcard mxscore');
   box.addEventListener('click', (e) => e.stopPropagation()); // (a click here is not a click outside Tabatha)
   box.setAttribute('role', 'meter');
   box.setAttribute('aria-valuemin', '0'); box.setAttribute('aria-valuemax', '100'); box.setAttribute('aria-valuenow', String(cl.score));
   box.setAttribute('aria-label', t('mxkClutter') + ': ' + cl.score + '/100, ' + word);
-  const left = h('div', 'mxsl');
+  const hd = h('span', 'mxhd'); hd.append(h('span', 'mxk', t('mxkClutter')));
   const num = h('b', 'mxsv', String(cl.score)); num.append(h('small', '', '/100'));
-  left.append(h('span', 'mxk', t('mxkClutter')), num, h('span', 'mxsw', word));
-  const right = h('div', 'mxsr');
+  const line = h('div', 'mxsline'); line.append(num, h('span', 'mxsw', word));
   const bar = h('div', 'mxbar');
   const on = Math.round(cl.score / 5);
-  for (let i = 0; i < 20; i++) { const b = h('i', i < on ? 'on z' + Math.floor(i / 5) : ''); bar.append(b); }
-  right.append(bar, h('span', 'mxsub', t('clWhat')));
-  box.append(left, right);
+  for (let i = 0; i < 20; i++) bar.append(h('i', i < on ? 'on z' + Math.floor(i / 5) : ''));
+  const chips = h('div', 'mxchips');
+  const chip = (text, fn) => { const c = h(fn ? 'button' : 'span', 'mxchip', text); if (fn) { c.type = 'button'; c.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) fn(); }); } chips.append(c); };
+  if (dupes) chip(tn('clDupes', dupes), () => dupesView(true));
+  if (stale) chip(tn('clStale', stale), () => setStale(true));
+  if (ungrouped) chip(tn('clUngrouped', ungrouped));
+  box.append(hd, line, bar, chips);
   return box;
 }
 const dayShort = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(uiLang(), { weekday: 'short', day: 'numeric', month: 'short' }); };
@@ -1325,48 +1323,33 @@ function renderMetrics() {
     call.append(head, h('p', '', t('mxProBody')), proLink(t('mxProLink'), () => goPro('metrics')));
     return box.replaceChildren(mxCard('tabs', t('mxkTabs'), String(n), winsLine), call);
   }
+  // 1.3.9: a bento. One block, two rows: time online is the big tile (range, a bar per day, the top sites, all sites on
+  // a click); beside it the clutter score with what moves it, tabs (today, this week, the record), the oldest open tab,
+  // and what to tidy up. Before: a dozen same-sized cards in three ragged rows.
   const now = Date.now();
   const today = dayKey(now), yesterday = dayKey(now - 86400e3);
   const st = state.stats || { since: 0, days: {}, rec: null };
   const stale = staleNow().length;
   const dupes = duplicates();
   const ungrouped = state.tabs.filter((x) => !(x.groupId >= 0)).length;
-  // The clutter score first, as a meter across the strip.
-  const out = [mxScore(clutter({ tabs: n, dupes: dupes.length, stale, ungrouped, windows: state.windows.length || 1 }))];
-  // Tabs open, and how that compares with the last count yesterday.
+  const asleep = state.tabs.filter((x) => x.discarded && state.slept.has(x.id)).length;
+  const out = [mxTime(now), mxScore(clutter({ tabs: n, dupes: dupes.length, stale, ungrouped, windows: state.windows.length || 1 }), { dupes: dupes.length, stale, ungrouped })];
+  // Tabs: open now (vs yesterday), opened/closed today and this week, the record.
   const y = st.days[yesterday];
   const grow = y ? (n > y.n ? t('mxGrowUp', n - y.n) : n < y.n ? t('mxGrowDown', y.n - n) : t('mxGrowSame')) : '';
-  out.push(mxCard('tabs', t('mxkTabs'), String(n), grow ? winsLine + ' · ' + grow : winsLine));
-  // Opened today, time online today, the week.
   const td = state.week[today] || { o: 0, c: 0, s: {} };
-  out.push(mxCard('opened', t('mxkDay'), String(td.o || 0), t('mxDaySub', td.c || 0), { waiting: !(td.o || td.c) ? t('mxWeekWait') : '' }));
-  // Time online over the chosen range (all sites together), and the top 10 sites (1.3.9: site totals, every tab counted).
-  const ranked = [...state.hostSecs].sort((x2, y2) => y2[1] - x2[1]);
-  const secs = ranked.reduce((x2, [, v]) => x2 + v, 0);
-  const perDay = state.trange !== 'today' && state.rangeDays > 1 ? ' · ' + t('mxPerDay', dur(Math.round(secs / state.rangeDays))) : '';
-  const kick = t(state.trange === 'today' ? 'mxkToday' : state.trange === '30' ? 'mxkTime30' : 'mxkTime7');
-  out.push(mxRange());
-  // The site with the most time: its own small box with the site's icon (1.3.9).
-  let top = '';
-  if (ranked[0]) {
-    top = h('span', 'mxsub mxtopsite');
-    const chip = h('span', 'mxsite');
-    const ic = h('img');
-    ic.alt = ''; ic.src = favicon('https://' + ranked[0][0] + '/');
-    chip.append(ic, h('b', '', ranked[0][0]), h('span', 'mxsd', dur(ranked[0][1])));
-    top.append(h('span', 'mxmost', t('mxMostOn')), chip);
-    if (perDay) top.append(h('span', 'mxpd', perDay.replace(/^ · /, '')));
-  }
-  out.push(mxCard('time', kick, dur(secs), top, { waiting: secs < 300 ? t('mxTodayWait') : '' }));
-  out.push(mxTop(ranked.slice(0, 10)));
   const since = dayKey(now - 6 * 86400e3);
-  const days = Object.keys(state.week).filter((d) => d >= since).sort();
-  let o = 0, c = 0;
-  for (const d of days) { o += state.week[d].o || 0; c += state.week[d].c || 0; }
-  const from = days.length && days[0] > since ? days[0] : '';
-  out.push(mxCard('week', t('mxkWeek'), String(o), from ? t('mxSince', c, dayShort(from)) : t('mxWeekSub', c), { waiting: o + c === 0 ? t('mxWeekWait') : '' }));
-  // The oldest open tab (as far as Tabatha has seen): a click goes to it. Short values ("5 h", "12 days", "12+ days")
-  // so they fit the card; the tooltip says when counting began.
+  let wo = 0, wc = 0;
+  for (const d of Object.keys(state.week)) if (d >= since) { wo += state.week[d].o || 0; wc += state.week[d].c || 0; }
+  const tabs = mxCard('tabs', t('mxkTabs'), String(n), grow ? winsLine + ' · ' + grow : winsLine);
+  const facts = h('ul', 'mxfacts');
+  const fact = (k, v) => { const li = h('li'); li.append(h('span', '', k), h('b', '', v)); facts.append(li); };
+  fact(t('mxkDay'), '+' + (td.o || 0) + ' / −' + (td.c || 0));
+  fact(t('mxkWeek'), '+' + wo + ' / −' + wc);
+  if (st.rec) fact(t('mxkRecord'), String(Math.max(st.rec.n, n)));
+  tabs.append(facts);
+  out.push(tabs);
+  // The oldest open tab (as far as Tabatha has seen): a click goes to it.
   let old = null;
   for (const x of state.tabs) { const at = state.seen[normalizeUrl(urlOf(x))]; if (at && (!old || at < old.at)) old = { tab: x, at }; }
   if (old) {
@@ -1376,17 +1359,56 @@ function renderMetrics() {
     const card = mxCard('oldest', t('mxkOldest'), v, (old.tab.title || hostOf(urlOf(old.tab))), { onClick: () => goToTab(old.tab), see: t('mxGoTo') });
     if (atLeast && st.since) card.title = t('mxAtLeastSub', new Date(st.since).toLocaleDateString(uiLang(), { day: 'numeric', month: 'short' }));
     out.push(card);
-  }
-  // The record (all time), and today's high.
-  if (st.rec) out.push(mxCard('record', t('mxkRecord'), String(Math.max(st.rec.n, n)), t('mxRecordSub', Math.max((st.days[today] || { p: 0 }).p, n), new Date(st.rec.t).toLocaleDateString(uiLang(), { day: 'numeric', month: 'short' }))));
-  // What needs a hand: forgotten tabs, duplicates (across how many sites), tabs outside any group; and the sleeping ones.
-  out.push(mxCard('stale', t('mxkStale'), String(stale), t('mxStaleSub'), { onClick: stale ? () => setStale(true) : null }));
+  } else out.push(mxCard('oldest', t('mxkOldest'), '–', t('mxWeekWait')));
+  // Tidy up: duplicates, forgotten and sleeping tabs, each a click away.
+  const tidy = h('div', 'mxcard mxtidy');
+  const th = h('span', 'mxhd'); th.append(mxIcon('dupes'), h('span', 'mxk', t('mxkTidy')));
+  tidy.append(th);
   const sites = new Set(dupes.map((x) => siteOf(urlOf(x)))).size;
-  out.push(mxCard('dupes', t('mxkDupes'), String(dupes.length), dupes.length ? tn('mxDupesSites', sites) : t('mxDupesSub2'), { onClick: dupes.length ? () => dupesView(true) : null }));
-  out.push(mxCard('ungrouped', t('mxkUngrouped'), String(ungrouped), t('mxUngroupedSub', n)));
-  const asleep = state.tabs.filter((x) => x.discarded && state.slept.has(x.id)).length;
-  out.push(mxCard('sleep', t('mxkSleep'), String(asleep), t('mxSleepSub')));
+  for (const [key, num, sub, fn] of [['mxkDupes', dupes.length, dupes.length ? tn('mxDupesSites', sites) : '', dupes.length ? () => dupesView(true) : null],
+    ['mxkStale', stale, t('mxStaleSub'), stale ? () => setStale(true) : null], ['mxkSleep', asleep, '', null]]) {
+    const b = h(fn ? 'button' : 'div', 'mxtrow' + (fn ? ' go' : ''));
+    if (fn) { b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) fn(); }); }
+    b.title = sub;
+    b.append(h('b', '', String(num)), h('span', '', t(key)));
+    if (fn) b.append(h('span', 'mxgo2', '→'));
+    tidy.append(b);
+  }
+  out.push(tidy);
   box.replaceChildren(...out);
+}
+// The big tile: time online over the range, a bar per day, the top 5 sites (all of them on a click).
+function mxTime(now) {
+  const ranked = [...state.hostSecs].sort((x2, y2) => y2[1] - x2[1]);
+  const secs = ranked.reduce((x2, [, v]) => x2 + v, 0);
+  const card = h('div', 'mxcard mxtime');
+  const head = h('div', 'mxth');
+  const hd = h('span', 'mxhd'); hd.append(mxIcon('time'), h('span', 'mxk', t('mxkTimeOnline')));
+  head.append(hd, mxRange());
+  card.append(head);
+  if (secs < 300) { card.append(h('b', 'mxv', t('mxGather')), h('span', 'mxsub', t('mxTodayWait'))); return card; }
+  const big = h('div', 'mxbig');
+  big.append(h('b', 'mxv', dur(secs)));
+  if (state.trange !== 'today' && state.rangeDays > 1) big.append(h('span', 'mxsub', t('mxPerDay', dur(Math.round(secs / state.rangeDays)))));
+  card.append(big);
+  // a bar per day (7 or 30; "today" shows the last 7 with today marked)
+  const nd = state.trange === '30' ? 30 : 7;
+  const days = [];
+  for (let i = nd - 1; i >= 0; i--) { const k = dayKey(now - i * 86400e3); const w = state.week[k]; days.push([k, w ? Object.values(w.s || {}).reduce((a, b) => a + b, 0) : 0]); }
+  const most = Math.max(60, ...days.map(([, v]) => v));
+  const bars = h('div', 'mxdays');
+  bars.style.setProperty('--n', String(nd));
+  for (const [k, v] of days) { const b = h('i', k === dayKey(now) ? 'now' : ''); b.style.setProperty('--h', Math.max(4, Math.round((v / most) * 100)) + '%'); b.title = dayShort(k) + ': ' + (v ? dur(v) : '0'); bars.append(b); }
+  card.append(bars);
+  const all = state.mxAll === true;
+  card.append(mxTop(ranked.slice(0, all ? 15 : 5)));
+  if (ranked.length > 5) {
+    const more = h('button', 'mxmore', all ? t('mxFewer') : t('mxAllSites', ranked.length));
+    more.type = 'button';
+    more.addEventListener('click', (e) => { e.stopPropagation(); if (!pointerAllowed()) return; state.mxAll = !all; renderMetrics(); });
+    card.append(more);
+  }
+  return card;
 }
 // Live: the worker counts opened and closed tabs in storage.session (weekPend) as they happen, so the open strip follows
 // (closing tabs from Tabatha moves "Opened today" and the week at once, not on the next open). Only the session area is
