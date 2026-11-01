@@ -1616,6 +1616,48 @@
  "setKeysWarn": {
   "message": "Without it, $1 works only on websites: not on new tabs or Chrome’s own pages. Click above to set it."
  },
+ "setPages": {
+  "message": "Search inside pages you visit"
+ },
+ "setPagesNote": {
+  "message": "Off: nothing is read. On: the text of pages you look at for a few seconds is kept on this computer only, never from banking, email, health, government or sign-in pages. Free: $1 searches inside pages a day."
+ },
+ "setPagesNotePro": {
+  "message": "Off: nothing is read. On: the text of pages you look at for a few seconds is kept on this computer only, never from banking, email, health, government or sign-in pages."
+ },
+ "ptKept_one": {
+  "message": "$1 page kept."
+ },
+ "ptKept_other": {
+  "message": "$1 pages kept."
+ },
+ "ptForget": {
+  "message": "Forget all page text"
+ },
+ "ptForgetSure": {
+  "message": "Click again to forget it all"
+ },
+ "ptForgotten": {
+  "message": "All page text is gone."
+ },
+ "ptOffLine": {
+  "message": "Nothing here. Tabatha can also search the words inside pages you visit."
+ },
+ "ptTurnOn": {
+  "message": "Turn it on →"
+ },
+ "ptOnToast": {
+  "message": "On. Pages you look at from now on can be found by their words."
+ },
+ "ptUsedLine": {
+  "message": "You’ve used today’s $1 searches inside pages."
+ },
+ "ptUsedLink": {
+  "message": "Search inside pages without a limit →"
+ },
+ "ptLabel": {
+  "message": "Found inside the page"
+ },
  "pcName": {
   "message": "Tabatha Pro"
  },

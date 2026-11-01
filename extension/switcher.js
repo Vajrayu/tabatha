@@ -34,6 +34,7 @@ import { staleTabs } from './lib/filters.js';
 import { proTag, proLink, priceTag, peekIcon, upgradeBtn, freeNote } from './lib/promo.js';
 import { mentionAllowed, withMention, withPeek, peekDue, stepDue, withStepShown, withQuiet, isQuiet, dayKey } from './lib/promo-rules.js';
 import { getWeek, hostOf as weekHost, stretchSeconds } from './lib/week.js';
+import { searchPages, forgetPages, countPages } from './lib/pagetext.js';
 import { getTabStats, getSeen, clutter } from './lib/tabstats.js';
 import { peek as peekSprite } from './lib/ybit.js';
 
@@ -99,6 +100,12 @@ const state = {
   closedMore: 0,   // "Show more" under Recently closed: how many older entries are shown on top of the recent ones
   histOn: false,   // Pro: "Search my Chrome history too" (the optional history permission is granted)
   histHits: [],    // pages from Chrome's history that match the search (Pro, when histOn)
+  ptOn: false,     // 1.3.9: search inside pages is on (prefs.pageText)
+  ptHits: [],      // pages not open whose text matches the search (like histHits)
+  ptOpen: new Set(), // normalized URLs of open tabs whose text matches (they join the open results, after title matches)
+  snips: new Map(),  // normalized URL -> [before, match, after] around the match, shown on the card
+  ptCounted: false, // this open's page search was counted toward Free's daily searches
+  ptLimited: false, // Free has used today's page searches
   histRecent: null, // "Show more" past the closed-tab log: recent pages from Chrome's history (Pro, when histOn), read on demand
   stats: null,     // tab counts per day and the record (lib/tabstats.js), Pro's metrics
   seen: {},        // when Tabatha first saw each open page ("oldest open tab")
@@ -193,7 +200,7 @@ async function load() {
   state.nocap = await getNoCapture().catch(() => new Set());
   const [stars, view, prefs0] = await Promise.all([getStars().catch(() => ({})), getView().catch(() => null), getPrefs().catch(() => null)]);
   state.stars = stars;
-  if (prefs0) state.showClosed = prefs0.showClosed;
+  if (prefs0) { state.showClosed = prefs0.showClosed; state.ptOn = prefs0.pageText; }
   if (view) {
     state.sort = view.sort;
     state.metrics = view.metrics;
@@ -344,7 +351,7 @@ async function loadClosed() {
 // What the "Recently closed" section shows. Normally the last few hours, a few
 // entries, few whole windows; while searching, anything from the last 7 days.
 function closedFor(q) {
-  if (q) return [...state.closed.filter((c) => c.fields.some(([title, url]) => matches(q, title, url))).slice(0, LIMITS.RECENTLY_CLOSED_SEARCH), ...state.histHits];
+  if (q) return [...state.closed.filter((c) => c.fields.some(([title, url]) => matches(q, title, url))).slice(0, LIMITS.RECENTLY_CLOSED_SEARCH), ...state.histHits, ...state.ptHits];
   const cutoff = Date.now() - LIMITS.RECENTLY_CLOSED_MAX_AGE_S * 1000;
   let windows = 0;
   const recent = state.closed
@@ -402,6 +409,70 @@ function findInHistory() {
     state.histHits = out;
     refresh({ keepKey: state.entries[state.sel] ? state.entries[state.sel].key : '-', follow: false });
   }, 200);
+}
+
+// Search inside pages (1.3.9; lib/pagetext.js). On (prefs.pageText) and three letters or more: the saved text of pages is
+// searched as the user types. Open tabs found only by their text join the open results (after the title matches);
+// pages not open come after the closed ones; each card shows the words around the match. Free: PAGE_SEARCHES a day, a day's
+// search counted once per open, the first time it finds a page by its text; Pro: no limit.
+let pageTimer = null;
+function clearPageHits() { state.ptHits = []; state.ptOpen = new Set(); state.snips = new Map(); }
+function findInPages() {
+  clearTimeout(pageTimer);
+  const q = state.query.trim();
+  if (!state.ptOn || q.length < 3) return drawPageLine();
+  pageTimer = setTimeout(async () => {
+    const lim = await limits().catch(() => LIMITS_FREE);
+    if (!state.ptCounted) {
+      const u = await getPageDay().catch(() => ({ n: 0 }));
+      state.ptLimited = u.n >= lim.pageSearches;
+    }
+    if (state.ptLimited) return drawPageLine();
+    const found = await searchPages(q).catch(() => []);
+    if (state.done || state.query.trim() !== q) return;
+    const openKeys = new Set(state.tabs.map((x) => normalizeUrl(urlOf(x))));
+    const titled = (k) => state.tabs.some((x) => normalizeUrl(urlOf(x)) === k && matches(q.toLowerCase(), x.title, urlOf(x)));
+    const closedKeys = new Set(state.closed.filter((c) => c.fields.some(([ti, u]) => matches(q.toLowerCase(), ti, u))).map((c) => normalizeUrl(c.url)));
+    clearPageHits();
+    for (const p of found) {
+      state.snips.set(p.k, p.snip);
+      if (openKeys.has(p.k)) { if (!titled(p.k)) state.ptOpen.add(p.k); continue; }
+      if (closedKeys.has(p.k) || !isWorthReopening(p.u)) continue;
+      state.ptHits.push({ id: 'p' + hashOf(p.k), kind: 'tab', url: p.u, title: p.ti || hostOf(p.u), ts: p.t, count: 1, session: null, fields: [[p.ti, p.u]], preview: null, page: true });
+      if (state.ptHits.length >= 24) break;
+    }
+    if (!state.ptCounted && (state.ptOpen.size || state.ptHits.length)) { state.ptCounted = true; bumpPageDay().catch(() => {}); }
+    refresh({ keepKey: state.entries[state.sel] ? state.entries[state.sel].key : '-', follow: false });
+    drawPageLine();
+  }, 220);
+}
+const PAGE_DAY = 'ptday'; // storage.local { day, n }: Free's page searches today
+async function getPageDay() {
+  const v = (await chrome.storage.local.get(PAGE_DAY))[PAGE_DAY];
+  return v && v.day === dayOf() ? v : { day: dayOf(), n: 0 };
+}
+async function bumpPageDay() { const v = await getPageDay(); await chrome.storage.local.set({ [PAGE_DAY]: { day: v.day, n: v.n + 1 } }); }
+// The one line about it, under the closed section: off → "Search inside pages too? Turn it on" while a search finds
+// nothing; Free with today's searches used → how many and that Pro has no limit.
+function drawPageLine() {
+  const q = state.query.trim();
+  const off = !state.ptOn && q.length >= 3 && !state.entries.length;
+  const used = state.ptOn && state.ptLimited && q.length >= 3;
+  if (!el.ptLine) { el.ptLine = h('div', 'crumb ptline'); (el.closedCrumb || el.closedGrid).after(el.ptLine); }
+  el.ptLine.hidden = !off && !used;
+  if (el.ptLine.hidden) return;
+  if (el.closedSection.hidden) el.closedSection.hidden = false;
+  const kind = off ? 'off' : 'used';
+  if (el.ptLine.dataset.kind === kind) return;
+  el.ptLine.dataset.kind = kind;
+  if (off) el.ptLine.replaceChildren(h('span', '', t('ptOffLine')), proLink(t('ptTurnOn'), () => turnPagesOn()));
+  else el.ptLine.replaceChildren(h('span', '', t('ptUsedLine', LIMITS_FREE.pageSearches)), proTag(), proLink(t('ptUsedLink'), () => goPro('page-search')));
+}
+async function turnPagesOn() {
+  await updatePrefs({ pageText: true }).catch(() => {});
+  state.ptOn = true;
+  if (el.ptLine) { el.ptLine.hidden = true; el.ptLine.dataset.kind = ''; }
+  toast(t('ptOnToast'));
 }
 
 // ------------------------------------------------------------ derive/filter
@@ -515,10 +586,14 @@ function derive() {
     .filter((t) => !state.starOnly || isStarred(urlOf(t)))
     .filter((t) => !stale || stale.has(t.id))
     .filter((t) => !pf || pro.filters.test(pf, t, now))
-    .filter((t) => !q || matches(q, t.title, urlOf(t)))
+    .filter((t) => !q || matches(q, t.title, urlOf(t)) || state.ptOpen.has(normalizeUrl(urlOf(t))))
     .map((tab) => ({ kind: 'tab', key: 't' + tab.id, tab, preview: state.previews[tab.id] || null }));
   state.mruOrder = open.slice(); // what Alt+Q cycles through: always recent use, whatever the sort
   if (SORTERS[state.sort] && (state.sort !== 'time' || state.proOn)) open.sort(SORTERS[state.sort]); // (Time spent is Pro's; without Pro it falls back to recent)
+  if (q && state.ptOpen.size) { // tabs found only by their page text come after the ones whose title or address matches
+    const byText = (e) => !matches(q, e.tab.title, urlOf(e.tab));
+    open.splice(0, open.length, ...open.filter((e) => !byText(e)), ...open.filter(byText));
+  }
 
   const all = sectionsFor(open);
   // A collapsed section keeps its header and hides its cards, except while searching.
@@ -801,6 +876,14 @@ function captureButton(entry) {
   return b;
 }
 
+// Search inside pages: the words around the match, over the bottom of the card's picture (the match marked).
+function addSnip(thumb, url) {
+  const sn = state.query.trim() && state.snips.get(normalizeUrl(url));
+  if (!sn) return;
+  const d = h('div', 'snip');
+  d.append(sn[0], h('mark', '', sn[1]), sn[2]);
+  thumb.append(d);
+}
 function renderCard(entry, index) {
   // "Sleeping" is only for tabs Chrome unloaded while we were watching (Memory Saver
   // etc.): discarded now AND seen being discarded in this browser session. A tab that
@@ -851,6 +934,7 @@ function renderCard(entry, index) {
       ? { label: t(willSleep ? 'willSleep' : 'sleeping'), sub, icon: ICON.moon }
       : { label: '', sub, icon: ICON.camera, soft: tab.title || host || t('untitled'), action: !entry.preview && canCapture(tab) ? captureButton(entry) : null });
     thumb.append(quickActions(entry));
+    addSnip(thumb, entry.url);
     card.append(head, thumb);
   } else {
     const c = entry.item;
@@ -863,9 +947,11 @@ function renderCard(entry, index) {
     if (ago && entry.kind === 'closed') head.append(h('span', 'tag', ago));
     if (c.kind !== 'window') head.append(starButton(entry));
     card.title = t('reopenTip', title) + (c.kind !== 'window' ? '\n' + c.url : '');
-    card.append(head, entry.kind === 'star'
+    const th = entry.kind === 'star'
       ? thumbFor(entry, { label: t('starred'), sub: hostOf(entry.url), icon: ICON.star })
-      : thumbFor(entry, { label: entry.item && entry.item.hist ? t('histLabel') : t('closedLabel'), sub: hostOf(entry.url), icon: ICON.history }));
+      : thumbFor(entry, { label: entry.item && entry.item.page ? t('ptLabel') : entry.item && entry.item.hist ? t('histLabel') : t('closedLabel'), sub: hostOf(entry.url), icon: ICON.history });
+    addSnip(th, entry.url);
+    card.append(head, th);
   }
 
   card.addEventListener('click', (e) => {
@@ -1200,6 +1286,7 @@ function render({ follow = true } = {}) {
   el.openEmpty.hidden = state.matchCount > 0;
   el.closedSection.hidden = closed.length === 0;
   drawClosedCrumb();
+  drawPageLine();
 
   const n = state.matchCount;
   el.count.textContent = state.query ? t(state.starOnly ? 'countSearchStarred' : 'countSearch', n, closed.length) : tn('tabs', n);
@@ -3420,7 +3507,7 @@ async function openSettings(anchor, { redraw = false } = {}) {
   if (!redraw && closeIfOpen(anchor)) return; // the gear again closes Settings
   document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
   const [prefs, plan, keys] = await Promise.all([
-    getPrefs().catch(() => ({ lang: 'auto', startup: false, restoreOffer: true, showClosed: true, dupeNote: true, nudge: true })),
+    getPrefs().catch(() => ({ lang: 'auto', startup: false, restoreOffer: true, showClosed: true, dupeNote: true, nudge: true, pageText: false, pageSkip: [] })),
     planInfo().catch(() => ({ pro: false, email: '' })),
     chrome.commands.getAll().then((cs) => (cs.find((c) => c.name === 'open-switcher') || {}).shortcut || '').catch(() => ''),
   ]);
@@ -3450,6 +3537,29 @@ async function openSettings(anchor, { redraw = false } = {}) {
     return l;
   };
   const closedRow = check('set-closed', t('setClosed'), prefs.showClosed, 'showClosed');
+  // 1.3.9: search inside pages. Off until turned on; turning it off deletes every page's text. "Forget all page text" (two
+  // clicks) deletes it and leaves the switch on.
+  const ptRow = check('set-pages', t('setPages'), prefs.pageText, 'pageText');
+  const ptNote = h('p', 'pfine', t(state.proOn ? 'setPagesNotePro' : 'setPagesNote', LIMITS_FREE.pageSearches));
+  const forget = h('button', 'lnk ptforget', t('ptForget'));
+  forget.type = 'button';
+  forget.hidden = !prefs.pageText;
+  forget.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    if (!pointerAllowed()) return;
+    if (!armed('pt-forget')) { forget.textContent = t('ptForgetSure'); setTimeout(() => { if (forget.isConnected) forget.textContent = t('ptForget'); }, 3500); return; }
+    await forgetPages().catch(() => {});
+    forget.textContent = t('ptForget');
+    clearPageHits(); refresh();
+    toast(t('ptForgotten'));
+  });
+  ptRow.querySelector('input').addEventListener('change', (e) => {
+    state.ptOn = e.target.checked;
+    forget.hidden = !state.ptOn;
+    if (!state.ptOn) { forgetPages().catch(() => {}); clearPageHits(); refresh(); }
+    findInPages();
+  });
+  countPages().then((n) => { if (n && ptNote.isConnected) ptNote.textContent += ' ' + tn('ptKept', n); }).catch(() => {});
   // The notes Tabatha draws on pages (1.3.8): each has "Don't show again" there, and comes back from here.
   const dupeRow = check('set-dupe', t('setDupe'), prefs.dupeNote, 'dupeNote');
   const nudgeRow = check('set-nudge', t('setNudge'), prefs.nudge, 'nudge');
@@ -3464,7 +3574,7 @@ async function openSettings(anchor, { redraw = false } = {}) {
   const scNote = keys ? [] : [h('p', 'pfine warnline', t('setKeysWarn', IS_MAC ? 'Option+Q' : 'Alt+Q'))];
   pop.append(h('h4', '', t('settings')), h('label', '', t('setLang')), lang,
     check('set-startup', t('setStartup'), prefs.startup, 'startup'), h('p', 'pfine', t('setStartupNote')),
-    check('set-restore', t('setRestore'), prefs.restoreOffer, 'restoreOffer'), closedRow, dupeRow, nudgeRow, ...(!!pro && plan.pro ? historyRow() : []), sc, ...scNote, settingsProCard(!!pro && plan.pro, plan.email));
+    check('set-restore', t('setRestore'), prefs.restoreOffer, 'restoreOffer'), closedRow, ptRow, ptNote, forget, dupeRow, nudgeRow, ...(!!pro && plan.pro ? historyRow() : []), sc, ...scNote, settingsProCard(!!pro && plan.pro, plan.email));
   pop.addEventListener('click', (e) => e.stopPropagation());
   pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); pop.remove(); el.search.focus(); } });
   pop._anchor = anchor;
@@ -3903,8 +4013,9 @@ function listen() {
   el.search.addEventListener('beforeinput', (e) => { if (altDown) e.preventDefault(); });
   el.search.addEventListener('input', () => {
     if (altDown && el.search.value !== state.query) { el.search.value = state.query; return; } // slipped through anyway
-    state.query = el.search.value; state.sel = 0; state.histHits = []; refresh({ keepKey: '-' }); toTop();
+    state.query = el.search.value; state.sel = 0; state.histHits = []; clearPageHits(); refresh({ keepKey: '-' }); toTop();
     findInHistory();
+    findInPages();
     onbTyped();
   });
   el.newtab.addEventListener('click', async (e) => {

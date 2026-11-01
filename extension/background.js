@@ -37,6 +37,7 @@ import { restoreWindows } from './lib/restore.js';
 import { hostOf, track, bump, flushWeek } from './lib/week.js';
 import { peekRows, PALETTE } from './lib/ybit.js';
 import { noteCount, noteSeen } from './lib/tabstats.js';
+import { savePage, pageSavedAt, prunePages, isSensitive, PAGE_READ_MS, PAGE_FRESH_MS } from './lib/pagetext.js';
 
 // With use_dynamic_url this is a per-session random origin, so pages can't
 // probe for the extension's permanent id.
@@ -301,6 +302,42 @@ chrome.tabs.onCreated.addListener(async (tab) => {
 chrome.tabs.onRemoved.addListener(() => { bump({ c: 1 }).catch(() => {}); weekLook(); });
 chrome.runtime.onSuspend.addListener(() => { flushWeek().catch(() => {}); }); // the worker is about to stop: write what waits
 
+// ------------------------------------------------------------ search inside pages (1.3.9)
+// With prefs.pageText on (off until the user turns it on), the tab the user is looking at is read once it has been the
+// shown tab of the focused window for PAGE_READ_MS: its visible text, nothing else (lib/pagetext.js). Never while "Capture
+// all previews" visits tabs, in incognito, on sensitive sites or the user's own list, or again within PAGE_FRESH_MS.
+// Pages no tab has open are pruned at start and every 40 reads (7 days Free, 90 Pro).
+let pageTimer = null, pageReads = 0;
+function pageLook() {
+  clearTimeout(pageTimer);
+  pageTimer = setTimeout(() => readShownPage().catch(() => {}), PAGE_READ_MS);
+}
+async function readShownPage() {
+  if (isSweeping()) return;
+  const prefs = await getPrefs();
+  if (!prefs.pageText) return;
+  const w = await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
+  if (!w || !w.focused || w.incognito) return;
+  const [tab] = await chrome.tabs.query({ active: true, windowId: w.id });
+  if (!tab || tab.status !== 'complete' || tab.discarded || isOwnUrl(tab.url) || isSensitive(tab.url, prefs.pageSkip)) return;
+  if (Date.now() - (await pageSavedAt(tab.url)) < PAGE_FRESH_MS) return;
+  const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => (document.body ? document.body.innerText : '') }).catch(() => []);
+  const text = r && typeof r.result === 'string' ? r.result : '';
+  if (text.trim().length < 40) return;
+  const still = await chrome.tabs.get(tab.id).catch(() => null);
+  if (!still || still.url !== tab.url) return; // moved on to another page meanwhile
+  await savePage(tab.url, still.title || tab.title, text);
+  if (++pageReads % 40 === 0) prunePagesNow().catch(() => {});
+}
+async function prunePagesNow() {
+  if (!(await getPrefs()).pageText) return;
+  const open = new Set((await chrome.tabs.query({})).map((x) => normalizeUrl(x.url || '')).filter(Boolean));
+  await prunePages(open, (await limits()).pageDays);
+}
+chrome.tabs.onActivated.addListener(pageLook);
+chrome.tabs.onUpdated.addListener((tabId, info, tab) => { if (tab.active && (info.status === 'complete' || info.url)) pageLook(); });
+chrome.windows.onFocusChanged.addListener(pageLook);
+
 // Bring back windows the switcher asked for: from the last session (the restore card) or the closed-windows list. Only
 // keys come from the switcher (and, with Pro, which tabs); the windows themselves are read here. Brought-back windows
 // leave the closed-windows list. Once each: restores run one after another, and a window brought back in the last
@@ -470,6 +507,7 @@ async function setup({ fresh = false } = {}) {
   if (fresh) cleanupPreviews().catch(() => {});
   limits().then((lim) => cleanupClosedLog(lim)).catch(() => {}); // ...and the closed-tab log (the plan's days and size)
   prunePast().catch(() => {}); // Pro's past sessions (none without Pro)
+  prunePagesNow().catch(() => {}); // search inside pages: drop what is too old
   flushWeek().catch(() => {}); weekLook(); // "Your week": write what waits (this also drops days past 56) and start timing
   chrome.tabs.query({ windowType: 'normal' }).then(rememberTabs).catch(() => {}); // what each open tab is, for the log
   groupsChanged(); // saved tab groups (if switched on)

@@ -1616,6 +1616,48 @@
  "setKeysWarn": {
   "message": "Sin él, $1 solo funciona en sitios web: no en pestañas nuevas ni en las páginas de Chrome. Haz clic arriba para asignarlo."
  },
+ "setPages": {
+  "message": "Buscar dentro de las páginas que visitas"
+ },
+ "setPagesNote": {
+  "message": "Desactivado: no se lee nada. Activado: el texto de las páginas que miras unos segundos se guarda solo en este ordenador, nunca de bancos, correo, salud, administración ni páginas de acceso. Gratis: $1 búsquedas dentro de páginas al día."
+ },
+ "setPagesNotePro": {
+  "message": "Desactivado: no se lee nada. Activado: el texto de las páginas que miras unos segundos se guarda solo en este ordenador, nunca de bancos, correo, salud, administración ni páginas de acceso."
+ },
+ "ptKept_one": {
+  "message": "$1 página guardada."
+ },
+ "ptKept_other": {
+  "message": "$1 páginas guardadas."
+ },
+ "ptForget": {
+  "message": "Olvidar todo el texto de páginas"
+ },
+ "ptForgetSure": {
+  "message": "Haz clic otra vez para olvidarlo todo"
+ },
+ "ptForgotten": {
+  "message": "Todo el texto de páginas se ha borrado."
+ },
+ "ptOffLine": {
+  "message": "Nada por aquí. Tabatha también puede buscar las palabras dentro de las páginas que visitas."
+ },
+ "ptTurnOn": {
+  "message": "Activarlo →"
+ },
+ "ptOnToast": {
+  "message": "Activado. Las páginas que mires a partir de ahora se podrán encontrar por sus palabras."
+ },
+ "ptUsedLine": {
+  "message": "Ya usaste las $1 búsquedas dentro de páginas de hoy."
+ },
+ "ptUsedLink": {
+  "message": "Buscar dentro de páginas sin límite →"
+ },
+ "ptLabel": {
+  "message": "Encontrado en la página"
+ },
  "pcName": {
   "message": "Tabatha Pro"
  },
