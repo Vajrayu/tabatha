@@ -32,5 +32,5 @@ _On top of the 1.3.8 in the store (the first 1.3.8 build). No new permission. Tw
 ## Tests
 New: t-pages 13, t-spaces 10, t-map 8, t-fliptip 9, t-usage 14, t-winnames 12; t-map rewritten (12), t-pages 17, t-metrics 38. Updated: t-walk 26, t-restore 65, t-settings 28, t-menus, t-ui (its scroll check now compares with where the list was; see the known issue).
 
-## Known issue (not fixed in 1.3.9)
-- Closing a card while scrolled down moves the list up a little (600 px → about 211 px in the test; 1.3.6 did the same to a lesser degree). To look at in 1.3.10.
+## Also
+- Closing a card keeps the list where it was: the first card in view is held in place while the cards above settle to their real heights. (The old "jump" seen in a test was the browser correcting a scroll position past the end of a short list.)

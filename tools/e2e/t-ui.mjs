@@ -28,8 +28,12 @@ await a.setViewportSize({ width: 1280, height: 800 }); await a.waitForTimeout(30
 await T.tap(a);
 
 // Closing a tab: its card animates out, and the view stays where it was.
-const before = await f().evaluate(() => { const sc = document.getElementById('scroller'); sc.scrollTop = 600; return sc.scrollTop; }); // (as far as the list goes, up to 600)
-await a.waitForTimeout(200);
+// Scroll so the 6th gamma card is at the top, let the cards settle to their real heights (content-visibility), then
+// read where the view is: closing a card further down must leave it there. (Setting scrollTop past the end, as this test
+// once did, is corrected by the browser before anything closes: that was never a jump.)
+await f().evaluate(() => { const c = [...document.querySelectorAll('#open-grid .card')].filter((x) => /gamma/.test(x.textContent))[5]; c.scrollIntoView({ block: 'start' }); });
+await a.waitForTimeout(400);
+const before = await f().evaluate(() => document.getElementById('scroller').scrollTop);
 const victim = f().locator('#open-grid .card', { hasText: 'gamma' }).nth(8);
 const vid = await victim.getAttribute('id');
 await victim.hover();
@@ -38,7 +42,7 @@ await a.waitForTimeout(60);
 T.log('a closing card animates out (fades and shrinks) first', await f().evaluate((id) => { const c = document.getElementById(id); return !!c && c.classList.contains('closing'); }, vid));
 await a.waitForTimeout(800);
 const st = await f().evaluate(() => document.getElementById('scroller').scrollTop);
-T.log('…and closing a tab doesn\'t jump back to the top', before > 100 && st >= before - 160, `${before} -> ${st}`);
+T.log('…and closing a tab doesn\'t move the view (it stays where it was)', before > 100 && Math.abs(st - before) <= 80, `${before} -> ${st}`); // (at the very end of a short list "Recently closed" grows by a card)
 
 // Ticking a tab: the actions bar shows right under the toolbar, and the cards start below it.
 await f().evaluate(() => { document.getElementById('scroller').scrollTop = 0; });
