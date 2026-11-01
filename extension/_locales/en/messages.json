@@ -1658,6 +1658,39 @@
  "setPages": {
   "message": "Search inside pages you visit"
  },
+ "setSites": {
+  "message": "Sites"
+ },
+ "setSitesNone": {
+  "message": "none"
+ },
+ "sitesNote": {
+  "message": "Sites you list here get no previews and their pages are never read for search inside pages; turn either back on per site. Banking, email and similar sites are never read anyway."
+ },
+ "sitesPh": {
+  "message": "example.com"
+ },
+ "sitesAdd": {
+  "message": "Add"
+ },
+ "sitesEmpty": {
+  "message": "No sites yet."
+ },
+ "sitesRemove": {
+  "message": "Remove $1"
+ },
+ "sitesPreviews": {
+  "message": "Previews"
+ },
+ "sitesText": {
+  "message": "Page text"
+ },
+ "sitesAddHere": {
+  "message": "Add $1 (the page Tabatha is open over)"
+ },
+ "sitesBad": {
+  "message": "That doesn't look like a site. Try something like example.com."
+ },
  "setGStart": {
   "message": "When Chrome starts"
  },

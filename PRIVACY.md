@@ -93,6 +93,7 @@ https://chromewebstore.google.com/detail/edjglhlabdmgacehahfdjjffapbkaekk?utm_so
 ## Changes to this policy (newest first)
 
 **1 November 2026 (1.3.9): search inside pages and usage counts (both off unless you turn them on)**
+- Added: **Settings → Sites**: the sites you list (kept with your settings on your computer) get no previews and their pages are never read; what was kept for them is deleted when you add them.
 - Added: **trails** (Pro): the addresses each tab moves through and which tab opened which, kept on your computer for the map.
 - Added: **window names that survive a restart** (Pro): a name you give a window is kept with that window's addresses on your computer.
 - Added: **usage counts**, the first thing Tabatha itself can send, and only if you choose it ("Help Tabatha improve?", asked once after a few days, or in Settings). Counts of feature use, settings on/off, rough tab and window counts, version, language, Free/Pro and the kind of computer, once a week; never addresses, pages, titles, sites or text. The security policy now allows that one address (it was `connect-src 'none'`).

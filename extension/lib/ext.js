@@ -50,3 +50,12 @@ export function cmpVersion(a, b) {
   }
   return 0;
 }
+
+// A site the user listed (Settings → Sites): "example.com" covers example.com and every subdomain.
+export const siteHost = (s) => String(s || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').split(/[/?#:]/)[0];
+export function onSites(url, list) {
+  if (!list || !list.length) return false;
+  let host = '';
+  try { host = new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch { return false; }
+  return list.some((d) => { d = siteHost(d); return !!d && (host === d || host.endsWith('.' + d)); });
+}

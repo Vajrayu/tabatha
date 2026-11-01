@@ -4,7 +4,7 @@
 // computer, in IndexedDB in Tabatha's own origin (storage.local's 10 MB is already budgeted; this has its own quota).
 // Kept while a tab has the address open, otherwise pageDays (7 Free, 90 Pro); at most PAGE_COUNT pages. Turning the switch
 // off, or "Forget all page text", deletes all of it.
-import { normalizeUrl } from './ext.js';
+import { normalizeUrl, onSites } from './ext.js';
 
 export const PAGE_MAX = 20000;     // characters kept per page
 export const PAGE_COUNT = 2000;    // pages kept at most (the oldest go first)
@@ -76,6 +76,17 @@ export async function forgetPages() {
   const d = await db();
   const tx = d.transaction(ST, 'readwrite');
   tx.objectStore(ST).clear();
+  await done(tx);
+}
+// Settings → Sites: the text kept for a site goes at once.
+export async function forgetPagesOn(site) {
+  const d = await db();
+  const tx = d.transaction(ST, 'readwrite');
+  await new Promise((res, rej) => {
+    const c = tx.objectStore(ST).openCursor();
+    c.onsuccess = () => { const cur = c.result; if (!cur) return res(); if (onSites(cur.value.u, [site])) cur.delete(); cur.continue(); };
+    c.onerror = () => rej(c.error);
+  });
   await done(tx);
 }
 export async function countPages() {

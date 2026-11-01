@@ -14,6 +14,7 @@ _On top of the 1.3.8 in the store (the first 1.3.8 build). No new permission. Tw
 ## Changed
 - **Search inside pages is part of the search**: a bar over the results on every search (off: "Turn on search inside pages"; Free: a "Search inside pages" button, searches left today, "Get unlimited with Pro"; then how many pages, and **Fuzzy | Exact**). Fuzzy is the default: case, apostrophes, punctuation and accents don't matter ("youre set" finds "You're set"), and a page with all the words matches. The first-run tour has a "Search inside pages" step with Turn it on.
 - **Insights as a bento**: one block, time online the big tile (a bar per day, top sites, all on a click), clutter with what moves it, tabs (today, this week, record), the oldest tab, tidy up.
+- **Settings → Sites**: list sites that should never get previews or have their pages read; each can be switched back on per site, and what was kept for a site is deleted when you add it.
 - **Settings in two columns**, grouped, the longer explanations behind an ⓘ.
 - No "Remove Pro from this Chrome" button; the search-the-web strip always says Shift+Enter; Free's insights card: "Get more insights about your browsing".
 - **Every note can be switched off** (from uninstall answers: "too many pop-ups"). The duplicate-tab note and the restore-windows card have "Don't show again"; Settings has a switch for each, for the Alt+Q tip and the new Alt+Q Q tip.

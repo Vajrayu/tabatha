@@ -378,6 +378,7 @@ M = {
  "setKeysNone": "Sin asignar",
  "setKeysWarn": "Sin él, $1 solo funciona en sitios web: no en pestañas nuevas ni en las páginas de Chrome. Haz clic arriba para asignarlo.",
  "setPages": "Buscar dentro de las páginas que visitas",
+ "setSites": "Sitios", "setSitesNone": "ninguno", "sitesNote": "Los sitios de esta lista no tienen vista previa y sus páginas nunca se leen para buscar dentro de páginas; puedes volver a activar cualquiera por sitio. Bancos, correo y sitios parecidos nunca se leen de todos modos.", "sitesPh": "example.com", "sitesAdd": "Añadir", "sitesEmpty": "Aún no hay sitios.", "sitesRemove": "Quitar $1", "sitesPreviews": "Vistas previas", "sitesText": "Texto de páginas", "sitesAddHere": "Añadir $1 (la página sobre la que está Tabatha)", "sitesBad": "Eso no parece un sitio. Prueba algo como example.com.",
  "setGStart": "Al abrir Chrome", "setGSearch": "Búsqueda", "setGNotes": "Avisos en las páginas", "setGHelp": "Ayudar a Tabatha",
  "setPagesNote": "Desactivado: no se lee nada. Activado: el texto de las páginas que miras unos segundos se guarda solo en este ordenador, nunca de bancos, correo, salud, administración ni páginas de acceso. Gratis: $1 búsquedas dentro de páginas al día.",
  "setPagesNotePro": "Desactivado: no se lee nada. Activado: el texto de las páginas que miras unos segundos se guarda solo en este ordenador, nunca de bancos, correo, salud, administración ni páginas de acceso.",

@@ -1658,6 +1658,39 @@
  "setPages": {
   "message": "Buscar dentro de las páginas que visitas"
  },
+ "setSites": {
+  "message": "Sitios"
+ },
+ "setSitesNone": {
+  "message": "ninguno"
+ },
+ "sitesNote": {
+  "message": "Los sitios de esta lista no tienen vista previa y sus páginas nunca se leen para buscar dentro de páginas; puedes volver a activar cualquiera por sitio. Bancos, correo y sitios parecidos nunca se leen de todos modos."
+ },
+ "sitesPh": {
+  "message": "example.com"
+ },
+ "sitesAdd": {
+  "message": "Añadir"
+ },
+ "sitesEmpty": {
+  "message": "Aún no hay sitios."
+ },
+ "sitesRemove": {
+  "message": "Quitar $1"
+ },
+ "sitesPreviews": {
+  "message": "Vistas previas"
+ },
+ "sitesText": {
+  "message": "Texto de páginas"
+ },
+ "sitesAddHere": {
+  "message": "Añadir $1 (la página sobre la que está Tabatha)"
+ },
+ "sitesBad": {
+  "message": "Eso no parece un sitio. Prueba algo como example.com."
+ },
  "setGStart": {
   "message": "Al abrir Chrome"
  },

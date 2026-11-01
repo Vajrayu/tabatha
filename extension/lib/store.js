@@ -11,7 +11,7 @@
 // behaviour.
 
 import { KEY, LIMITS, previewKey, tabMetaKey, PREVIEW_PREFIX, WINDOW_STATES, MODES } from './constants.js';
-import { normalizeUrl, isWorthReopening, cmpVersion } from './ext.js';
+import { normalizeUrl, isWorthReopening, cmpVersion, onSites } from './ext.js';
 import { emptyReview } from './review.js';
 import { cleanPromo } from './promo-rules.js';
 
@@ -175,6 +175,19 @@ export function savePreview(url, data) {
   });
   saved.then(maybeCleanup).catch(() => {});
   return saved;
+}
+
+// Settings → Sites: no previews for a site. Its previews already kept go at once.
+export function forgetPreviewsOn(site) {
+  return serial(async () => {
+    const idx = cleanIndex((await L.get(KEY.PREVIEW_INDEX))[KEY.PREVIEW_INDEX]);
+    const drop = Object.keys(idx).filter((k) => onSites(k, [site]));
+    if (!drop.length) return 0;
+    drop.forEach((k) => delete idx[k]);
+    await L.remove(drop.map(previewKey));
+    await L.set({ [KEY.PREVIEW_INDEX]: idx });
+    return drop.length;
+  });
 }
 
 // Delete previews that no open tab uses and that are older than 7 days (counted
@@ -505,6 +518,7 @@ export async function getPrefs() {
     flipTip: v.flipTip !== false, // 1.3.9: the occasional "Alt+Q Q goes back" tip on pages ("Don't show again" turns it off)
     pageText: v.pageText === true, // 1.3.9: search inside pages (off until the user turns it on; lib/pagetext.js)
     pageSkip: Array.isArray(v.pageSkip) ? v.pageSkip.filter((x) => typeof x === 'string').slice(0, 200) : [], // sites never read
+    noPreview: Array.isArray(v.noPreview) ? v.noPreview.filter((x) => typeof x === 'string').slice(0, 200) : [], // 1.3.9: sites never screenshotted
   };
 }
 export function updatePrefs(patch) {

@@ -389,6 +389,7 @@ M = {
  "setKeysNone": "Not set",
  "setKeysWarn": "Without it, $1 works only on websites: not on new tabs or Chrome’s own pages. Click above to set it.",
  "setPages": "Search inside pages you visit",
+ "setSites": "Sites", "setSitesNone": "none", "sitesNote": "Sites you list here get no previews and their pages are never read for search inside pages; turn either back on per site. Banking, email and similar sites are never read anyway.", "sitesPh": "example.com", "sitesAdd": "Add", "sitesEmpty": "No sites yet.", "sitesRemove": "Remove $1", "sitesPreviews": "Previews", "sitesText": "Page text", "sitesAddHere": "Add $1 (the page Tabatha is open over)", "sitesBad": "That doesn't look like a site. Try something like example.com.",
  "setGStart": "When Chrome starts", "setGSearch": "Search", "setGNotes": "Notes on pages", "setGHelp": "Help Tabatha",
  "setPagesNote": "Off: nothing is read. On: the text of pages you look at for a few seconds is kept on this computer only, never from banking, email, health, government or sign-in pages. Free: $1 searches inside pages a day.",
  "setPagesNotePro": "Off: nothing is read. On: the text of pages you look at for a few seconds is kept on this computer only, never from banking, email, health, government or sign-in pages.",

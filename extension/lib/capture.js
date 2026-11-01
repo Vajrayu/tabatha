@@ -5,8 +5,8 @@
 // keyed by URL, deleted after 7 days) and are never sent anywhere.
 
 import { LIMITS, PREVIEW_PREFIX } from './constants.js';
-import { savePreview, isOverlayTab, noteCapture } from './store.js';
-import { isOwnUrl, normalizeUrl } from './ext.js';
+import { savePreview, isOverlayTab, noteCapture, getPrefs } from './store.js';
+import { isOwnUrl, normalizeUrl, onSites } from './ext.js';
 
 let lastCaptureAt = 0;
 const timers = new Map(); // windowId -> timeout id (debounce per window)
@@ -53,6 +53,7 @@ export const captureWaitMs = () => Math.max(0, lastCaptureAt + LIMITS.CAPTURE_GA
 // Every outcome is noted (storage.session) so the switcher can say why a preview is missing.
 // Resolves to 'quota' when Chrome refused because captures came too fast (worth one more try).
 export async function captureTab(windowId, tab) {
+  if (onSites(tab.url, (await getPrefs().catch(() => ({}))).noPreview)) return noteCapture('skip', 'this site is set to no previews (Settings → Sites)', tab.url);
   lastCaptureAt = Date.now();
   let dataUrl;
   try {

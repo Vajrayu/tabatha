@@ -1910,6 +1910,39 @@
  "setPages": {
   "message": "Искать по тексту посещённых страниц"
  },
+ "setSites": {
+  "message": "Сайты"
+ },
+ "setSitesNone": {
+  "message": "нет"
+ },
+ "sitesNote": {
+  "message": "Для сайтов из этого списка не делаются превью, и их страницы не читаются для поиска по страницам; любое можно снова включить для сайта. Банки, почта и похожие сайты не читаются и так."
+ },
+ "sitesPh": {
+  "message": "example.com"
+ },
+ "sitesAdd": {
+  "message": "Добавить"
+ },
+ "sitesEmpty": {
+  "message": "Сайтов пока нет."
+ },
+ "sitesRemove": {
+  "message": "Убрать $1"
+ },
+ "sitesPreviews": {
+  "message": "Превью"
+ },
+ "sitesText": {
+  "message": "Текст страниц"
+ },
+ "sitesAddHere": {
+  "message": "Добавить $1 (страница, над которой открыт Tabatha)"
+ },
+ "sitesBad": {
+  "message": "Это не похоже на сайт. Попробуйте, например, example.com."
+ },
  "setGStart": {
   "message": "При запуске Chrome"
  },

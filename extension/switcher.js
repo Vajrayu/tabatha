@@ -19,13 +19,13 @@
 
 import { MSG, KEY, FRAME_MSG, LIMITS, EARLY_BIRD_UNTIL, COFFEE_URL, REVIEW_URL, feedbackUrl, HELP_URL, SHOW_COFFEE, SHOW_PRO, siteUrl } from './lib/constants.js';
 import { ybit, icon as offerIcon } from './lib/ybit.js';
-import { getNoCapture, getMru, getPreviews, getClosedLog, getSlept, consumeLaunch, updateReview, getOnboard, updateOnboard, getCaptureNote, getStars, toggleStar, getView, updateView, setResume, takeResume, getPrefs, updatePrefs, updateNudge, getWnFrom, clearWnFrom, peekSwept, clearSwept, getWinNames, setWinName, markOwnOpen, getPromo, updatePromo, TOUR_STEPS } from './lib/store.js';
+import { getNoCapture, getMru, getPreviews, forgetPreviewsOn, getClosedLog, getSlept, consumeLaunch, updateReview, getOnboard, updateOnboard, getCaptureNote, getStars, toggleStar, getView, updateView, setResume, takeResume, getPrefs, updatePrefs, updateNudge, getWnFrom, clearWnFrom, peekSwept, clearSwept, getWinNames, setWinName, markOwnOpen, getPromo, updatePromo, TOUR_STEPS } from './lib/store.js';
 import { cycleVerdict, hiddenTooLong } from './lib/stale.js';
 import { reviewPrompt, dayOf } from './lib/review.js';
 import { t, tn, timeAgo, localizePage, loadLang, setLang, uiLang } from './lib/i18n.js';
 import * as marks from './lib/bookmarks.js';
 import { hasGroupsApi, syncGroups, getSavedGroups, removeSavedGroup, reopenGroup, updateSavedGroup, recordFor, GROUP_COLORS } from './lib/groups.js';
-import { isOwnUrl, normalizeUrl, isWorthReopening, isCapturableUrl, cmpVersion } from './lib/ext.js';
+import { isOwnUrl, normalizeUrl, isWorthReopening, isCapturableUrl, cmpVersion, onSites, siteHost } from './lib/ext.js';
 import { looksLikeAddress } from './lib/websearch.js';
 import { pro, planInfo, limits, LIMITS_FREE } from './lib/plan.js';
 import { picker as pickerOf } from './lib/picker.js';
@@ -34,7 +34,7 @@ import { staleTabs } from './lib/filters.js';
 import { proTag, proLink, priceTag, peekIcon, upgradeBtn, freeNote } from './lib/promo.js';
 import { mentionAllowed, withMention, withPeek, peekDue, stepDue, withStepShown, withQuiet, isQuiet, dayKey } from './lib/promo-rules.js';
 import { getWeek, hostOf as weekHost, stretchSeconds } from './lib/week.js';
-import { searchPages, forgetPages, countPages } from './lib/pagetext.js';
+import { searchPages, forgetPages, countPages, forgetPagesOn } from './lib/pagetext.js';
 import { openMap } from './lib/graph.js';
 import { getTrails } from './lib/trails.js';
 import { count as countUse, getUsage, setUsageOn, markAsked, USAGE_ASK_DAYS, USAGE_ASK_OPENS, USAGE_ASK_GAP_MS } from './lib/usage.js';
@@ -210,7 +210,7 @@ async function load() {
   state.nocap = await getNoCapture().catch(() => new Set());
   const [stars, view, prefs0] = await Promise.all([getStars().catch(() => ({})), getView().catch(() => null), getPrefs().catch(() => null)]);
   state.stars = stars;
-  if (prefs0) { state.showClosed = prefs0.showClosed; state.ptOn = prefs0.pageText; }
+  if (prefs0) { state.showClosed = prefs0.showClosed; state.ptOn = prefs0.pageText; state.noPreview = prefs0.noPreview || []; }
   state.usageOn = (await getUsage().catch(() => ({ on: false }))).on === true;
   if (view) {
     state.sort = view.sort;
@@ -1047,7 +1047,7 @@ function starButton(entry) {
 }
 
 // "Capture preview" on a card that has none: shows that tab for a moment, then comes back.
-const canCapture = (tab) => !tab.discarded && isCapturableUrl(urlOf(tab)) && !state.nocap.has(normalizeUrl(urlOf(tab))) && state.hostOk;
+const canCapture = (tab) => !tab.discarded && isCapturableUrl(urlOf(tab)) && !state.nocap.has(normalizeUrl(urlOf(tab))) && !onSites(urlOf(tab), state.noPreview) && state.hostOk;
 function captureButton(entry) {
   const busy = state.capturing === entry.tab.id;
   const b = h('button', 'snap', t(busy ? 'capturing' : 'capturePreview'));
@@ -3822,6 +3822,72 @@ function historyRow() {
   l.prepend(c);
   return [l, h('p', 'pfine', t('setHistoryNote'))];
 }
+// Settings → Sites (1.3.9). Each listed site has two switches: previews (no screenshots of it are taken; those kept are
+// deleted) and page text (never read for search inside pages; what was kept is deleted). Banking, email and similar
+// sites are never read anyway. A site with both switches on again leaves the list.
+async function sitesView(pop, anchor) {
+  const prefs = await getPrefs().catch(() => ({ noPreview: [], pageSkip: [] }));
+  let noPv = [...new Set(prefs.noPreview.map(siteHost).filter(Boolean))];
+  let noPt = [...new Set(prefs.pageSkip.map(siteHost).filter(Boolean))];
+  const save = async () => { await updatePrefs({ noPreview: noPv, pageSkip: noPt }).catch(() => {}); state.noPreview = noPv; };
+  const back = h('button', 'lnk sback', '‹ ' + t('settings'));
+  back.type = 'button';
+  back.addEventListener('click', (e) => { e.stopPropagation(); openSettings(anchor, { redraw: true }); });
+  const input = h('input', 'sitein');
+  input.placeholder = t('sitesPh');
+  input.setAttribute('aria-label', t('sitesAdd'));
+  const add = h('button', 'pixbtn small', t('sitesAdd'));
+  add.type = 'button';
+  const form = h('div', 'siteadd');
+  form.append(input, add);
+  const list = h('div', 'sitelist');
+  const err = h('p', 'pfine warnline');
+  err.hidden = true;
+  const here = siteHost((state.tabs.find((x) => x.id === CTX.srcTab) || {}).url || '');
+  const quick = h('div', 'sitequick');
+  const draw = () => {
+    const all = [...new Set([...noPv, ...noPt])].sort();
+    list.replaceChildren();
+    if (!all.length) list.append(h('p', 'pfine', t('sitesEmpty')));
+    for (const site of all) {
+      const row = h('div', 'siterow');
+      const ic = h('img'); ic.src = favicon('https://' + site + '/'); ic.alt = '';
+      const sw = (on, label, flip) => { const l = h('label', 'sitesw'); const c = h('input'); c.type = 'checkbox'; c.checked = on; c.addEventListener('change', () => flip(c.checked)); l.append(c, label); return l; };
+      const x = h('button', 'sitex', '×');
+      x.type = 'button';
+      x.setAttribute('aria-label', t('sitesRemove', site));
+      x.addEventListener('click', async (e) => { e.stopPropagation(); noPv = noPv.filter((y) => y !== site); noPt = noPt.filter((y) => y !== site); await save(); draw(); });
+      row.append(ic, h('b', '', site),
+        sw(!noPv.includes(site), t('sitesPreviews'), async (on) => { noPv = on ? noPv.filter((y) => y !== site) : [...noPv, site]; if (!on) await forgetPreviewsOn(site).catch(() => {}); await save(); if (!noPv.includes(site) && !noPt.includes(site)) draw(); }),
+        sw(!noPt.includes(site), t('sitesText'), async (on) => { noPt = on ? noPt.filter((y) => y !== site) : [...noPt, site]; if (!on) await forgetPagesOn(site).catch(() => {}); await save(); if (!noPv.includes(site) && !noPt.includes(site)) draw(); }),
+        x);
+      list.append(row);
+    }
+    quick.replaceChildren();
+    if (here && !all.includes(here)) { const b = h('button', 'lnk', t('sitesAddHere', here)); b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); addSite(here); }); quick.append(b); }
+  };
+  // A new site: both off at once (no previews, no page text); either can be turned back on.
+  const addSite = async (raw) => {
+    const site = siteHost(raw);
+    err.hidden = true;
+    if (!site || !(site === 'localhost' || /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(site))) { err.textContent = t('sitesBad'); err.hidden = false; return; }
+    if (!noPv.includes(site)) noPv.push(site);
+    if (!noPt.includes(site)) noPt.push(site);
+    await Promise.all([forgetPreviewsOn(site).catch(() => {}), forgetPagesOn(site).catch(() => {})]);
+    await save();
+    input.value = '';
+    useCount('site_rules');
+    draw();
+    refresh({ keepKey: state.entries[state.sel] ? state.entries[state.sel].key : '-', follow: false });
+  };
+  add.addEventListener('click', (e) => { e.stopPropagation(); addSite(input.value); });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); addSite(input.value); } });
+  pop.classList.add('sites');
+  pop.replaceChildren(back, h('h4', '', t('setSites')), h('p', 'pfine', t('sitesNote')), form, err, quick, list);
+  draw();
+  setTimeout(() => input.focus({ preventScroll: true }), 0);
+}
+
 async function openSettings(anchor, { redraw = false } = {}) {
   if (!redraw && closeIfOpen(anchor)) return; // the gear again closes Settings
   if (!redraw) useCount('settings');
@@ -3920,7 +3986,14 @@ async function openSettings(anchor, { redraw = false } = {}) {
     sub('setGNotes'), dupeRow, nudgeRow, flipRow,
     sub('setGHelp'), useRow);
   const right = h('div', 'scol');
-  right.append(h('label', 'ssub', t('setLang')), lang, sc, ...scNote, settingsProCard(!!pro && plan.pro, plan.email));
+  // 1.3.9: Settings → Sites: no previews, or no page text, for the sites the user lists.
+  const sitesBtn = h('button', 'setrow');
+  sitesBtn.type = 'button';
+  sitesBtn.id = 'set-sites';
+  const nSites = new Set([...prefs.noPreview, ...prefs.pageSkip].map(siteHost)).size;
+  sitesBtn.append(h('span', '', t('setSites')), h('kbd', '', nSites ? String(nSites) : t('setSitesNone')), h('span', 'chev', '›'));
+  sitesBtn.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) sitesView(pop, anchor); });
+  right.append(h('label', 'ssub', t('setLang')), lang, sc, ...scNote, sitesBtn, settingsProCard(!!pro && plan.pro, plan.email));
   const cols = h('div', 'scols');
   cols.append(left, right);
   pop.append(h('h4', '', t('settings')), cols);
