@@ -12,7 +12,7 @@
 // Everything here must be safe to run more than once: the worker can be
 // suspended and restarted at any moment, and install/reload re-runs setup.
 
-import { MSG, KEY, FRAME_MSG, LIMITS, NUDGE, SWITCHER_PAGE, WINDOW_STATES, CLOSE_REASONS, uninstallUrl, welcomeUrl } from './lib/constants.js';
+import { MSG, KEY, FRAME_MSG, LIMITS, NUDGE, FLIP_TIP, SWITCHER_PAGE, WINDOW_STATES, CLOSE_REASONS, uninstallUrl, welcomeUrl } from './lib/constants.js';
 import {
   touchMru, removeFromMru, replaceInMru, seedMru, getPreview, cleanupPreviews, markBoot,
   markDiscarded, moveDiscarded, ensureBoot,
@@ -139,6 +139,7 @@ chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
   touchMru(tabId);
   scheduleCapture(windowId);
   watchCycling(tab);
+  watchFlips(tab);
   dupeOnActivate(tab).catch(() => {});
 });
 
@@ -407,12 +408,13 @@ async function restoreOnce(asks) {
 // design: once a day at most, three times ever, never soon after using Tabatha, never again once
 // the habit is there (NUDGE in constants.js), and "Don't show again" ends it.
 let quietAt = 0;   // a tab was just opened or closed, or Tabatha just switched: the next activation isn't the user cycling
-const steps = new Map(); // windowId -> { index, t, n }
+const steps = new Map(); // windowId -> { index, t, n, id, back }: the tab now and the one before it
 async function watchCycling(tab) {
   const now = Date.now();
   const prev = steps.get(tab.windowId);
   let n = 0;
-  if (prev && now - prev.t < NUDGE.STEP_MS && now - quietAt > NUDGE.QUIET_AFTER_EVENT_MS && tab.index !== prev.index) {
+  // (back to the tab just left is going back and forth, not cycling: that is the Alt+Q Q tip's, watchFlips)
+  if (prev && now - prev.t < NUDGE.STEP_MS && now - quietAt > NUDGE.QUIET_AFTER_EVENT_MS && tab.index !== prev.index && tab.id !== prev.back) {
     const d = Math.abs(tab.index - prev.index);
     let adjacent = d === 1;
     if (!adjacent && (tab.index === 0 || prev.index === 0)) { // Ctrl+Tab wraps from the last tab to the first
@@ -421,7 +423,7 @@ async function watchCycling(tab) {
     }
     if (adjacent) n = prev.n + 1;
   }
-  steps.set(tab.windowId, { index: tab.index, t: now, n });
+  steps.set(tab.windowId, { index: tab.index, t: now, n, id: tab.id, back: prev ? prev.id : null });
   // A run: wait until the switching stops, then speak up on the tab the user landed on.
   if (n >= NUDGE.RUN_STEPS || (settleTimer && settleWin === tab.windowId)) {
     clearTimeout(settleTimer);
@@ -483,7 +485,8 @@ function injectNudge(type, showMs, text, key) {
     b.addEventListener('click', (e) => { if (!e.isTrusted) return; done(); chrome.runtime.sendMessage({ type, act }).catch(() => {}); });
     return b;
   };
-  row.append(btn(text.tryIt, 'b p1', 'try'), btn(text.ok, 'b', 'ok'), btn(text.never, 'b q', 'never'));
+  if (text.tryIt) row.append(btn(text.tryIt, 'b p1', 'try'));
+  row.append(btn(text.ok, 'b' + (text.tryIt ? '' : ' p1'), 'ok'), btn(text.never, 'b q', 'never'));
   const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.setAttribute('aria-label', text.close); x.textContent = '\u00d7';
   x.addEventListener('click', () => done());
   box.append(h, p, row, x); root.append(box);
@@ -491,6 +494,52 @@ function injectNudge(type, showMs, text, key) {
   function done() { clearTimeout(timer); host.remove(); delete window.__tabathaNudge; }
   window.__tabathaNudge = { host };
   (document.body || document.documentElement).append(host);
+}
+
+// ---- The Alt+Q Q tip (1.3.9): back and forth between the same two tabs (A, B, A, B) in one window, each switch within
+// FLIP_TIP.STEP_MS of the last, however it was done. Not after Tabatha itself switched, opened or closed a tab (quietAt),
+// not soon after Tabatha was opened or a real Alt+Q Q, never on the first day, once a day, three times ever.
+const flips = new Map(); // windowId -> { a, b, n, t }: the last two tabs and how many switches between them
+function watchFlips(tab) {
+  const now = Date.now();
+  const f = flips.get(tab.windowId);
+  if (!f || now - f.t > FLIP_TIP.STEP_MS || now - quietAt < NUDGE.QUIET_AFTER_EVENT_MS) { flips.set(tab.windowId, { a: null, b: tab.id, n: 0, t: now }); return; }
+  if (tab.id === f.b) return;
+  const n = tab.id === f.a ? f.n + 1 : 1; // back to the one before: the back-and-forth goes on; else a new pair starts
+  flips.set(tab.windowId, { a: f.b, b: tab.id, n, t: now });
+  if (n >= FLIP_TIP.FLIPS) { // once the switching stops, on the tab the user landed on
+    clearTimeout(flipTimer);
+    const win = tab.windowId;
+    flipTimer = setTimeout(async () => {
+      const [cur] = await chrome.tabs.query({ active: true, windowId: win }).catch(() => []);
+      if (cur) onFlipRun(cur.id).catch(() => {});
+    }, NUDGE.SETTLE_MS);
+  }
+}
+let flipTimer = null;
+async function getFlipTip() {
+  const v = (await chrome.storage.local.get(KEY.FLIP_NUDGE))[KEY.FLIP_NUDGE] || {};
+  const n = (x) => (Number.isFinite(x) && x >= 0 ? x : 0);
+  return { shown: n(v.shown), last: n(v.last), never: v.never === true };
+}
+const setFlipTip = async (patch) => chrome.storage.local.set({ [KEY.FLIP_NUDGE]: { ...(await getFlipTip()), ...patch } });
+async function onFlipRun(tabId) {
+  const now = Date.now();
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (!tab || !tab.active || !INJECTABLE.test(tab.url || '') || tab.incognito) return;
+  if (!(await getPrefs().catch(() => ({ flipTip: true }))).flipTip) return; // turned off ("Don't show again" or Settings)
+  const ft = await getFlipTip();
+  if (ft.never || ft.shown >= FLIP_TIP.MAX || now - ft.last < FLIP_TIP.GAP_MS) return;
+  const [onb, lo] = await Promise.all([getOnboard(), chrome.storage.session.get(KEY.LAST_OPEN)]);
+  if (onb.at && now - onb.at < FLIP_TIP.FIRST_DAY_MS) return;
+  if (now - (lo[KEY.LAST_OPEN] || 0) < FLIP_TIP.AFTER_USE_MS || now - flipAt < FLIP_TIP.AFTER_USE_MS) return;
+  const mac = await chrome.runtime.getPlatformInfo().then((p) => p.os === 'mac').catch(() => false);
+  await loadLang();
+  const key = mac ? 'Option+Q Q' : 'Alt+Q Q';
+  const text = { title: t('flipTitle'), body: t('flipBody', key), tryIt: '', ok: t('nudgeOk'), never: t('nudgeNever'), close: t('dismiss') };
+  await chrome.storage.session.set({ flipTipLast: { tab: tab.id, ...text } }); // what was shown (for tests; memory only)
+  await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: injectNudge, args: [MSG.FLIP_TIP, FLIP_TIP.SHOW_MS, text, key] });
+  await setFlipTip({ shown: ft.shown + 1, last: now });
 }
 
 chrome.windows.onFocusChanged.addListener(async (windowId) => {
@@ -1311,6 +1360,10 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       return;
     case MSG.DUPE:
       if (fromContentScript(sender)) dupeAnswer(msg, sender).catch(() => {});
+      return;
+    case MSG.FLIP_TIP:
+      if (!fromContentScript(sender)) return;
+      if (msg.act === 'never') { setFlipTip({ never: true }).catch(() => {}); updatePrefs({ flipTip: false }).catch(() => {}); }
       return;
     case MSG.NUDGE:
       if (!fromContentScript(sender)) return;

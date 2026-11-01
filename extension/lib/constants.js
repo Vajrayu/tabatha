@@ -13,6 +13,7 @@ export const MSG = Object.freeze({
   SWEEP_CANCEL: 'tabatha:sweep-cancel', // sweep window -> background
   CAPTURE_ONE: 'tabatha:capture-one', // switcher -> background: show one tab for a moment and capture it
   FLYOUT_DONE: 'tabatha:flyout-done', // first-run flyout dismissed (content script -> background)
+  FLIP_TIP: 'tabatha:flip-tip', // the Alt+Q Q tip answered (content script -> background): { act: 'ok'|'never' } (1.3.9)
   NUDGE: 'tabatha:nudge',   // "use Alt+Q" toast answered (content script -> background): { act: 'try'|'ok'|'never' }
   SLEEP: 'tabatha:sleep',   // switcher -> background, as it closes: unload these tabs ({ tabIds })
   TO_WINDOW: 'tabatha:to-window', // switcher -> background: the page hides or covers the overlay, open Tabatha as a window instead
@@ -49,6 +50,7 @@ export const KEY = Object.freeze({
   SWEEP: 'sweep',             // storage.session: { running, done, total } progress of "Capture all previews"
   STARS: 'stars',             // storage.local: { [normalizedUrl]: { u, ti, t } } pages the user starred
   VIEW: 'view',               // storage.local: { sort, collapsed: string[], panel, ptab, folder } how the switcher lays tabs out
+  FLIP_NUDGE: 'flipTip',      // storage.local: { day, shown, last, never } the Alt+Q Q tip (1.3.9; never sent anywhere)
   NUDGE: 'nudge',             // storage.local: { day, runs, shown, last, never } the "use Alt+Q" nudge (never sent anywhere)
   LAST_OPEN: 'lastOpen',      // storage.session: when the switcher last opened
   OWN_OPEN: 'ownOpen',        // storage.session: { until } Tabatha itself is opening pages (restore, reopen...): the duplicate note stays quiet
@@ -179,6 +181,18 @@ export const NUDGE = Object.freeze({
   MAX: 3,                       // and three times ever
   AFTER_USE_MS: 10 * 60 * 1000, // never within 10 minutes of opening Tabatha
   HABIT_OPENS: 30,              // after this many opens the habit is there: stop for good
+  SHOW_MS: 12000,
+});
+
+// The Alt+Q Q tip (1.3.9): someone going back and forth between the same two tabs (A, B, A, B: with the mouse, Ctrl+Tab,
+// Ctrl+Shift+Tab, anything) is told that Alt+Q Q flips to the previous tab. Same restraint as the Alt+Q tip.
+export const FLIP_TIP = Object.freeze({
+  STEP_MS: 90 * 1000,           // each switch of the back-and-forth within this long of the one before
+  FLIPS: 3,                     // A→B→A→B: three switches between the same two tabs
+  GAP_MS: 24 * 3600 * 1000,     // at most once a day
+  MAX: 3,                       // three times ever
+  FIRST_DAY_MS: 24 * 3600 * 1000, // never on the first day after install
+  AFTER_USE_MS: 10 * 60 * 1000, // never within 10 minutes of opening Tabatha, nor of a real Alt+Q Q
   SHOW_MS: 12000,
 });
 

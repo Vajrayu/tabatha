@@ -501,6 +501,7 @@ export async function getPrefs() {
     showClosed: v.showClosed !== false, // 1.3.8: the "Recently closed" section (off: only a search shows closed tabs)
     dupeNote: v.dupeNote !== false, // 1.3.8: the "Already open in another tab" note on pages ("Don't show again" turns it off)
     nudge: v.nudge !== false, // 1.3.8: the occasional "use Alt+Q" tip on pages ("Don't show again" turns it off)
+    flipTip: v.flipTip !== false, // 1.3.9: the occasional "Alt+Q Q goes back" tip on pages ("Don't show again" turns it off)
     pageText: v.pageText === true, // 1.3.9: search inside pages (off until the user turns it on; lib/pagetext.js)
     pageSkip: Array.isArray(v.pageSkip) ? v.pageSkip.filter((x) => typeof x === 'string').slice(0, 200) : [], // sites never read
   };

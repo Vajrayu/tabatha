@@ -394,6 +394,7 @@ M = {
  "mapStats": "$1 pestañas · $2 centros · $3 duplicados", "mapHubTip": "$1 pestañas",
  "mapLegCur": "Estás aquí", "mapLegDupe": "Duplicada", "mapLegSleep": "Dormida", "mapLegOpener": "Abierta desde",
  "mapProText": "Todas tus pestañas como un mapa vivo: por sitio, ventana o grupo, con el rastro de qué pestaña abrió cuál. Haz clic en un punto para ir allí.", "mapProLink": "El mapa, con Pro →", "mapProQuiet": "Parte de Pro.",
+ "flipTitle": "¿Vas y vienes?", "flipBody": "$1 (Q dos veces) te lleva directo a la pestaña anterior.", "setFlip": "De vez en cuando, un consejo sobre Alt+Q Q (volver a la pestaña anterior)",
  "pcName": "Tabatha Pro",
  "pcFreeSub": "No vuelvas a perder una pestaña.",
  "pcFree1": "Encuentra cualquier pestaña que cerraste en los últimos 90 días",

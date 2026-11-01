@@ -2003,6 +2003,15 @@
  "mapProQuiet": {
   "message": "Входит в Pro."
  },
+ "flipTitle": {
+  "message": "Переключаетесь туда-обратно?"
+ },
+ "flipBody": {
+  "message": "$1 (Q дважды) сразу возвращает на предыдущую вкладку."
+ },
+ "setFlip": {
+  "message": "Иногда совет про Alt+Q Q (назад на предыдущую вкладку)"
+ },
  "pcName": {
   "message": "Tabatha Pro"
  },

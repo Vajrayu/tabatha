@@ -405,6 +405,7 @@ M = {
  "mapStats": "$1 tabs · $2 hubs · $3 duplicates", "mapHubTip": "$1 tabs",
  "mapLegCur": "You are here", "mapLegDupe": "Duplicate", "mapLegSleep": "Asleep", "mapLegOpener": "Opened from",
  "mapProText": "See all your tabs as a living map: by site, window or group, with the trails of which tab opened which. Click any dot to go there.", "mapProLink": "Get the map with Pro →", "mapProQuiet": "Part of Pro.",
+ "flipTitle": "Going back and forth?", "flipBody": "$1 (tap Q twice) jumps straight back to the tab you were on before.", "setFlip": "Now and then, a tip for Alt+Q Q (back to the previous tab)",
  "pcName": "Tabatha Pro",
  "pcFreeSub": "Never lose a tab again.",
  "pcFree1": "Find any tab you closed in the last 90 days",

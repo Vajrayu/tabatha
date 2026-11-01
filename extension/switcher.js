@@ -3670,7 +3670,7 @@ async function openSettings(anchor, { redraw = false } = {}) {
   if (!redraw && closeIfOpen(anchor)) return; // the gear again closes Settings
   document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
   const [prefs, plan, keys] = await Promise.all([
-    getPrefs().catch(() => ({ lang: 'auto', startup: false, restoreOffer: true, showClosed: true, dupeNote: true, nudge: true, pageText: false, pageSkip: [] })),
+    getPrefs().catch(() => ({ lang: 'auto', startup: false, restoreOffer: true, showClosed: true, dupeNote: true, nudge: true, flipTip: true, pageText: false, pageSkip: [] })),
     planInfo().catch(() => ({ pro: false, email: '' })),
     chrome.commands.getAll().then((cs) => (cs.find((c) => c.name === 'open-switcher') || {}).shortcut || '').catch(() => ''),
   ]);
@@ -3726,6 +3726,7 @@ async function openSettings(anchor, { redraw = false } = {}) {
   // The notes Tabatha draws on pages (1.3.8): each has "Don't show again" there, and comes back from here.
   const dupeRow = check('set-dupe', t('setDupe'), prefs.dupeNote, 'dupeNote');
   const nudgeRow = check('set-nudge', t('setNudge'), prefs.nudge, 'nudge');
+  const flipRow = check('set-flip', t('setFlip'), prefs.flipTip, 'flipTip');
   nudgeRow.querySelector('input').addEventListener('change', (e) => { if (e.target.checked) updateNudge((x) => ({ ...x, never: false, shown: 0 })).catch(() => {}); });
   closedRow.querySelector('input').addEventListener('change', (e) => { state.showClosed = e.target.checked; refresh(); });
   const sc = h('button', 'setrow' + (keys ? '' : ' warn'));
@@ -3737,7 +3738,7 @@ async function openSettings(anchor, { redraw = false } = {}) {
   const scNote = keys ? [] : [h('p', 'pfine warnline', t('setKeysWarn', IS_MAC ? 'Option+Q' : 'Alt+Q'))];
   pop.append(h('h4', '', t('settings')), h('label', '', t('setLang')), lang,
     check('set-startup', t('setStartup'), prefs.startup, 'startup'), h('p', 'pfine', t('setStartupNote')),
-    check('set-restore', t('setRestore'), prefs.restoreOffer, 'restoreOffer'), closedRow, ptRow, ptNote, forget, dupeRow, nudgeRow, ...(!!pro && plan.pro ? historyRow() : []), sc, ...scNote, settingsProCard(!!pro && plan.pro, plan.email));
+    check('set-restore', t('setRestore'), prefs.restoreOffer, 'restoreOffer'), closedRow, ptRow, ptNote, forget, dupeRow, nudgeRow, flipRow, ...(!!pro && plan.pro ? historyRow() : []), sc, ...scNote, settingsProCard(!!pro && plan.pro, plan.email));
   pop.addEventListener('click', (e) => e.stopPropagation());
   pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); pop.remove(); el.search.focus(); } });
   pop._anchor = anchor;

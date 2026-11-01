@@ -1763,6 +1763,15 @@
  "mapProQuiet": {
   "message": "Parte de Pro."
  },
+ "flipTitle": {
+  "message": "¿Vas y vienes?"
+ },
+ "flipBody": {
+  "message": "$1 (Q dos veces) te lleva directo a la pestaña anterior."
+ },
+ "setFlip": {
+  "message": "De vez en cuando, un consejo sobre Alt+Q Q (volver a la pestaña anterior)"
+ },
  "pcName": {
   "message": "Tabatha Pro"
  },

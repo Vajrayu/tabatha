@@ -1763,6 +1763,15 @@
  "mapProQuiet": {
   "message": "Part of Pro."
  },
+ "flipTitle": {
+  "message": "Going back and forth?"
+ },
+ "flipBody": {
+  "message": "$1 (tap Q twice) jumps straight back to the tab you were on before."
+ },
+ "setFlip": {
+  "message": "Now and then, a tip for Alt+Q Q (back to the previous tab)"
+ },
  "pcName": {
   "message": "Tabatha Pro"
  },

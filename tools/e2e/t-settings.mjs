@@ -39,7 +39,7 @@ const clickIn = (f, sel, text) => f.evaluate(([s, tx]) => { const b = [...docume
   const f = () => T.frame(a);
   let c = await card(f());
   T.log('Settings opens with the language picker', !!c && c.lang);
-  T.log('rows: start-up, bring back windows, (1.3.8) "Show recently closed tabs", (1.3.9) "Search inside pages" OFF, the duplicate note, the Alt+Q tip (on)', c && c.rows.length === 6 && c.rows[0].text === 'Open Tabatha when Chrome starts' && c.rows[1].text === 'Offer to bring back windows after a restart' && /^Show recently closed tabs/.test(c.rows[2].text) && c.rows[2].on && c.rows[3].text === 'Search inside pages you visit' && !c.rows[3].on && /^Note when a page is already open/.test(c.rows[4].text) && c.rows[4].on && /^Now and then, a tip to use Alt\+Q/.test(c.rows[5].text) && c.rows[5].on, JSON.stringify(c && c.rows));
+  T.log('rows: start-up, bring back windows, (1.3.8) "Show recently closed tabs", (1.3.9) "Search inside pages" OFF, the duplicate note, the Alt+Q tip, (1.3.9) the Alt+Q Q tip (on)', c && c.rows.length === 7 && c.rows[0].text === 'Open Tabatha when Chrome starts' && c.rows[1].text === 'Offer to bring back windows after a restart' && /^Show recently closed tabs/.test(c.rows[2].text) && c.rows[2].on && c.rows[3].text === 'Search inside pages you visit' && !c.rows[3].on && /^Note when a page is already open/.test(c.rows[4].text) && c.rows[4].on && /^Now and then, a tip to use Alt\+Q/.test(c.rows[5].text) && c.rows[5].on && /^Now and then, a tip for Alt\+Q Q/.test(c.rows[6].text) && c.rows[6].on, JSON.stringify(c && c.rows));
   T.log('…the restart offer is on for a new install', c && c.rows[1].on === true && ((await prefs(T)) || {}).restoreOffer !== false, JSON.stringify(await prefs(T)));
   const bound = await T.sw.evaluate(async () => (await chrome.commands.getAll()).find((x) => x.name === 'open-switcher').shortcut);
   T.log('a "Keyboard shortcut" row shows the current binding with ›', c && c.keys && c.keys.label === 'Keyboard shortcut' && !!bound && c.keys.kbd === bound && c.keys.chev, `${JSON.stringify(c && c.keys)} bound=${bound}`);
@@ -109,7 +109,7 @@ const clickIn = (f, sel, text) => f.evaluate(([s, tx]) => { const b = [...docume
   T.log('…its 3 lines', k && JSON.stringify(k.lines) === JSON.stringify(['Closed tabs and sessions kept 90 days', 'Every closed window, any time', 'New Pro features arrive with updates']), JSON.stringify(k && k.lines));
   T.log('…"Your account" and "What\'s coming"', k && JSON.stringify(k.links) === JSON.stringify(['Your account', 'What’s coming']), JSON.stringify(k && k.links));
   T.log('…no selling: no price, no Get Pro, no "Not ready yet", no "and more"', k && !k.price && !k.btn && !k.fine && !k.more && !/Get Pro|\$12|Not ready/.test(c.text));
-  T.log('…the same rows as Free, plus "Search my Chrome history too" (Pro, 25 Oct)', c && c.rows.length === 7 && c.keys && c.lang && !!c.text && c.text.includes('Search my Chrome history too'));
+  T.log('…the same rows as Free, plus "Search my Chrome history too" (Pro, 25 Oct)', c && c.rows.length === 8 && c.keys && c.lang && !!c.text && c.text.includes('Search my Chrome history too'));
   await clickIn(f(), '.procard .row .lnk', 'Your account'); await sleep(800);
   T.log('"Your account" opens /account (from=extension-settings)', (await urls(T)).some((u) => /\/account\?from=extension-settings&/.test(u)), (await urls(T)).join(' '));
   await a.bringToFront(); await openSet(T, a);
