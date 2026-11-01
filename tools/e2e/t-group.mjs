@@ -5,8 +5,8 @@ import { launch } from './lib.mjs';
 const T = await launch(process.env.EXT);
 const ev = (fn, arg) => T.sw.evaluate(fn, arg);
 const [a] = await T.open(['alpha', 'beta']);
-// An existing user who updated from 1.3.4, whose sort was "By site" (previews are there, so no capture card).
-await ev(() => chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: true, cap: chrome.runtime.getManifest().version }, view: { sort: 'site' }, wnFrom: '1.3.4' }));
+// An existing user who updated from 1.3.7 (from older ones the update starts with the tour's tasks, 1.3.8), whose sort was "By site" (previews are there, so no capture card).
+await ev(() => chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: true, cap: chrome.runtime.getManifest().version }, view: { sort: 'site' }, wnFrom: '1.3.7' }));
 for (const n of ['gamma', 'gamma', 't1']) await ev(async (u) => { await chrome.tabs.create({ url: u, active: false }); }, T.url(n));
 await ev(async (u) => { await chrome.windows.create({ url: u, focused: false }); }, T.url('t2'));
 await a.bringToFront(); await T.tap(a);
@@ -15,7 +15,7 @@ await a.waitForTimeout(900);
 
 // The update walkthrough, once.
 const news = await f().evaluate(() => !document.getElementById('modal').hidden && document.getElementById('dlg-title').textContent);
-T.log('an updated user sees the walkthrough of what changed, once', !!news && /^Jump back in a blink\.New$/.test(news), String(news).slice(0, 60));
+T.log('an updated user sees the walkthrough of what changed, once', !!news && /^Search inside pagesNew$/.test(news), String(news).slice(0, 60));
 await a.keyboard.press('Escape'); await a.waitForTimeout(300);
 T.log('Esc closes it (Tabatha stays open)', (await f().evaluate(() => document.getElementById('modal').hidden)) && (await T.isOpen(a)));
 await a.keyboard.press('Escape'); await a.waitForTimeout(400);

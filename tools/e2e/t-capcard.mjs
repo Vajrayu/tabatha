@@ -7,7 +7,7 @@
 // site's tint, with the page title. (The tiers by tab count are in t-captiers.)
 import { launch } from './lib.mjs';
 
-const T = await launch(process.env.EXT);
+const T = await launch(process.env.EXT); // (updaters come from 1.3.7: from older ones the update starts with the tour's tasks, 1.3.8)
 const ev = (fn, arg) => T.sw.evaluate(fn, arg);
 const version = await ev(() => chrome.runtime.getManifest().version);
 const [a] = await T.open(['alpha']);
@@ -36,7 +36,7 @@ await T.ctx.addInitScript((sleepy) => {
   chrome.tabs.query = async (o) => (await q(o)).map((x) => (x.id === sleepy ? { ...x, discarded: true } : x));
 }, ids.t3);
 
-await ev(() => chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: true, cap: '' }, wnFrom: '1.3.6' }));
+await ev(() => chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: true, cap: '' }, wnFrom: '1.3.7' }));
 await T.tap(a); await a.waitForTimeout(400);
 let card = await T.capCard(a);
 // 8 tabs are open (this page, five visited ones, the sleeping one, chrome://version); 5 of them need a preview.
@@ -65,7 +65,7 @@ await a.waitForTimeout(400);
 const toast = await within(f().evaluate(() => { const x = document.getElementById('toast'); return x.hidden ? '' : x.textContent; }));
 T.log('…saying "Done: 5 previews."', toast === 'Done: 5 previews.', String(toast));
 await a.waitForTimeout(500);
-T.log('…and then the walkthrough starts', /^Jump back in a blink/.test(String(await title())), String(await title()));
+T.log('…and then the walkthrough starts', /^Search inside pages/.test(String(await title())), String(await title()));
 const idx = await ev(() => chrome.storage.local.get('pvidx').then((o) => o.pvidx || {}));
 const at = names.slice().reverse().map((n) => { const k = Object.keys(idx).find((u) => u.endsWith('/' + n + '.html')); return k ? idx[k].t : 0; });
 T.log('the run went most recently used first (beta, gamma, delta, t1, t2)', at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), JSON.stringify(at.map((x) => x - at[0])));
@@ -107,12 +107,12 @@ T.log('…and the answer is saved', (await ev(() => chrome.storage.local.get('on
 await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 
 // Updaters: the card comes at the start of their walkthrough when more than half of their tabs have no preview.
-await ev(() => chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: true, cap: '1.3.4' }, wnFrom: '1.3.4' }));
+await ev(() => chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: true, cap: '1.3.4' }, wnFrom: '1.3.7' }));
 await T.tap(a); await a.waitForTimeout(400);
 card = await T.capCard(a);
 T.log('an updater with most previews missing gets the card first', !!card, card && card.text);
 await a.keyboard.press('Escape'); await a.waitForTimeout(300);
-T.log('…then their update walkthrough', String(await title()).startsWith('Jump back in a blink'), String(await title()));
+T.log('…then their update walkthrough', String(await title()).startsWith('Search inside pages'), String(await title()));
 await a.keyboard.press('Escape'); await a.waitForTimeout(300); await a.keyboard.press('Escape'); await a.waitForTimeout(400);
 // Previews for most tabs: no card, just the walkthrough.
 await ev(async () => {
@@ -121,9 +121,9 @@ await ev(async () => {
   let s = ''; for (const x of b) s += String.fromCharCode(x);
   const img = 'data:image/jpeg;base64,' + btoa(s); const now = Date.now(); const set = {}; const idx = {};
   for (const x of (await chrome.tabs.query({})).filter((t) => /^http/.test(t.url)).slice(0, 5)) { const u = x.url; set['pv:' + u] = { img, t: now }; idx[u] = { t: now, n: img.length, s: now }; }
-  set.pvidx = idx; set.onb = { at: 1, flyout: true, tour: true, cap: '1.3.4' }; set.wnFrom = '1.3.4';
+  set.pvidx = idx; set.onb = { at: 1, flyout: true, tour: true, cap: '1.3.4' }; set.wnFrom = '1.3.7';
   await chrome.storage.local.set(set);
 });
 await T.tap(a); await a.waitForTimeout(400);
-T.log('an updater whose tabs mostly have previews goes straight to the walkthrough', !(await within(T.capCard(a).catch(() => null))) && String(await title()).startsWith('Jump back in a blink'), String(await title()));
+T.log('an updater whose tabs mostly have previews goes straight to the walkthrough', !(await within(T.capCard(a).catch(() => null))) && String(await title()).startsWith('Search inside pages'), String(await title()));
 await T.close();
