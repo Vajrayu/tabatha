@@ -32,6 +32,7 @@ async function putToSleep(id) {
 export async function restoreWindows(wins, { onProgress = () => {} } = {}) {
   const total = wins.reduce((n, w) => n + (w.pick ? w.pick.length : w.tabs.length), 0);
   let done = 0, windows = 0, tabs = 0;
+  const ids = []; // the windows made
   await markOwnOpen(LIMITS.RESTORE_OWN_MS).catch(() => {}); // the duplicate note stays quiet while pages pour in
   const sleepers = [];
   for (const w of wins) {
@@ -64,9 +65,10 @@ export async function restoreWindows(wins, { onProgress = () => {} } = {}) {
       }
     }
     windows++;
+    ids.push(win.id);
     tabs += made.length;
   }
   // Put the rest to sleep a few at a time, as Chrome learns their addresses.
   for (let i = 0; i < sleepers.length; i += 6) await Promise.all(sleepers.slice(i, i + 6).map(putToSleep));
-  return { windows, tabs };
+  return { windows, tabs, ids };
 }

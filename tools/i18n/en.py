@@ -417,7 +417,7 @@ M = {
  "mapDropHere": "Drop a tab here", "mapDragHint": "Drag a tab to another window to move it there. A click goes to the tab.", "mapDragHintGroups": "Drag a tab onto a group to put it there, or onto Ungrouped to take it out.",
  "mapStatsWin": "$1 tabs · $2 windows", "mapStatsGroups": "$1 tabs · $2 groups", "mapStatsTrails": "$1 trails · $2 pages", "mapGroupsOff": "Turn on tab groups to see your tabs by group and move them between groups.",
  "mapTrailMeta": "$1 pages · $2", "mapTrailOpen": "$1 open", "mapCloseTrail": "Close its tabs", "mapCloseSure": "Close $1? Click again", "mapCopyTrail": "Copy as list", "mapCopied": "Trail copied",
- "mapOpenedFrom": "opened from $1", "mapLoading": "Finding your trails…", "mapNoTrails": "No trails yet", "mapNoTrailsBody": "As you click from page to page, Tabatha draws how you got there: the pages you moved through in each tab, and the tabs they opened. Come back after a little browsing.",
+ "mapOpenedFrom": "opened from $1", "mapLoading": "Finding your trails…", "mapNoTrails": "No trails yet", "mapMore": "Showing the $1 most recent trails of $2. A shorter range shows fewer at a time.", "mapNoTrailsBody": "As you click from page to page, Tabatha draws how you got there: the pages you moved through in each tab, and the tabs they opened. Come back after a little browsing.",
  "mapDupOf": "duplicated from $1", "mapCopy": "COPY",
  "mapBySite": "Sites", "mapByWindow": "Windows", "mapByGroup": "Groups",
  "mapStats": "$1 tabs · $2 hubs · $3 duplicates", "mapHubTip": "$1 tabs",

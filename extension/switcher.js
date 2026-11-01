@@ -114,7 +114,6 @@ const state = {
   spaces: [],      // 1.3.9: workspaces (lib/spaces.js)
   map: null,       // 1.3.9: the map of your tabs while it is open (lib/graph.js)
   usageOn: false,  // 1.3.9: the user shares usage counts (lib/usage.js)
-  mapMode: 'site',
   boot: 0,         // this browser session (bootAt): a workspace follows window wid of session b
   histRecent: null, // "Show more" past the closed-tab log: recent pages from Chrome's history (Pro, when histOn), read on demand
   stats: null,     // tab counts per day and the record (lib/tabstats.js), Pro's metrics
@@ -1451,38 +1450,30 @@ async function goToTab(tab) {
 // Trails and page text live in the worker's IndexedDB. The switcher asks the worker for them: drawn over a page, its own
 // storage may be partitioned by that page (an empty database). Read directly only if the worker can't answer.
 async function askWorker(msg, key, direct) {
-  try { const r = await chrome.runtime.sendMessage(msg); if (r && r.ok) return r[key] || []; } catch {}
+  try { const r = await chrome.runtime.sendMessage(msg); if (r && r.ok) return key ? r[key] ?? [] : true; } catch {}
   return direct().catch(() => []);
 }
-const MAP_MODES = ['trails', 'window', 'group'];
+// Deleting page text goes through the worker too (a delete here could empty only this frame's copy): all of it, or a site's.
+const forgetText = (site) => askWorker({ type: MSG.PAGES_FORGET, ...(site ? { site } : {}) }, '', () => (site ? forgetPagesOn(site) : forgetPages()));
 async function showMap() {
   if (state.map) return;
   if (!state.proOn) return mapPro();
   useCount('map');
   document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
-  const counts = new Map();
-  for (const x of state.tabs) { const k = normalizeUrl(urlOf(x)); counts.set(k, (counts.get(k) || 0) + 1); }
   let moved = false;
   state.map = openMap({
-    root: el.app, tabs: state.tabs, windows: state.windows, boot: state.boot, current: CTX.srcTab, t, favicon, urlOf, norm: normalizeUrl,
-    mode: MAP_MODES.includes(state.mapMode) ? state.mapMode : 'trails', trailView: state.mapView, trailRange: state.mapRange,
-    groupsOn: state.groupsOn, groups: [...state.groupInfo.values()].map((g) => ({ ...g, hex: GROUP_HEX[g.color] || '#9aa0a6' })),
-    dupe: (x) => counts.get(normalizeUrl(urlOf(x))) > 1, asleep: (x) => !!x.discarded && state.slept.has(x.id),
+    root: el.app, tabs: state.tabs, boot: state.boot, current: CTX.srcTab, t, favicon, urlOf, norm: normalizeUrl,
+    trailView: state.mapView, trailRange: state.mapRange,
     thumb: (x) => (state.previews[x.id] && state.previews[x.id].img) || null,
     thumbsFor: async (urls) => { const got = await getPreviews(urls); const out = {}; for (const [k, p] of Object.entries(got)) out[k] = p.img; return out; },
     loadTrails: (since) => askWorker({ type: MSG.TRAILS, since }, 'trails', () => getTrails({ since })),
     time: (ms) => timeAgo(ms / 1000), span: (a, b) => dur(Math.max(60, Math.round((b - a) / 1000))),
     onPick: (tab) => { const m = state.map; state.map = null; if (m) m.close(); goToTab(tab); },
     onOpen: (url) => openUrl(url),
-    onMove: async (tab, windowId) => { try { await chrome.tabs.move(tab.id, { windowId, index: -1 }); moved = true; return true; } catch { toast(t('actFailed')); return false; } },
-    onGroup: async (tab, groupId) => {
-      try { if (groupId < 0) await chrome.tabs.ungroup(tab.id); else await chrome.tabs.group({ tabIds: [tab.id], groupId }); moved = true; return true; } catch { toast(t('actFailed')); return false; }
-    },
-    onEnableGroups: async () => { const ok = await enableGroups(); if (ok) state.groupsOn = true; return ok; },
     onCloseTabs: async (ids) => { try { await chrome.tabs.remove(ids); moved = true; toast(tn('closedN', ids.length)); } catch { toast(t('actFailed')); } },
     onCopy: async (text) => toast((await copyText(text)) ? t('mapCopied') : t('copyFailed')),
     onClose: () => {
-      if (state.map) { state.mapMode = state.map.mode; state.mapView = state.map.trailView; state.mapRange = state.map.trailRange; }
+      if (state.map) { state.mapView = state.map.trailView; state.mapRange = state.map.trailRange; }
       state.map = null; $('map-btn').setAttribute('aria-pressed', 'false'); el.search.focus({ preventScroll: true });
       if (moved && !state.done) reload();
     },
@@ -1802,13 +1793,16 @@ function roomForStrip() {
 // Run it: an address opens in a tab, anything else goes to the user's own Chrome search engine. Next to the
 // current tab, or in it when it is empty (a New Tab page or a blank page).
 // The worker does the work (background.js webSearch): this page may close the moment the new tab shows.
+let webGoing = false; // a search on its way: Enter again (or a held Enter) waits for it instead of opening a second tab
 async function runWebSearch() {
-  useCount('web_searches');
   const q = state.query.trim();
-  if (!q || state.done) return;
+  if (!q || state.done || webGoing) return;
+  webGoing = true;
+  useCount('web_searches');
   asking = true; // the new tab takes the focus: that is not the user leaving
   const r = await chrome.runtime.sendMessage({ type: MSG.WEB_SEARCH, q, tabId: CTX.srcTab, windowId: CTX.srcWin }).catch((e) => ({ ok: false, error: e && e.message }));
   asking = false;
+  webGoing = false;
   if (r && r.ok) return finish('switch');
   if (state.done) return;
   console.warn('[Tabatha] could not search the web:', r && r.error);
@@ -3877,7 +3871,7 @@ async function sitesView(pop, anchor) {
       x.addEventListener('click', async (e) => { e.stopPropagation(); noPv = noPv.filter((y) => y !== site); noPt = noPt.filter((y) => y !== site); await save(); draw(); });
       row.append(ic, h('b', '', site),
         sw(!noPv.includes(site), t('sitesPreviews'), async (on) => { noPv = on ? noPv.filter((y) => y !== site) : [...noPv, site]; if (!on) await forgetPreviewsOn(site).catch(() => {}); await save(); if (!noPv.includes(site) && !noPt.includes(site)) draw(); }),
-        sw(!noPt.includes(site), t('sitesText'), async (on) => { noPt = on ? noPt.filter((y) => y !== site) : [...noPt, site]; if (!on) await forgetPagesOn(site).catch(() => {}); await save(); if (!noPv.includes(site) && !noPt.includes(site)) draw(); }),
+        sw(!noPt.includes(site), t('sitesText'), async (on) => { noPt = on ? noPt.filter((y) => y !== site) : [...noPt, site]; if (!on) await forgetText(site); await save(); if (!noPv.includes(site) && !noPt.includes(site)) draw(); }),
         x);
       list.append(row);
     }
@@ -3891,7 +3885,7 @@ async function sitesView(pop, anchor) {
     if (!site || !(site === 'localhost' || /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(site))) { err.textContent = t('sitesBad'); err.hidden = false; return; }
     if (!noPv.includes(site)) noPv.push(site);
     if (!noPt.includes(site)) noPt.push(site);
-    await Promise.all([forgetPreviewsOn(site).catch(() => {}), forgetPagesOn(site).catch(() => {})]);
+    await Promise.all([forgetPreviewsOn(site).catch(() => {}), forgetText(site)]);
     await save();
     input.value = '';
     useCount('site_rules');
@@ -3963,7 +3957,7 @@ async function openSettings(anchor, { redraw = false } = {}) {
     e.stopPropagation();
     if (!pointerAllowed()) return;
     if (!armed('pt-forget')) { forget.textContent = t('ptForgetSure'); setTimeout(() => { if (forget.isConnected) forget.textContent = t('ptForget'); }, 3500); return; }
-    await forgetPages().catch(() => {});
+    await forgetText();
     forget.textContent = t('ptForget');
     clearPageHits(); refresh();
     toast(t('ptForgotten'));
@@ -3971,10 +3965,10 @@ async function openSettings(anchor, { redraw = false } = {}) {
   ptRow.querySelector('input').addEventListener('change', (e) => {
     state.ptOn = e.target.checked;
     forget.hidden = !state.ptOn;
-    if (!state.ptOn) { forgetPages().catch(() => {}); clearPageHits(); refresh(); }
+    if (!state.ptOn) { forgetText(); clearPageHits(); refresh(); }
     findInPages();
   });
-  countPages().then((n) => { if (n && ptRow.isConnected) { const x = ptText + ' ' + tn('ptKept', n); const i = ptRow.querySelector('.sinfo'); i.title = x; i.setAttribute('aria-label', x); ptRow.dataset.note = x; } }).catch(() => {});
+  askWorker({ type: MSG.PAGES_COUNT }, 'n', () => countPages()).then((n) => { if (n && ptRow.isConnected) { const x = ptText + ' ' + tn('ptKept', n); const i = ptRow.querySelector('.sinfo'); i.title = x; i.setAttribute('aria-label', x); ptRow.dataset.note = x; } }).catch(() => {});
   // The notes Tabatha draws on pages (1.3.8): each has "Don't show again" there, and comes back from here.
   const dupeRow = check('set-dupe', t('setDupe'), prefs.dupeNote, 'dupeNote');
   const nudgeRow = check('set-nudge', t('setNudge'), prefs.nudge, 'nudge');

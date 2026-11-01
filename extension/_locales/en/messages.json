@@ -1952,6 +1952,9 @@
  "mapNoTrails": {
   "message": "No trails yet"
  },
+ "mapMore": {
+  "message": "Showing the $1 most recent trails of $2. A shorter range shows fewer at a time."
+ },
  "mapNoTrailsBody": {
   "message": "As you click from page to page, Tabatha draws how you got there: the pages you moved through in each tab, and the tabs they opened. Come back after a little browsing."
  },

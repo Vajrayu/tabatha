@@ -651,6 +651,7 @@ export default {
 "mapOpenedFrom": "opened from $1",
 "mapLoading": "Finding your trails…",
 "mapNoTrails": "No trails yet",
+"mapMore": "Showing the $1 most recent trails of $2. A shorter range shows fewer at a time.",
 "mapNoTrailsBody": "As you click from page to page, Tabatha draws how you got there: the pages you moved through in each tab, and the tabs they opened. Come back after a little browsing.",
 "mapDupOf": "duplicated from $1",
 "mapCopy": "COPY",

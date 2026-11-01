@@ -40,8 +40,8 @@ import { noteCount, noteSeen } from './lib/tabstats.js';
 import { getSpaces, followSpaces } from './lib/spaces.js';
 import { followNames } from './lib/winnames.js';
 import { addStep, titleStep, stepOf, pruneTrails, forgetTrails, getTrails, sameish, TRAIL_DAYS } from './lib/trails.js';
-import { count, sendIfDue } from './lib/usage.js';
-import { savePage, pageSavedAt, prunePages, isSensitive, searchPages, PAGE_READ_MS, PAGE_FRESH_MS } from './lib/pagetext.js';
+import { count, sendIfDue, getUsage, weekOf } from './lib/usage.js';
+import { savePage, pageSavedAt, prunePages, isSensitive, searchPages, forgetPages, forgetPagesOn, countPages, PAGE_MAX, PAGE_READ_MS, PAGE_FRESH_MS } from './lib/pagetext.js';
 
 // With use_dynamic_url this is a per-session random origin, so pages can't
 // probe for the extension's permanent id.
@@ -255,7 +255,12 @@ async function trailing() {
   return trailCheck.on;
 }
 const tidOf = async (tabId) => trailAlias.get(tabId) || `${await bootId()}:${tabId}`;
+// Trails are pruned at start-up and every TRAIL_PRUNE_EVERY steps (Chrome can stay open for weeks: 90 days and TRAIL_MAX
+// would otherwise wait for a restart).
+const TRAIL_PRUNE_EVERY = 500;
+let trailWrites = 0;
 function trailWrite(tid, fn) {
+  if (++trailWrites % TRAIL_PRUNE_EVERY === 0) pruneTrails(TRAIL_DAYS).catch(() => {});
   const next = (trailQueue.get(tid) || Promise.resolve()).then(fn).catch(() => {});
   trailQueue.set(tid, next);
   next.then(() => { if (trailQueue.get(tid) === next) trailQueue.delete(tid); });
@@ -340,10 +345,14 @@ for (const ev of [chrome.tabs.onMoved, chrome.tabs.onAttached, chrome.tabs.onDet
 
 // Usage reports (1.3.9, opt-in; lib/usage.js): a week that has ended is sent with the version, language, Free/Pro, the
 // kind of computer, and counts read now: which settings are on, roughly how many tabs and windows, how many workspaces.
-let usageAt = 0;
+// Cheap checks first (this runs on Alt+Q): nothing unless the user turned it on and a week has ended; at most once an hour,
+// remembered in storage.session (the worker restarts often, so a variable here would let every restart try again).
 async function usageSend() {
-  if (Date.now() - usageAt < 3600e3) return; // at most once an hour
-  usageAt = Date.now();
+  const u = await getUsage();
+  if (u.on !== true || (!u.pend && u.week === weekOf())) return;
+  const S = chrome.storage.session;
+  if (Date.now() - ((await S.get('usageTry')).usageTry || 0) < 3600e3) return;
+  await S.set({ usageTry: Date.now() });
   const [prefs, plan, os, tabs, wins, spaces] = await Promise.all([getPrefs(), planInfo(), chrome.runtime.getPlatformInfo().then((p) => p.os).catch(() => 'other'),
     chrome.tabs.query({ windowType: 'normal' }).catch(() => []), chrome.windows.getAll({ windowTypes: ['normal'] }).catch(() => []), getSpaces().catch(() => [])]);
   await loadLang();
@@ -360,15 +369,27 @@ async function usageSend() {
 
 // Workspaces (1.3.9): open one from the switcher's list. Its window if Chrome still has it, else a new window with its
 // pages (the tab it showed awake, the rest asleep); the next snapshot ties the workspace to that window.
-async function openSpace(id) {
+// Once each: requests run one after another, and a workspace opened in the last minute (a double click, Enter twice)
+// focuses the window that brought it back instead of opening it again (the snapshot that ties them may not have run yet).
+let spaceChain = Promise.resolve();
+const spaceOpened = new Map(); // workspace id → { at, wid }
+function openSpace(id) {
+  const run = spaceChain.then(() => openSpaceOnce(id));
+  spaceChain = run.catch(() => {});
+  return run;
+}
+async function openSpaceOnce(id) {
   const s = (await getSpaces()).find((x) => x.id === id);
   if (!s) return { windows: 0 };
   const boot = await bootId();
-  const w = s.b === boot ? await chrome.windows.get(s.wid).catch(() => null) : null;
+  const recent = spaceOpened.get(id);
+  const wid = recent && Date.now() - recent.at < LIMITS.RESTORE_AGAIN_MS ? recent.wid : s.b === boot ? s.wid : null;
+  const w = wid !== null ? await chrome.windows.get(wid).catch(() => null) : null;
   if (w) { await chrome.windows.update(w.id, { focused: true }); return { windows: 0, focused: true }; }
   const r = await restoreWindows([s]);
+  if (r.ids && r.ids.length) spaceOpened.set(id, { at: Date.now(), wid: r.ids[0] });
   queueSnapshot(300);
-  return r;
+  return { windows: r.windows, tabs: r.tabs };
 }
 
 // ------------------------------------------------------------ "Your week" (1.3.7): counting only
@@ -413,11 +434,14 @@ async function readShownPage() {
   const [tab] = await chrome.tabs.query({ active: true, windowId: w.id });
   if (!tab || tab.status !== 'complete' || tab.discarded || isOwnUrl(tab.url) || isSensitive(tab.url, prefs.pageSkip)) return;
   if (Date.now() - (await pageSavedAt(tab.url)) < PAGE_FRESH_MS) return;
-  const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => (document.body ? document.body.innerText : '') }).catch(() => []);
+  // (cut in the page: a huge page's whole text needn't cross over when only PAGE_MAX characters are kept)
+  const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: (max) => (document.body ? document.body.innerText.slice(0, max) : ''), args: [PAGE_MAX * 2] }).catch(() => []);
   const text = r && typeof r.result === 'string' ? r.result : '';
   if (text.trim().length < 40) return;
   const still = await chrome.tabs.get(tab.id).catch(() => null);
   if (!still || still.url !== tab.url) return; // moved on to another page meanwhile
+  const now = await getPrefs(); // the switch or the site list may have changed while the page was read
+  if (!now.pageText || isSensitive(tab.url, now.pageSkip)) return;
   await savePage(tab.url, still.title || tab.title, text);
   if (++pageReads % 40 === 0) prunePagesNow().catch(() => {});
 }
@@ -426,6 +450,16 @@ async function prunePagesNow() {
   const open = new Set((await chrome.tabs.query({})).map((x) => normalizeUrl(x.url || '')).filter(Boolean));
   await prunePages(open, (await limits()).pageDays);
 }
+// Deleting follows the settings, here in the worker (whoever changed them; the switcher's own storage may be a copy
+// partitioned by the page it is drawn over): the switch turned off → all page text goes; a site added to Settings →
+// Sites → its text goes.
+chrome.storage.onChanged.addListener((c, area) => {
+  if (area !== 'local' || !c[KEY.PREFS]) return;
+  const was = c[KEY.PREFS].oldValue || {}, now = c[KEY.PREFS].newValue || {};
+  if (was.pageText === true && now.pageText !== true) return void forgetPages().catch(() => {});
+  const before = new Set(Array.isArray(was.pageSkip) ? was.pageSkip : []);
+  for (const site of Array.isArray(now.pageSkip) ? now.pageSkip : []) if (typeof site === 'string' && !before.has(site)) forgetPagesOn(site).catch(() => {});
+});
 chrome.tabs.onActivated.addListener(pageLook);
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => { if (tab.active && (info.status === 'complete' || info.url)) pageLook(); });
 chrome.windows.onFocusChanged.addListener(pageLook);
@@ -651,7 +685,8 @@ async function setup({ fresh = false } = {}) {
   if (fresh) cleanupPreviews().catch(() => {});
   limits().then((lim) => cleanupClosedLog(lim)).catch(() => {}); // ...and the closed-tab log (the plan's days and size)
   prunePast().catch(() => {}); // Pro's past sessions (none without Pro)
-  prunePagesNow().catch(() => {}); // search inside pages: drop what is too old
+  // search inside pages: drop what is too old; while the switch is off, all of it (if there is a database at all)
+  getPrefs().then(async (p) => (p.pageText ? prunePagesNow() : (await globalThis.indexedDB.databases()).some((x) => x.name === 'tabatha-pages') && forgetPages())).catch(() => {});
   limits().then((lim) => (lim.trails ? pruneTrails(TRAIL_DAYS) : forgetTrails())).catch(() => {}); // trails: Pro keeps 90 days; without Pro, none
   usageSend().catch(() => {}); // usage reports (opt-in): a week that ended goes out
   flushWeek().catch(() => {}); weekLook(); // "Your week": write what waits (this also drops days past 56) and start timing
@@ -812,7 +847,7 @@ function trigger(dir, tab, via = 'key') {
   const now = Date.now();
   if (now - lastTrigger < 120) return;
   lastTrigger = now;
-  usageSend().catch(() => {}); // (opt-in; at most once an hour, and only when a week has ended)
+  setTimeout(() => usageSend().catch(() => {}), 2000); // (opt-in; after the switcher is up; at most once an hour, only when a week has ended)
   if (now < flipUntil) return;
   if (via === 'key' && dir === 1 && tapOpen && tapOpen.dir === 1 && now - tapOpen.t < LIMITS.DOUBLE_TAP_MS) {
     flip(tapOpen.src, tab).catch((e) => console.warn('[Tabatha] could not flip:', e && e.message));
@@ -860,7 +895,14 @@ async function endLesson(v) {
 // search engine: next to the tab Tabatha was over, or in it when it is empty (a New Tab page or a blank page). It used to run
 // in the switcher, which opened about:blank and then asked Chrome to search in it; in real Chrome the new tab hides the page
 // the overlay sits on, the overlay closes, and the second call never came: Enter / Shift+Enter left an empty about:blank.
+// Once each: the same search for the same tab asked again within WEB_AGAIN_MS (two switchers, a click and an Enter) is
+// done once.
+const WEB_AGAIN_MS = 2000;
+let webLast = { key: '', at: 0 };
 async function webSearch(q, tabId, windowId) {
+  const key = q + '\u0000' + tabId;
+  if (webLast.key === key && Date.now() - webLast.at < WEB_AGAIN_MS) return;
+  webLast = { key, at: Date.now() };
   const url = addressUrl(q);
   await markOwnOpen();
   const cur = Number.isInteger(tabId) ? await chrome.tabs.get(tabId).catch(() => null) : null;
@@ -1413,6 +1455,16 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     case MSG.PAGES:
       if (!fromSwitcher(sender) || typeof msg.q !== 'string') return;
       searchPages(msg.q.slice(0, 200), { exact: msg.exact === true }).then((found) => respond({ ok: true, found }), () => respond({ ok: false, found: [] }));
+      return true;
+    case MSG.PAGES_FORGET: {
+      if (!fromSwitcher(sender)) return;
+      const site = typeof msg.site === 'string' ? msg.site.slice(0, 260) : '';
+      (site ? forgetPagesOn(site) : forgetPages()).then(() => respond({ ok: true }), () => respond({ ok: false }));
+      return true;
+    }
+    case MSG.PAGES_COUNT:
+      if (!fromSwitcher(sender)) return;
+      countPages().then((n) => respond({ ok: true, n }), () => respond({ ok: false }));
       return true;
     case MSG.SPACE_OPEN:
       // A workspace: its window if it is open (focused), else brought back like a closed window (asleep).

@@ -651,6 +651,7 @@ export default {
 "mapOpenedFrom": "abierta desde $1",
 "mapLoading": "Buscando tus rutas…",
 "mapNoTrails": "Aún no hay rutas",
+"mapMore": "Se muestran las $1 rutas más recientes de $2. Un periodo más corto muestra menos a la vez.",
 "mapNoTrailsBody": "Mientras vas de página en página, Tabatha dibuja cómo llegaste: las páginas por las que pasaste en cada pestaña y las pestañas que abrieron. Vuelve tras navegar un poco.",
 "mapDupOf": "duplicada de $1",
 "mapCopy": "COPIA",

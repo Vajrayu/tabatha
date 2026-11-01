@@ -24,6 +24,8 @@ export const MSG = Object.freeze({
   SPACE_OPEN: 'tabatha:space-open', // switcher -> background: open (or focus) this workspace ({ id })
   TRAILS: 'tabatha:trails', // switcher -> background: the trails since { since } (read in the worker: an overlay frame's storage can be partitioned by the page it sits on)
   PAGES: 'tabatha:pages', // switcher -> background: search inside pages ({ q, exact }), read in the worker for the same reason
+  PAGES_FORGET: 'tabatha:pages-forget', // switcher -> background: delete the saved page text (all, or { site }'s), in the worker for the same reason
+  PAGES_COUNT: 'tabatha:pages-count', // switcher -> background: how many pages have saved text
   RESTORE: 'tabatha:restore', // switcher -> background: bring back these windows, asleep ({ wins })
   RESTORE_PROGRESS: 'tabatha:restore-progress', // background -> switcher: { done, total } tabs opened so far
   TOUR_FLIP: 'tabatha:tour-flip', // switcher -> background: the tour's double tap: jump to the previous tab and open Tabatha there ({ src, step, replay })

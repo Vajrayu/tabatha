@@ -3,11 +3,11 @@
 // - Trails: how one page led to the next (lib/trails.js). As a graph (each trail a lane, its pages left to right, the tabs
 //   it opened branching below, joined by lines; drag to pan, wheel to zoom) or as a list (a section per trail).
 //   Pages still open are bright (a click goes to the tab), closed ones dashed (a click opens the page again).
-// - Windows / Groups: a column per window or tab group. Drag a card to another column to move the tab there.
 // Type to light up matches (Enter goes to the first). Nothing new is read here: the switcher hands over what it has.
 
 const hueOf = (s) => { let x = 7; for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) >>> 0; return x % 360; };
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+const MAX_CARDS = 600; // pages drawn at most (the newest trails first): 30 days of heavy browsing would be thousands of cards
 const CARD_W = 168, CARD_H = 118, GAP_X = 44, GAP_Y = 30, LANE_HEAD = 34, LANE_GAP = 26;
 
 export function openMap(o) {
@@ -17,12 +17,12 @@ export function openMap(o) {
   box.id = 'map';
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-label', t('mapTitle'));
-  const mode = 'trails';
   let tview = o.trailView === 'list' ? 'list' : 'graph';
   let range = ['7', '30'].includes(o.trailRange) ? o.trailRange : 'today';
   let query = '';
   let thumbs = {}; // normalized url → preview image (data URL)
   let trails = null;
+  let shown = []; // the trails drawn (MAX_CARDS)
 
   // ---- the top bar
   const top = h('div', 'maptop');
@@ -69,8 +69,8 @@ export function openMap(o) {
 
   // ---- a card: a tab, or a trail's page
   const norm = (u) => o.norm(u) || u;
-  function card({ u, ti, tab = null, gone = false, cur = false, dupe = false, asleep = false, meta = '' }) {
-    const c = h('button', 'mcard' + (gone ? ' gone' : '') + (cur ? ' cur' : '') + (dupe ? ' dupe' : '') + (asleep ? ' asleep' : ''));
+  function card({ u, ti, tab = null, gone = false, cur = false, meta = '' }) {
+    const c = h('button', 'mcard' + (gone ? ' gone' : '') + (cur ? ' cur' : ''));
     c.type = 'button';
     c.title = (ti || u) + (gone ? ' · ' + t('mapClosedPage') : '');
     c.dataset.find = ((ti || '') + ' ' + u).toLowerCase();
@@ -78,19 +78,12 @@ export function openMap(o) {
     const img = thumbs[norm(u)] || (tab && o.thumb(tab));
     if (img) { const i = h('img'); i.src = img; i.alt = ''; i.decoding = 'async'; th.append(i); }
     else { th.classList.add('soft'); th.style.setProperty('--hue', String(hueOf(hostOf(u)))); const f = h('img', 'fav'); f.src = o.favicon(u); f.alt = ''; th.append(f); }
-    if (dupe) th.append(h('span', 'mbadge dupe', '2×'));
-    if (asleep) th.append(h('span', 'mbadge zz', 'zZ'));
     const tx = h('span', 'mtext');
     const fv = h('img', 'mfav'); fv.src = o.favicon(u); fv.alt = '';
     tx.append(fv, h('span', 'mtitle', ti || hostOf(u) || u));
     c.append(th, tx);
     if (meta) c.append(h('span', 'mmeta', meta));
     c.addEventListener('click', (e) => { e.stopPropagation(); if (tab) o.onPick(tab); else o.onOpen(u); });
-    if (tab) {
-      c.draggable = mode !== 'trails';
-      c.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/x-tab', String(tab.id)); e.dataTransfer.effectAllowed = 'move'; c.classList.add('drag'); });
-      c.addEventListener('dragend', () => c.classList.remove('drag'));
-    }
     return c;
   }
 
@@ -104,7 +97,9 @@ export function openMap(o) {
     if (tb.dup && k === 0) { c.classList.add('copy'); c.querySelector('.mthumb').append(h('span', 'mbadge cp', t('mapCopy'))); }
     return c;
   };
-  const openCount = (tr) => tr.tabs.filter((tb) => { const tab = openByTid.get(tb.tid); return tab && norm(o.urlOf(tab)) === norm(tb.steps[tb.steps.length - 1].u); }).length;
+  // A trail's tabs still open on its last page (a tab that has since moved to a page the trail doesn't have isn't one).
+  const openTabs = (tr) => tr.tabs.map((tb) => { const tab = openByTid.get(tb.tid); return tab && norm(o.urlOf(tab)) === norm(tb.steps[tb.steps.length - 1].u) ? tab : null; }).filter(Boolean);
+  const openCount = (tr) => openTabs(tr).length;
   const trailHead = (tr) => {
     const head = h('div', 'mthead');
     const first = tr.tabs[0].steps[0];
@@ -117,7 +112,7 @@ export function openMap(o) {
       cl.addEventListener('click', async (e) => {
         e.stopPropagation();
         if (cl.dataset.sure !== '1') { cl.dataset.sure = '1'; cl.textContent = t('mapCloseSure', n); setTimeout(() => { cl.dataset.sure = ''; cl.textContent = t('mapCloseTrail'); }, 3500); return; }
-        const ids = tr.tabs.map((tb) => openByTid.get(tb.tid)).filter(Boolean).map((y) => y.id);
+        const ids = openTabs(tr).map((y) => y.id); // the ones the button counted, no others
         await o.onCloseTabs(ids);
         ids.forEach((id) => openByTid.forEach((v, k) => { if (v.id === id) openByTid.delete(k); }));
         draw();
@@ -229,14 +224,20 @@ export function openMap(o) {
     view.addEventListener('pointerup', () => { drag = null; view.classList.remove('grab'); });
     body.replaceChildren(view);
   }
+  let loading = 0; // the latest load: an answer for a range the user has already left is dropped
   async function drawTrails() {
     if (!trails) {
+      const my = ++loading;
       body.replaceChildren(h('p', 'mhint', t('mapLoading')));
       const since = range === 'today' ? new Date().setHours(0, 0, 0, 0) : Date.now() - Number(range) * 86400e3;
-      trails = await o.loadTrails(since).catch(() => []);
-      const urls = [...new Set(trails.flatMap((tr) => tr.tabs.flatMap((tb) => tb.steps.map((s) => s.u))))];
-      thumbs = urls.length ? await o.thumbsFor(urls).catch(() => ({})) : {};
-      if (mode !== 'trails' || !box.isConnected) return;
+      const got = await o.loadTrails(since).catch(() => []);
+      if (my !== loading) return; // a newer load (another range, or the other view while loading) draws instead
+      let n = 0;
+      shown = got.filter((tr) => (n += tr.pages) <= MAX_CARDS || tr === got[0]); // newest first; always at least one
+      const urls = [...new Set(shown.flatMap((tr) => tr.tabs.flatMap((tb) => tb.steps.map((s) => s.u))))];
+      const th = urls.length ? await o.thumbsFor(urls).catch(() => ({})) : {};
+      if (my !== loading || !box.isConnected) return;
+      trails = got; thumbs = th;
     }
     stats.textContent = t('mapStatsTrails', trails.length, trails.reduce((n, tr) => n + tr.pages, 0));
     if (!trails.length) {
@@ -244,7 +245,8 @@ export function openMap(o) {
       p.append(h('b', '', t('mapNoTrails')), h('p', '', t('mapNoTrailsBody')));
       return body.replaceChildren(p);
     }
-    if (tview === 'list') drawTrailList(trails); else drawTrailGraph(trails);
+    if (tview === 'list') drawTrailList(shown); else drawTrailGraph(shown);
+    if (shown.length < trails.length) body.prepend(h('p', 'mhint mmore', t('mapMore', shown.length, trails.length)));
     light();
   }
 
@@ -262,5 +264,5 @@ export function openMap(o) {
     box.remove();
     o.onClose();
   }
-  return { close, box, get mode() { return mode; }, get trailView() { return tview; }, get trailRange() { return range; } };
+  return { close, box, get trailView() { return tview; }, get trailRange() { return range; } };
 }

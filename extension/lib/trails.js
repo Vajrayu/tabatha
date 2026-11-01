@@ -26,11 +26,22 @@ const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result)
 const keepable = (u) => /^https?:\/\//.test(u || '');
 export const sameish = (a, b) => (a || '').split('#')[0] === (b || '').split('#')[0]; // a jump within the page is not a step
 
-// The last step of a tab (from the database: the worker may have restarted since).
+// A page that rewrites its address as you use it (a map as you pan, a feed as you scroll) is one step: a change that
+// keeps the origin and path within SAME_PAGE_MS of the last step updates that step instead of adding one.
+export const SAME_PAGE_MS = 5000;
+const pageOf = (u) => { try { const x = new URL(u); return x.origin + x.pathname; } catch { return u; } };
+
+// The last step of a tab: remembered here (the worker is the only writer), else read from the database (the worker may
+// have restarted since). At most LAST_MAX tabs are remembered.
+const LAST_MAX = 500;
+const lastSeen = new Map(); // tid → its last step (with id)
+const remember = (s) => { lastSeen.delete(s.tid); lastSeen.set(s.tid, s); if (lastSeen.size > LAST_MAX) lastSeen.delete(lastSeen.keys().next().value); return s; };
 async function lastOf(d, tid) {
+  if (lastSeen.has(tid)) return lastSeen.get(tid);
   const all = await req(d.transaction(ST).objectStore(ST).index('tid').getAll(tid));
-  return all.length ? all.reduce((a, b) => (b.i > a.i ? b : a)) : null;
+  return all.length ? remember(all.reduce((a, b) => (b.i > a.i ? b : a))) : null;
 }
+const putStep = async (d, s) => { const tx = d.transaction(ST, 'readwrite'); tx.objectStore(ST).put(s); await done(tx); return remember(s); };
 
 /** A tab is at `u` now: a new step unless it is the address its last step has. `from` = { tid, i } for a new tab's first step. */
 export async function addStep(tid, u, ti, { from = null, now = Date.now() } = {}) {
@@ -38,15 +49,16 @@ export async function addStep(tid, u, ti, { from = null, now = Date.now() } = {}
   const d = await db();
   const last = await lastOf(d, tid);
   if (last && sameish(last.u, u)) {
-    if (ti && ti !== last.ti) { const tx = d.transaction(ST, 'readwrite'); tx.objectStore(ST).put({ ...last, ti: String(ti).slice(0, 200) }); await done(tx); }
+    if (ti && ti !== last.ti) await putStep(d, { ...last, ti: String(ti).slice(0, 200) });
     return last;
   }
+  if (last && pageOf(last.u) === pageOf(u) && now - last.t < SAME_PAGE_MS) return putStep(d, { ...last, u: u.slice(0, 2000), ...(ti ? { ti: String(ti).slice(0, 200) } : {}), t: now });
   const s = { tid, i: last ? last.i + 1 : 0, u: u.slice(0, 2000), ti: String(ti || '').slice(0, 200), t: now };
   if (!last && from && from.tid) { s.otid = from.tid; s.oi = from.i; }
   const tx = d.transaction(ST, 'readwrite');
-  tx.objectStore(ST).add(s);
+  const r = tx.objectStore(ST).add(s);
   await done(tx);
-  return s;
+  return remember({ ...s, id: r.result });
 }
 /** The title arrived after the address: put it on the tab's last step (when it is still that address). */
 export async function titleStep(tid, u, ti) {
@@ -54,9 +66,7 @@ export async function titleStep(tid, u, ti) {
   const d = await db();
   const last = await lastOf(d, tid);
   if (!last || !sameish(last.u, u) || last.ti === ti) return;
-  const tx = d.transaction(ST, 'readwrite');
-  tx.objectStore(ST).put({ ...last, ti: String(ti).slice(0, 200) });
-  await done(tx);
+  await putStep(d, { ...last, ti: String(ti).slice(0, 200) });
 }
 /** Where a tab is now in its trail ({ tid, i, u }), for a tab opened from it. */
 export async function stepOf(tid) {
@@ -72,6 +82,7 @@ export async function pruneTrails(days = TRAIL_DAYS, now = Date.now()) {
   const n = await req(st.count());
   let over = Math.max(0, n - TRAIL_MAX);
   const edge = now - days * 86400e3;
+  lastSeen.clear(); // (a remembered step may be among those deleted)
   await new Promise((res, rej) => {
     const c = st.index('t').openCursor();
     c.onsuccess = () => {
@@ -84,6 +95,7 @@ export async function pruneTrails(days = TRAIL_DAYS, now = Date.now()) {
   await done(tx);
 }
 export async function forgetTrails() {
+  lastSeen.clear();
   const d = await db();
   const tx = d.transaction(ST, 'readwrite');
   tx.objectStore(ST).clear();

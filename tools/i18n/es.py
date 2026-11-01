@@ -406,7 +406,7 @@ M = {
  "mapDropHere": "Suelta una pestaña aquí", "mapDragHint": "Arrastra una pestaña a otra ventana para moverla. Un clic va a la pestaña.", "mapDragHintGroups": "Arrastra una pestaña a un grupo para ponerla ahí, o a «Sin grupo» para sacarla.",
  "mapStatsWin": "$1 pestañas · $2 ventanas", "mapStatsGroups": "$1 pestañas · $2 grupos", "mapStatsTrails": "$1 rutas · $2 páginas", "mapGroupsOff": "Activa los grupos de pestañas para ver tus pestañas por grupo y moverlas entre grupos.",
  "mapTrailMeta": "$1 páginas · $2", "mapTrailOpen": "$1 abiertas", "mapCloseTrail": "Cerrar sus pestañas", "mapCloseSure": "¿Cerrar $1? Haz clic otra vez", "mapCopyTrail": "Copiar como lista", "mapCopied": "Ruta copiada",
- "mapOpenedFrom": "abierta desde $1", "mapLoading": "Buscando tus rutas…", "mapNoTrails": "Aún no hay rutas", "mapNoTrailsBody": "Mientras vas de página en página, Tabatha dibuja cómo llegaste: las páginas por las que pasaste en cada pestaña y las pestañas que abrieron. Vuelve tras navegar un poco.",
+ "mapOpenedFrom": "abierta desde $1", "mapLoading": "Buscando tus rutas…", "mapNoTrails": "Aún no hay rutas", "mapMore": "Se muestran las $1 rutas más recientes de $2. Un periodo más corto muestra menos a la vez.", "mapNoTrailsBody": "Mientras vas de página en página, Tabatha dibuja cómo llegaste: las páginas por las que pasaste en cada pestaña y las pestañas que abrieron. Vuelve tras navegar un poco.",
  "mapDupOf": "duplicada de $1", "mapCopy": "COPIA",
  "mapBySite": "Sitios", "mapByWindow": "Ventanas", "mapByGroup": "Grupos",
  "mapStats": "$1 pestañas · $2 centros · $3 duplicados", "mapHubTip": "$1 pestañas",
