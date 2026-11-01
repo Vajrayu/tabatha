@@ -451,7 +451,14 @@ function findInPages() {
     // Free: a search inside pages is one of today's few, so it waits for a click ("Search inside pages · N left today"),
     // offered on every search. Once clicked, the rest of this open searches inside pages by itself.
     if (!state.proOn && !state.ptCounted && !state.ptGo) return drawPageLine();
-    const found = await searchPages(q, { exact: state.ptExact }).catch(() => []);
+    // "Searching inside pages…" shows for at least PT_BUSY_MS, even when the answer is instant: it says work was done.
+    const started = Date.now();
+    state.ptBusy = true;
+    drawPageLine();
+    const found = await askWorker({ type: MSG.PAGES, q, exact: state.ptExact }, 'found', () => searchPages(q, { exact: state.ptExact }));
+    const wait = PT_BUSY_MS - (Date.now() - started);
+    if (wait > 0) await new Promise((res) => setTimeout(res, wait));
+    state.ptBusy = false;
     if (state.done || state.query.trim() !== q) return;
     const openKeys = new Set(state.tabs.map((x) => normalizeUrl(urlOf(x))));
     const titled = (k) => state.tabs.some((x) => normalizeUrl(urlOf(x)) === k && matches(q.toLowerCase(), x.title, urlOf(x)));
@@ -471,6 +478,7 @@ function findInPages() {
     drawPageLine();
   }, 220);
 }
+const PT_BUSY_MS = 650;
 const PAGE_DAY = 'ptday'; // storage.local { day, n }: Free's page searches today
 async function getPageDay() {
   const v = (await chrome.storage.local.get(PAGE_DAY))[PAGE_DAY];
@@ -487,7 +495,7 @@ function drawPageLine() {
   if (q.length < 3) { bar.hidden = true; bar.dataset.kind = ''; return; }
   const used = state.ptOn && state.ptLimited && !state.ptCounted;
   const offer = state.ptOn && !state.proOn && !used && !state.ptCounted && !state.ptGo;
-  const kind = !state.ptOn ? 'off' : used ? 'used' : offer ? 'offer:' + state.ptLeft : 'on:' + (state.ptFound ?? '-') + ':' + state.ptExact + ':' + state.ptLeft;
+  const kind = !state.ptOn ? 'off' : used ? 'used' : offer ? 'offer:' + state.ptLeft : state.ptBusy ? 'busy' : 'on:' + (state.ptFound ?? '-') + ':' + state.ptExact + ':' + state.ptLeft;
   bar.hidden = false;
   if (bar.dataset.kind === kind) return;
   bar.dataset.kind = kind;
@@ -502,6 +510,10 @@ function drawPageLine() {
   } else if (offer) {
     bar.replaceChildren(icon, go(t('ptGoBtn'), () => { state.ptGo = true; findInPages(); el.search.focus({ preventScroll: true }); }),
       h('span', 'ptleft', tn('ptLeft', state.ptLeft ?? LIMITS_FREE.pageSearches)), ...pro());
+  } else if (state.ptBusy) {
+    const busy = h('span', 'ptbusy');
+    busy.append(h('span', 'ptmsg', t('ptSearching')), h('i', 'ptdots'));
+    bar.replaceChildren(icon, busy);
   } else {
     const n = state.ptFound;
     const msg = h('span', 'ptmsg');
@@ -1436,6 +1448,12 @@ async function goToTab(tab) {
 }
 // ---- The map of your tabs (1.3.9, Pro; lib/graph.js). Free: a small card says it is Pro (once a day with the link,
 // later the same day a quiet line), never a blurred copy.
+// Trails and page text live in the worker's IndexedDB. The switcher asks the worker for them: drawn over a page, its own
+// storage may be partitioned by that page (an empty database). Read directly only if the worker can't answer.
+async function askWorker(msg, key, direct) {
+  try { const r = await chrome.runtime.sendMessage(msg); if (r && r.ok) return r[key] || []; } catch {}
+  return direct().catch(() => []);
+}
 const MAP_MODES = ['trails', 'window', 'group'];
 async function showMap() {
   if (state.map) return;
@@ -1452,7 +1470,7 @@ async function showMap() {
     dupe: (x) => counts.get(normalizeUrl(urlOf(x))) > 1, asleep: (x) => !!x.discarded && state.slept.has(x.id),
     thumb: (x) => (state.previews[x.id] && state.previews[x.id].img) || null,
     thumbsFor: async (urls) => { const got = await getPreviews(urls); const out = {}; for (const [k, p] of Object.entries(got)) out[k] = p.img; return out; },
-    loadTrails: (since) => getTrails({ since }),
+    loadTrails: (since) => askWorker({ type: MSG.TRAILS, since }, 'trails', () => getTrails({ since })),
     time: (ms) => timeAgo(ms / 1000), span: (a, b) => dur(Math.max(60, Math.round((b - a) / 1000))),
     onPick: (tab) => { const m = state.map; state.map = null; if (m) m.close(); goToTab(tab); },
     onOpen: (url) => openUrl(url),

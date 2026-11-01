@@ -39,9 +39,9 @@ import { peekRows, PALETTE } from './lib/ybit.js';
 import { noteCount, noteSeen } from './lib/tabstats.js';
 import { getSpaces, followSpaces } from './lib/spaces.js';
 import { followNames } from './lib/winnames.js';
-import { addStep, titleStep, stepOf, pruneTrails, forgetTrails, TRAIL_DAYS } from './lib/trails.js';
+import { addStep, titleStep, stepOf, pruneTrails, forgetTrails, getTrails, sameish, TRAIL_DAYS } from './lib/trails.js';
 import { count, sendIfDue } from './lib/usage.js';
-import { savePage, pageSavedAt, prunePages, isSensitive, PAGE_READ_MS, PAGE_FRESH_MS } from './lib/pagetext.js';
+import { savePage, pageSavedAt, prunePages, isSensitive, searchPages, PAGE_READ_MS, PAGE_FRESH_MS } from './lib/pagetext.js';
 
 // With use_dynamic_url this is a per-session random origin, so pages can't
 // probe for the extension's permanent id.
@@ -262,8 +262,24 @@ function trailWrite(tid, fn) {
   return next;
 }
 chrome.tabs.onCreated.addListener(async (tab) => {
-  if (!tab.openerTabId || tab.incognito || !(await trailing())) return;
-  trailFrom.set(tab.id, tidOf(tab.openerTabId).then((tid) => stepOf(tid)).catch(() => null));
+  if (tab.incognito || !(await trailing())) return;
+  if (tab.openerTabId) trailFrom.set(tab.id, tidOf(tab.openerTabId).then((tid) => stepOf(tid)).catch(() => null));
+  // A tab that starts with its address (a duplicated tab, one opened with a link's address) gets its first step now:
+  // Chrome may send no address change for it later.
+  const u = tab.url || tab.pendingUrl;
+  if (/^https?:/.test(u || '')) {
+    const tid = await tidOf(tab.id);
+    let from = trailFrom.has(tab.id) ? await trailFrom.get(tab.id) : null;
+    trailFrom.delete(tab.id);
+    // A copy of a tab (Chrome's Duplicate gives the active tab as the opener, not the source): link it to the open tab in
+    // its window that shows the same page, so the trail draws it as a copy of that page.
+    if (!from || !sameish(from.u, u)) {
+      const twins = (await chrome.tabs.query({ windowId: tab.windowId }).catch(() => [])).filter((x) => x.id !== tab.id && sameish(x.url, u));
+      const twin = twins.find((x) => x.id === tab.openerTabId) || twins[0];
+      if (twin) from = (await stepOf(await tidOf(twin.id)).catch(() => null)) || from;
+    }
+    trailWrite(tid, () => addStep(tid, u, tab.title, { from }));
+  }
 });
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   if ((!info.url && !info.title) || tab.incognito || isOwnUrl(tab.url || '') || !(await trailing())) return;
@@ -1389,6 +1405,15 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       })().catch(() => {});
       return;
     }
+    case MSG.TRAILS:
+      // The map's trails, read here: the switcher drawn over a page may get a storage of its own (partitioned by that page).
+      if (!fromSwitcher(sender)) return;
+      getTrails({ since: Number(msg.since) || 0 }).then((trails) => respond({ ok: true, trails }), () => respond({ ok: false, trails: [] }));
+      return true;
+    case MSG.PAGES:
+      if (!fromSwitcher(sender) || typeof msg.q !== 'string') return;
+      searchPages(msg.q.slice(0, 200), { exact: msg.exact === true }).then((found) => respond({ ok: true, found }), () => respond({ ok: false, found: [] }));
+      return true;
     case MSG.SPACE_OPEN:
       // A workspace: its window if it is open (focused), else brought back like a closed window (asleep).
       if (!fromSwitcher(sender) || typeof msg.id !== 'string') return;

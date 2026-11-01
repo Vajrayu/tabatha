@@ -1754,6 +1754,9 @@
  "ptUnlimited": {
   "message": "Sin límite con Pro →"
  },
+ "ptSearching": {
+  "message": "Buscando dentro de las páginas…"
+ },
  "ptModeAria": {
   "message": "Cómo coinciden las palabras"
  },
@@ -1875,7 +1878,7 @@
   "message": "Tantos como quieras con Pro →"
  },
  "mapTitle": {
-  "message": "Mapa de tus pestañas"
+  "message": "Rutas"
  },
  "mapFind": {
   "message": "Iluminar…"
@@ -1952,6 +1955,12 @@
  "mapNoTrailsBody": {
   "message": "Mientras vas de página en página, Tabatha dibuja cómo llegaste: las páginas por las que pasaste en cada pestaña y las pestañas que abrieron. Vuelve tras navegar un poco."
  },
+ "mapDupOf": {
+  "message": "duplicada de $1"
+ },
+ "mapCopy": {
+  "message": "COPIA"
+ },
  "mapBySite": {
   "message": "Sitios"
  },
@@ -1980,10 +1989,10 @@
   "message": "Abierta desde"
  },
  "mapProText": {
-  "message": "Mira cómo llegaste a cada página: rutas de las páginas que recorriste y las pestañas que abrieron, con vistas previas. Y tus ventanas y grupos lado a lado: arrastra una pestaña para moverla."
+  "message": "Mira cómo llegaste a cada página: las páginas que recorriste y las pestañas que abrieron, como grafo o lista con vistas previas. Repasa el camino o ciérralo con un clic."
  },
  "mapProLink": {
-  "message": "El mapa, con Pro →"
+  "message": "Rutas con Pro →"
  },
  "mapProQuiet": {
   "message": "Parte de Pro."

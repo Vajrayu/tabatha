@@ -24,7 +24,7 @@ function db() {
 const done = (tx) => new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); });
 const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 const keepable = (u) => /^https?:\/\//.test(u || '');
-const sameish = (a, b) => (a || '').split('#')[0] === (b || '').split('#')[0]; // a jump within the page is not a step
+export const sameish = (a, b) => (a || '').split('#')[0] === (b || '').split('#')[0]; // a jump within the page is not a step
 
 // The last step of a tab (from the database: the worker may have restarted since).
 async function lastOf(d, tid) {
@@ -58,10 +58,10 @@ export async function titleStep(tid, u, ti) {
   tx.objectStore(ST).put({ ...last, ti: String(ti).slice(0, 200) });
   await done(tx);
 }
-/** Where a tab is now in its trail ({ tid, i }), for a tab opened from it. */
+/** Where a tab is now in its trail ({ tid, i, u }), for a tab opened from it. */
 export async function stepOf(tid) {
   const last = await lastOf(await db(), tid);
-  return last ? { tid, i: last.i } : null;
+  return last ? { tid, i: last.i, u: last.u } : null;
 }
 
 /** Older than `days`, and the oldest beyond TRAIL_MAX, go. */
@@ -113,6 +113,12 @@ export function buildTrails(steps, { min = 2 } = {}) {
     if (f.otid && tabs.has(f.otid) && f.otid !== tb.tid) tb.from = { tid: f.otid, i: f.oi };
   }
   for (const tb of tabs.values()) if (tb.from) tabs.get(tb.from.tid).kids.push(tb);
+  // A duplicated tab (Chrome's Duplicate, or the same page opened again from it) starts on the page its opener was on.
+  for (const tb of tabs.values()) {
+    if (!tb.from) continue;
+    const at = tabs.get(tb.from.tid).steps.find((s) => s.i === tb.from.i);
+    tb.dup = !!at && sameish(at.u, tb.steps[0].u);
+  }
   const out = [];
   const seen = new Set();
   for (const root of tabs.values()) {
@@ -123,7 +129,7 @@ export function buildTrails(steps, { min = 2 } = {}) {
     const all = list.flatMap((x) => x.steps);
     if (all.length < min) continue;
     out.push({ id: root.tid, t0: Math.min(...all.map((s) => s.t)), t1: Math.max(...all.map((s) => s.t)), pages: all.length,
-      tabs: list.map((x) => ({ tid: x.tid, from: x.from, steps: x.steps.map((s) => ({ u: s.u, ti: s.ti, t: s.t, i: s.i })) })) });
+      tabs: list.map((x) => ({ tid: x.tid, from: x.from, dup: !!x.dup, steps: x.steps.map((s) => ({ u: s.u, ti: s.ti, t: s.t, i: s.i })) })) });
   }
   return out.sort((a, b) => b.t1 - a.t1);
 }

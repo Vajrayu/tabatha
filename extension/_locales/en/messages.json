@@ -1754,6 +1754,9 @@
  "ptUnlimited": {
   "message": "Get unlimited with Pro →"
  },
+ "ptSearching": {
+  "message": "Searching inside pages…"
+ },
  "ptModeAria": {
   "message": "How the words match"
  },
@@ -1875,7 +1878,7 @@
   "message": "As many as you like with Pro →"
  },
  "mapTitle": {
-  "message": "Map of your tabs"
+  "message": "Trails"
  },
  "mapFind": {
   "message": "Light up…"
@@ -1952,6 +1955,12 @@
  "mapNoTrailsBody": {
   "message": "As you click from page to page, Tabatha draws how you got there: the pages you moved through in each tab, and the tabs they opened. Come back after a little browsing."
  },
+ "mapDupOf": {
+  "message": "duplicated from $1"
+ },
+ "mapCopy": {
+  "message": "COPY"
+ },
  "mapBySite": {
   "message": "Sites"
  },
@@ -1980,10 +1989,10 @@
   "message": "Opened from"
  },
  "mapProText": {
-  "message": "See how you got to every page: trails of the pages you clicked through and the tabs they opened, with previews. Plus your windows and groups side by side: drag a tab to move it."
+  "message": "See how you got to every page: the pages you clicked through and the tabs they opened, as a graph or a list of previews. Retrace a rabbit hole, or close it in one click."
  },
  "mapProLink": {
-  "message": "Get the map with Pro →"
+  "message": "Get trails with Pro →"
  },
  "mapProQuiet": {
   "message": "Part of Pro."

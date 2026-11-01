@@ -17,9 +17,9 @@ export function openMap(o) {
   box.id = 'map';
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-label', t('mapTitle'));
-  let mode = ['trails', 'window', 'group'].includes(o.mode) ? o.mode : 'trails';
+  const mode = 'trails';
   let tview = o.trailView === 'list' ? 'list' : 'graph';
-  let range = o.trailRange === '7' ? '7' : 'today';
+  let range = ['7', '30'].includes(o.trailRange) ? o.trailRange : 'today';
   let query = '';
   let thumbs = {}; // normalized url → preview image (data URL)
   let trails = null;
@@ -42,11 +42,9 @@ export function openMap(o) {
     }
     return g;
   };
-  const modes = seg([['trails', t('mapTrails')], ['window', t('mapByWindow')], ['group', t('mapByGroup')]], () => mode, (v) => { mode = v; draw(); }, t('mapModeAria'));
-  modes.classList.add('mmodes');
   const tsub = h('div', 'msub');
   tsub.append(seg([['graph', t('mapGraph')], ['list', t('mapList')]], () => tview, (v) => { tview = v; draw(); }, t('mapViewAria')),
-    seg([['today', t('mxRangeToday')], ['7', t('mxRange7')]], () => range, (v) => { range = v; trails = null; draw(); }, t('mxRangeAria')));
+    seg([['today', t('mxRangeToday')], ['7', t('mxRange7')], ['30', t('mxRange30')]], () => range, (v) => { range = v; trails = null; draw(); }, t('mxRangeAria')));
   const find = h('input', 'mapfind');
   find.type = 'search';
   find.placeholder = t('mapFind');
@@ -61,7 +59,7 @@ export function openMap(o) {
   x.type = 'button';
   x.setAttribute('aria-label', t('mapClose'));
   x.addEventListener('click', (e) => { e.stopPropagation(); close(); });
-  top.append(title, modes, tsub, find, stats, x);
+  top.append(title, tsub, find, stats, x);
   const body = h('div', 'mapbody');
   box.append(top, body);
   box.addEventListener('click', (e) => e.stopPropagation());
@@ -95,63 +93,6 @@ export function openMap(o) {
     }
     return c;
   }
-  const tabCard = (tab) => card({ u: o.urlOf(tab), ti: tab.title, tab, cur: tab.id === o.current, dupe: o.dupe(tab), asleep: o.asleep(tab) });
-
-  // ---- windows / groups: a column each; drop a card on a column to move the tab there
-  function columns(cols, onDrop) {
-    const wrap = h('div', 'mcols');
-    for (const col of cols) {
-      const c = h('div', 'mcol');
-      if (col.color) c.style.setProperty('--gc', col.color);
-      const head = h('div', 'mhead');
-      head.append(h('b', '', col.label), h('span', 'mcount', String(col.tabs.length)));
-      const list = h('div', 'mlist');
-      col.tabs.forEach((tab) => list.append(tabCard(tab)));
-      if (!col.tabs.length) list.append(h('p', 'mempty', t('mapDropHere')));
-      c.append(head, list);
-      c.addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('text/x-tab')) { e.preventDefault(); c.classList.add('over'); } });
-      c.addEventListener('dragleave', (e) => { if (!c.contains(e.relatedTarget)) c.classList.remove('over'); });
-      c.addEventListener('drop', async (e) => {
-        e.preventDefault(); c.classList.remove('over');
-        const id = Number(e.dataTransfer.getData('text/x-tab'));
-        const tab = o.tabs.find((y) => y.id === id);
-        if (!tab || !(await onDrop(tab, col))) return;
-        draw();
-      });
-      wrap.append(c);
-    }
-    return wrap;
-  }
-  function drawWindows() {
-    const cols = o.windows.map((w) => ({ id: w.id, label: w.label, tabs: o.tabs.filter((y) => y.windowId === w.id) })).filter((c) => c.tabs.length);
-    stats.textContent = t('mapStatsWin', o.tabs.length, cols.length);
-    body.replaceChildren(h('p', 'mhint', t('mapDragHint')), columns(cols, async (tab, col) => {
-      if (tab.windowId === col.id) return false;
-      if (!(await o.onMove(tab, col.id))) return false;
-      tab.windowId = col.id;
-      return true;
-    }));
-  }
-  function drawGroups() {
-    if (!o.groupsOn) {
-      const p = h('div', 'mnone');
-      const b = h('button', 'pixbtn', t('groupsOn'));
-      b.type = 'button';
-      b.addEventListener('click', async (e) => { e.stopPropagation(); if (await o.onEnableGroups()) { o.groupsOn = true; draw(); } });
-      p.append(h('p', '', t('mapGroupsOff')), b);
-      stats.textContent = '';
-      return body.replaceChildren(p);
-    }
-    const cols = o.groups.map((g) => ({ id: g.id, label: g.title || t('unnamedGroup'), color: g.hex, tabs: o.tabs.filter((y) => y.groupId === g.id) }));
-    cols.push({ id: -1, label: t('ungrouped'), tabs: o.tabs.filter((y) => !(y.groupId >= 0)) });
-    stats.textContent = t('mapStatsGroups', o.tabs.length, o.groups.length);
-    body.replaceChildren(h('p', 'mhint', t('mapDragHintGroups')), columns(cols, async (tab, col) => {
-      if ((tab.groupId >= 0 ? tab.groupId : -1) === col.id) return false;
-      if (!(await o.onGroup(tab, col.id))) return false;
-      tab.groupId = col.id;
-      return true;
-    }));
-  }
 
   // ---- trails
   const openByTid = new Map(o.tabs.map((y) => [`${o.boot}:${y.id}`, y]));
@@ -159,7 +100,9 @@ export function openMap(o) {
   const stepCard = (tb, s, k) => {
     const tab = openByTid.get(tb.tid);
     const live = tab && k === tb.steps.length - 1 && norm(o.urlOf(tab)) === norm(s.u) ? tab : null;
-    return card({ u: s.u, ti: s.ti, tab: live, gone: !live, cur: live && live.id === o.current, meta: o.time(s.t) });
+    const c = card({ u: s.u, ti: s.ti, tab: live, gone: !live, cur: live && live.id === o.current, meta: o.time(s.t) });
+    if (tb.dup && k === 0) { c.classList.add('copy'); c.querySelector('.mthumb').append(h('span', 'mbadge cp', t('mapCopy'))); }
+    return c;
   };
   const openCount = (tr) => tr.tabs.filter((tb) => { const tab = openByTid.get(tb.tid); return tab && norm(o.urlOf(tab)) === norm(tb.steps[tb.steps.length - 1].u); }).length;
   const trailHead = (tr) => {
@@ -209,7 +152,7 @@ export function openMap(o) {
         const p = pos.get(tb.tid);
         const line = h('div', 'mtline');
         line.style.setProperty('--indent', String(p.col0));
-        if (tb.from) { const par = tr.tabs.find((y) => y.tid === tb.from.tid); const s = par && par.steps.find((y) => y.i === tb.from.i); line.append(h('span', 'mfrom', '↳ ' + t('mapOpenedFrom', (s && (s.ti || hostOf(s.u))) || ''))); }
+        if (tb.from) { const par = tr.tabs.find((y) => y.tid === tb.from.tid); const s = par && par.steps.find((y) => y.i === tb.from.i); line.append(h('span', 'mfrom' + (tb.dup ? ' dup' : ''), (tb.dup ? '⧉ ' + t('mapDupOf', '') : '↳ ' + t('mapOpenedFrom', '')) + ((s && (s.ti || hostOf(s.u))) || ''))); }
         const row = h('div', 'mtrow');
         tb.steps.forEach((s, k) => { if (k) row.append(h('span', 'marrow', '→')); row.append(stepCard(tb, s, k)); });
         line.append(row);
@@ -249,7 +192,7 @@ export function openMap(o) {
         if (tb.from && at.has(tb.from.tid + ':' + tb.from.i)) {
           const [px, py] = at.get(tb.from.tid + ':' + tb.from.i);
           const [cx, cy] = at.get(tb.tid + ':' + tb.steps[0].i);
-          paths.push(['branch', px + CARD_W / 2, py + CARD_H, cx, cy + CARD_H / 2]);
+          paths.push([tb.dup ? 'dup' : 'branch', px + CARD_W / 2, py + CARD_H, cx, cy + CARD_H / 2]);
         }
       }
       y0 += Math.max(...[...pos.values()].map((p) => p.row)) * (CARD_H + GAP_Y) + CARD_H + LANE_GAP;
@@ -289,7 +232,7 @@ export function openMap(o) {
   async function drawTrails() {
     if (!trails) {
       body.replaceChildren(h('p', 'mhint', t('mapLoading')));
-      const since = range === '7' ? Date.now() - 7 * 86400e3 : new Date().setHours(0, 0, 0, 0);
+      const since = range === 'today' ? new Date().setHours(0, 0, 0, 0) : Date.now() - Number(range) * 86400e3;
       trails = await o.loadTrails(since).catch(() => []);
       const urls = [...new Set(trails.flatMap((tr) => tr.tabs.flatMap((tb) => tb.steps.map((s) => s.u))))];
       thumbs = urls.length ? await o.thumbsFor(urls).catch(() => ({})) : {};
@@ -309,12 +252,7 @@ export function openMap(o) {
     const cards = body.querySelectorAll('.mcard');
     cards.forEach((c) => { const hit = !!query && c.dataset.find.includes(query); c.classList.toggle('hit', hit); c.classList.toggle('dim', !!query && !hit); });
   }
-  function draw() {
-    box.dataset.mode = mode;
-    tsub.hidden = mode !== 'trails';
-    if (mode === 'trails') drawTrails();
-    else { if (mode === 'window') drawWindows(); else drawGroups(); light(); }
-  }
+  function draw() { drawTrails(); }
   draw();
 
   let closed = false;

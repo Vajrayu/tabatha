@@ -953,6 +953,10 @@ button.mxchip:hover, button.mxchip:focus-visible { background: #FFD166; outline:
 .ptbar .ptmsg b { font-weight: 800; }
 .ptbar .ptleft { font: 700 11.5px ui-monospace, "SF Mono", Menlo, monospace; opacity: .75; }
 .ptbar .lnk { color: #1B2A4A; text-decoration: underline; font-weight: 700; }
+.ptbar .ptbusy { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; }
+.ptbar .ptdots { display: inline-block; width: 42px; height: 10px; box-shadow: 0 0 0 2px #1B2A4A; background: linear-gradient(90deg, #1B2A4A 0 33%, transparent 0) 0 0 / 42px 10px repeat-x; animation: ptdots .6s steps(3) infinite; }
+@keyframes ptdots { from { background-position: -42px 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .ptbar .ptdots { animation: none; } }
 .ptbar .ptmode { display: inline-flex; box-shadow: 0 0 0 2px #1B2A4A; margin-left: auto; }
 .ptbar .ptmode button { border: 0; padding: 4px 10px; font: 800 11px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .05em; text-transform: uppercase; color: #1B2A4A; background: #FFF8E7; cursor: pointer; }
 .ptbar .ptmode button + button { box-shadow: -2px 0 0 #1B2A4A; }
@@ -1043,5 +1047,9 @@ button.mxchip:hover, button.mxchip:focus-visible { background: #FFD166; outline:
 .mstage .mlinks path { fill: none; stroke: #1B2A4A; stroke-width: 3; }
 .mstage .mlinks path.branch { stroke-dasharray: 6 5; }
 .mstage .mlinks path.tip { fill: #1B2A4A; stroke: none; }
+.mstage .mlinks path.dup { stroke: #FF5A4E; stroke-width: 3; stroke-dasharray: 2 4; }
+.mstage .mlinks path.tip.dup { fill: #FF5A4E; stroke: none; }
+.mtline .mfrom.dup { color: #c2372d; opacity: 1; }
+.mcard .mbadge.cp { background: #FF5A4E; color: #FFF8E7; left: 4px; top: 4px; }
 .mstage .mcard.node { position: absolute; }
 .mstage .mthead.lane { position: absolute; left: 0; margin: 0; padding: 4px 10px; background: #1B2A4A; white-space: nowrap; }

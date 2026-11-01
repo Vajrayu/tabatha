@@ -5,6 +5,7 @@
 // "opened from …"). Pages a tab moved on from are dashed ("gone") and a click opens them again; the page a tab shows now
 // goes to the tab. Windows: a column per window; dragging a card to another window moves the tab. Groups: asks for the
 // permission when it's off. Typing lights up matches; Esc goes back to the switcher.
+// (1 Nov: trails only; the Windows and Groups views are gone. A duplicated tab is a copy in its trail.)
 import { launch, testKey, note, proBuild } from './lib.mjs';
 const EXT = process.env.EXT;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -18,7 +19,7 @@ const steps = (T) => T.sw.evaluate(() => new Promise((res) => { const r = indexe
   await a.bringToFront(); await T.tap(a); await sleep(600);
   await T.frame(a).evaluate(() => document.getElementById('map-btn').click()); await sleep(400);
   const r = await T.frame(a).evaluate(() => ({ map: !!document.getElementById('map'), pop: document.querySelector('.pop.mappro')?.textContent || '' }));
-  T.log('Free: the map button says it is Pro ("See how you got to every page…", "Get the map with Pro →"), no map', !r.map && /^Map of your tabsSee how you got to every page/.test(r.pop) && r.pop.includes('Get the map with Pro →'), JSON.stringify(r));
+  T.log('Free: the trails button says it is Pro ("See how you got to every page…", "Get trails with Pro →"), no map', !r.map && /^TrailsSee how you got to every page/.test(r.pop) && r.pop.includes('Get trails with Pro →'), JSON.stringify(r));
   T.log('Free: no trail steps are recorded', (await steps(T)).length === 0);
   await T.close();
 }
@@ -44,13 +45,13 @@ const steps = (T) => T.sw.evaluate(() => new Promise((res) => { const r = indexe
   await f().evaluate(() => document.getElementById('map-btn').click()); await sleep(1500);
   const g = await f().evaluate(() => {
     const m = document.getElementById('map');
-    return m && { title: m.querySelector('.maptitle').textContent, modes: [...m.querySelectorAll('.mmodes button')].map((x) => x.textContent + (x.getAttribute('aria-pressed') === 'true' ? '*' : '')),
+    return m && { title: m.querySelector('.maptitle').textContent, modes: [...m.querySelectorAll('.msub button')].map((x) => x.textContent + (x.getAttribute('aria-pressed') === 'true' ? '*' : '')),
       stats: m.querySelector('.mapstats').textContent, bg: getComputedStyle(m).backgroundColor,
       nodes: [...m.querySelectorAll('.mstage .mcard.node')].map((c) => [c.querySelector('.mtitle').textContent, c.classList.contains('gone') ? 'gone' : 'open']),
       lines: m.querySelectorAll('.mlinks path.next').length, branch: m.querySelectorAll('.mlinks path.branch').length };
   });
   if (process.env.SHOT) await a.screenshot({ path: process.env.SHOT + '-graph.png' });
-  T.log('…the map opens on Trails as a graph, in the website\'s lime: "Map of your tabs PRO", Trails / Windows / Groups', !!g && g.title === 'Map of your tabsPRO' && g.modes.join() === 'Trails*,Windows,Groups' && g.bg === 'rgb(210, 255, 60)', JSON.stringify(g));
+  T.log('…trails open as a graph, in the website\'s lime: "Trails PRO", Graph / List, Today / 7 days / 30 days (no windows or groups views)', !!g && g.title === 'TrailsPRO' && g.modes.join() === 'Graph*,List,Today*,7 days,30 days' && g.bg === 'rgb(210, 255, 60)', JSON.stringify(g));
   const names = g ? g.nodes.map(([n, s]) => n + ':' + s) : [];
   T.log('…beta → t1 → t2 as cards joined by lines (beta and t1 dashed: the tab moved on; t2 open), gamma on a dashed branch', ['beta page:gone', 't1 page:gone', 't2 page:open', 'gamma page:open'].every((x) => names.includes(x)) && g.lines >= 2 && g.branch >= 1, JSON.stringify(g));
   await f().evaluate(() => [...document.querySelectorAll('#map .msub button')].find((x) => x.textContent === 'List').click()); await sleep(500);
@@ -64,35 +65,22 @@ const steps = (T) => T.sw.evaluate(() => new Promise((res) => { const r = indexe
   const after = await T.sw.evaluate(() => chrome.tabs.query({}).then((x) => x.map((y) => y.url.split('/').pop())));
   T.log('…a page the tab moved on from (dashed) opens again in a new tab', after.length === before + 1 && after.filter((u) => u === 'beta.html').length === 1, JSON.stringify(after));
 
-  // windows: a column each; drag a card to another window
-  const w2 = await T.sw.evaluate(async (u) => (await chrome.windows.create({ url: u, focused: false })).id, T.url('delta'));
-  await sleep(800);
+  // a duplicated tab: drawn as a copy of the page it came from
+  await T.sw.evaluate(async () => { const t = (await chrome.tabs.query({})).find((x) => x.url.endsWith('t2.html')); await chrome.tabs.duplicate(t.id); });
+  await sleep(1500);
   await a.bringToFront(); await T.tap(a); await sleep(700);
-  await f().evaluate(() => document.getElementById('map-btn').click()); await sleep(800);
-  await f().evaluate(() => [...document.querySelectorAll('#map .mmodes button')].find((x) => x.textContent === 'Windows').click()); await sleep(500);
-  const cols = await f().evaluate(() => [...document.querySelectorAll('#map .mcol')].map((c) => [c.querySelector('.mhead b').textContent, c.querySelectorAll('.mcard').length]));
-  if (process.env.SHOT) await a.screenshot({ path: process.env.SHOT + '-windows.png' });
-  T.log('Windows: a column per window with a card per tab', cols.length === 2 && cols.some(([, n]) => n === 1), JSON.stringify(cols));
-  const moved = await f().evaluate(async () => {
-    const card = [...document.querySelectorAll('#map .mcol .mcard')].find((c) => c.querySelector('.mtitle').textContent === 'gamma page');
-    const target = [...document.querySelectorAll('#map .mcol')].find((c) => !c.contains(card));
-    const dt = new DataTransfer();
-    card.dispatchEvent(new DragEvent('dragstart', { dataTransfer: dt, bubbles: true }));
-    target.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }));
-    target.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
-    await new Promise((r) => setTimeout(r, 600));
-    return [...document.querySelectorAll('#map .mcol')].map((c) => [...c.querySelectorAll('.mtitle')].map((x) => x.textContent).join(','));
-  });
-  const gw = await T.sw.evaluate(async () => (await chrome.tabs.query({})).find((x) => x.url.endsWith('gamma.html')).windowId);
-  T.log('…dragging gamma onto the other window moves the tab there', gw === w2 && moved.some((c) => c.includes('gamma page') && c.includes('delta page')), JSON.stringify({ moved, gw, w2 }));
-  await f().evaluate(() => [...document.querySelectorAll('#map .mmodes button')].find((x) => x.textContent === 'Groups').click()); await sleep(400);
-  const gp = await f().evaluate(() => document.querySelector('#map .mnone')?.textContent || '');
-  T.log('Groups, without the permission: says so, with "Turn on tab groups"', /Turn on tab groups to see your tabs by group/.test(gp) && /Turn on tab groups$/.test(gp), gp);
+  await f().evaluate(() => document.getElementById('map-btn').click()); await sleep(1200);
+  await f().evaluate(() => [...document.querySelectorAll('#map .msub button')].find((x) => x.textContent === 'List').click()); await sleep(500);
+  const dl = await f().evaluate(() => { const sec = [...document.querySelectorAll('#map .mtrail')].find((x) => x.querySelector('.mthead b').textContent === 'beta page'); return sec && { from: [...sec.querySelectorAll('.mfrom')].map((x) => x.textContent), copy: [...sec.querySelectorAll('.mcard.copy .mtitle')].map((x) => x.textContent) }; });
+  T.log('a duplicated tab joins the trail as a copy: "⧉ duplicated from t2 page", its card marked COPY', !!dl && dl.from.includes('⧉ duplicated from t2 page') && dl.copy.includes('t2 page'), JSON.stringify(dl));
+  await f().evaluate(() => [...document.querySelectorAll('#map .msub button')].find((x) => x.textContent === 'Graph').click()); await sleep(500);
+  const dupLine = await f().evaluate(() => document.querySelectorAll('#map .mlinks path.dup').length);
+  T.log('…and in the graph, a red dotted line to the copy', dupLine >= 1, String(dupLine));
   // type to light up
-  await f().evaluate(() => [...document.querySelectorAll('#map .mmodes button')].find((x) => x.textContent === 'Windows').click()); await sleep(300);
-  await a.keyboard.type('delta'); await sleep(300);
+  await f().evaluate(() => document.querySelector('#map .mapfind').focus());
+  await a.keyboard.type('gamma'); await sleep(300);
   const lit = await f().evaluate(() => [document.querySelectorAll('#map .mcard.hit').length, document.querySelectorAll('#map .mcard.dim').length]);
-  T.log('…typing lights up matches (delta) and dims the rest', lit[0] === 1 && lit[1] >= 3, JSON.stringify(lit));
+  T.log('…typing lights up matches (gamma) and dims the rest', lit[0] === 1 && lit[1] >= 3, JSON.stringify(lit));
   await a.keyboard.press('Escape'); await sleep(200); await a.keyboard.press('Escape'); await sleep(400);
   const back = await f().evaluate(() => ({ map: !!document.getElementById('map'), open: !document.getElementById('app').hidden }));
   T.log('…Esc clears the search, then closes the map; the switcher stays open', !back.map && back.open, JSON.stringify(back));
