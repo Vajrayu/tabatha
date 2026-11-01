@@ -1850,6 +1850,75 @@
  "mapClose": {
   "message": "Back to the list (Esc)"
  },
+ "mapTrails": {
+  "message": "Trails"
+ },
+ "mapGraph": {
+  "message": "Graph"
+ },
+ "mapList": {
+  "message": "List"
+ },
+ "mapModeAria": {
+  "message": "Show the map by"
+ },
+ "mapViewAria": {
+  "message": "Trails as"
+ },
+ "mapClosedPage": {
+  "message": "closed: a click opens it again"
+ },
+ "mapDropHere": {
+  "message": "Drop a tab here"
+ },
+ "mapDragHint": {
+  "message": "Drag a tab to another window to move it there. A click goes to the tab."
+ },
+ "mapDragHintGroups": {
+  "message": "Drag a tab onto a group to put it there, or onto Ungrouped to take it out."
+ },
+ "mapStatsWin": {
+  "message": "$1 tabs · $2 windows"
+ },
+ "mapStatsGroups": {
+  "message": "$1 tabs · $2 groups"
+ },
+ "mapStatsTrails": {
+  "message": "$1 trails · $2 pages"
+ },
+ "mapGroupsOff": {
+  "message": "Turn on tab groups to see your tabs by group and move them between groups."
+ },
+ "mapTrailMeta": {
+  "message": "$1 pages · $2"
+ },
+ "mapTrailOpen": {
+  "message": "$1 open"
+ },
+ "mapCloseTrail": {
+  "message": "Close its tabs"
+ },
+ "mapCloseSure": {
+  "message": "Close $1? Click again"
+ },
+ "mapCopyTrail": {
+  "message": "Copy as list"
+ },
+ "mapCopied": {
+  "message": "Trail copied"
+ },
+ "mapOpenedFrom": {
+  "message": "opened from $1"
+ },
+ "mapLoading": {
+  "message": "Finding your trails…"
+ },
+ "mapNoTrails": {
+  "message": "No trails yet"
+ },
+ "mapNoTrailsBody": {
+  "message": "As you click from page to page, Tabatha draws how you got there: the pages you moved through in each tab, and the tabs they opened. Come back after a little browsing."
+ },
  "mapBySite": {
   "message": "Sites"
  },
@@ -1878,7 +1947,7 @@
   "message": "Opened from"
  },
  "mapProText": {
-  "message": "See all your tabs as a living map: by site, window or group, with the trails of which tab opened which. Click any dot to go there."
+  "message": "See how you got to every page: trails of the pages you clicked through and the tabs they opened, with previews. Plus your windows and groups side by side: drag a tab to move it."
  },
  "mapProLink": {
   "message": "Get the map with Pro →"

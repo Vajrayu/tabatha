@@ -39,6 +39,7 @@ import { peekRows, PALETTE } from './lib/ybit.js';
 import { noteCount, noteSeen } from './lib/tabstats.js';
 import { getSpaces, followSpaces } from './lib/spaces.js';
 import { followNames } from './lib/winnames.js';
+import { addStep, titleStep, stepOf, pruneTrails, forgetTrails, TRAIL_DAYS } from './lib/trails.js';
 import { count, sendIfDue } from './lib/usage.js';
 import { savePage, pageSavedAt, prunePages, isSensitive, PAGE_READ_MS, PAGE_FRESH_MS } from './lib/pagetext.js';
 
@@ -239,7 +240,41 @@ chrome.tabs.onReplaced.addListener((addedId, removedId) => {
   forgetTabMeta(removedId).catch(() => {});
   moveDiscarded(removedId, addedId).catch(() => {});
   chrome.tabs.get(addedId).then((t) => rememberTab(t)).catch(() => {});
+  tidOf(removedId).then((tid) => trailAlias.set(addedId, tid)).catch(() => {}); // the trail goes on in the new tab
 });
+
+// ------------------------------------------------------------- trails (1.3.9, Pro; lib/trails.js)
+// Each new address a tab moves to is a step; a tab opened from another starts a branch from the step its opener was on.
+// Pro only (checked at most every 5 s); nothing is recorded without it. Steps of one tab are written in order.
+const trailAlias = new Map(); // a tab Chrome replaced (prerendering) → the trail id it had
+const trailFrom = new Map(); // a new tab → where it was opened from ({ tid, i }), until its first step is written
+const trailQueue = new Map(); // tid → the last write, so a tab's steps never race each other
+let trailCheck = { at: 0, on: false };
+async function trailing() {
+  if (Date.now() - trailCheck.at > 5e3) trailCheck = { at: Date.now(), on: !!(await limits().catch(() => ({}))).trails };
+  return trailCheck.on;
+}
+const tidOf = async (tabId) => trailAlias.get(tabId) || `${await bootId()}:${tabId}`;
+function trailWrite(tid, fn) {
+  const next = (trailQueue.get(tid) || Promise.resolve()).then(fn).catch(() => {});
+  trailQueue.set(tid, next);
+  next.then(() => { if (trailQueue.get(tid) === next) trailQueue.delete(tid); });
+  return next;
+}
+chrome.tabs.onCreated.addListener(async (tab) => {
+  if (!tab.openerTabId || tab.incognito || !(await trailing())) return;
+  trailFrom.set(tab.id, tidOf(tab.openerTabId).then((tid) => stepOf(tid)).catch(() => null));
+});
+chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
+  if ((!info.url && !info.title) || tab.incognito || isOwnUrl(tab.url || '') || !(await trailing())) return;
+  const tid = await tidOf(tabId);
+  if (info.url) {
+    const from = trailFrom.has(tabId) ? await trailFrom.get(tabId) : null;
+    trailFrom.delete(tabId);
+    trailWrite(tid, () => addStep(tid, info.url, tab.title, { from }));
+  } else trailWrite(tid, () => titleStep(tid, tab.url, info.title));
+});
+chrome.tabs.onRemoved.addListener((tabId) => { trailFrom.delete(tabId); trailAlias.delete(tabId); });
 
 // ------------------------------------------------------------- bringing windows back (1.3.7)
 // The open windows are written down (lastSession) at most every 3 s after a change, so after a restart Tabatha knows
@@ -601,6 +636,7 @@ async function setup({ fresh = false } = {}) {
   limits().then((lim) => cleanupClosedLog(lim)).catch(() => {}); // ...and the closed-tab log (the plan's days and size)
   prunePast().catch(() => {}); // Pro's past sessions (none without Pro)
   prunePagesNow().catch(() => {}); // search inside pages: drop what is too old
+  limits().then((lim) => (lim.trails ? pruneTrails(TRAIL_DAYS) : forgetTrails())).catch(() => {}); // trails: Pro keeps 90 days; without Pro, none
   usageSend().catch(() => {}); // usage reports (opt-in): a week that ended goes out
   flushWeek().catch(() => {}); weekLook(); // "Your week": write what waits (this also drops days past 56) and start timing
   chrome.tabs.query({ windowType: 'normal' }).then(rememberTabs).catch(() => {}); // what each open tab is, for the log

@@ -1850,6 +1850,75 @@
  "mapClose": {
   "message": "Volver a la lista (Esc)"
  },
+ "mapTrails": {
+  "message": "Rutas"
+ },
+ "mapGraph": {
+  "message": "Grafo"
+ },
+ "mapList": {
+  "message": "Lista"
+ },
+ "mapModeAria": {
+  "message": "Mostrar el mapa por"
+ },
+ "mapViewAria": {
+  "message": "Rutas como"
+ },
+ "mapClosedPage": {
+  "message": "cerrada: un clic la abre de nuevo"
+ },
+ "mapDropHere": {
+  "message": "Suelta una pestaña aquí"
+ },
+ "mapDragHint": {
+  "message": "Arrastra una pestaña a otra ventana para moverla. Un clic va a la pestaña."
+ },
+ "mapDragHintGroups": {
+  "message": "Arrastra una pestaña a un grupo para ponerla ahí, o a «Sin grupo» para sacarla."
+ },
+ "mapStatsWin": {
+  "message": "$1 pestañas · $2 ventanas"
+ },
+ "mapStatsGroups": {
+  "message": "$1 pestañas · $2 grupos"
+ },
+ "mapStatsTrails": {
+  "message": "$1 rutas · $2 páginas"
+ },
+ "mapGroupsOff": {
+  "message": "Activa los grupos de pestañas para ver tus pestañas por grupo y moverlas entre grupos."
+ },
+ "mapTrailMeta": {
+  "message": "$1 páginas · $2"
+ },
+ "mapTrailOpen": {
+  "message": "$1 abiertas"
+ },
+ "mapCloseTrail": {
+  "message": "Cerrar sus pestañas"
+ },
+ "mapCloseSure": {
+  "message": "¿Cerrar $1? Haz clic otra vez"
+ },
+ "mapCopyTrail": {
+  "message": "Copiar como lista"
+ },
+ "mapCopied": {
+  "message": "Ruta copiada"
+ },
+ "mapOpenedFrom": {
+  "message": "abierta desde $1"
+ },
+ "mapLoading": {
+  "message": "Buscando tus rutas…"
+ },
+ "mapNoTrails": {
+  "message": "Aún no hay rutas"
+ },
+ "mapNoTrailsBody": {
+  "message": "Mientras vas de página en página, Tabatha dibuja cómo llegaste: las páginas por las que pasaste en cada pestaña y las pestañas que abrieron. Vuelve tras navegar un poco."
+ },
  "mapBySite": {
   "message": "Sitios"
  },
@@ -1878,7 +1947,7 @@
   "message": "Abierta desde"
  },
  "mapProText": {
-  "message": "Todas tus pestañas como un mapa vivo: por sitio, ventana o grupo, con el rastro de qué pestaña abrió cuál. Haz clic en un punto para ir allí."
+  "message": "Mira cómo llegaste a cada página: rutas de las páginas que recorriste y las pestañas que abrieron, con vistas previas. Y tus ventanas y grupos lado a lado: arrastra una pestaña para moverla."
  },
  "mapProLink": {
   "message": "El mapa, con Pro →"

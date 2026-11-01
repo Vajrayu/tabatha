@@ -36,6 +36,7 @@ import { mentionAllowed, withMention, withPeek, peekDue, stepDue, withStepShown,
 import { getWeek, hostOf as weekHost, stretchSeconds } from './lib/week.js';
 import { searchPages, forgetPages, countPages } from './lib/pagetext.js';
 import { openMap } from './lib/graph.js';
+import { getTrails } from './lib/trails.js';
 import { count as countUse, getUsage, setUsageOn, markAsked, USAGE_ASK_DAYS, USAGE_ASK_OPENS, USAGE_ASK_GAP_MS } from './lib/usage.js';
 import { getSpaces, addSpace, renameSpace, removeSpace, spaceOf, SPACES_FREE } from './lib/spaces.js';
 import { getKeptNames, keepName, keptNameOf } from './lib/winnames.js';
@@ -1435,13 +1436,7 @@ async function goToTab(tab) {
 }
 // ---- The map of your tabs (1.3.9, Pro; lib/graph.js). Free: a small card says it is Pro (once a day with the link,
 // later the same day a quiet line), never a blurred copy.
-const MAP_MODES = ['site', 'window', 'group'];
-function mapKey(tab, mode) {
-  if (mode === 'window') { const w = state.windows.find((x) => x.id === tab.windowId); return ['w' + tab.windowId, w ? w.label : t('windowN', 1)]; }
-  if (mode === 'group') { const g = tab.groupId >= 0 && state.groupInfo.get(tab.groupId); return g ? ['g' + tab.groupId, g.title || t('unnamedGroup')] : ['u', t('ungrouped')]; }
-  const site = siteOf(urlOf(tab));
-  return ['s' + (site || '-'), site || t('otherSites')];
-}
+const MAP_MODES = ['trails', 'window', 'group'];
 async function showMap() {
   if (state.map) return;
   if (!state.proOn) return mapPro();
@@ -1449,14 +1444,30 @@ async function showMap() {
   document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
   const counts = new Map();
   for (const x of state.tabs) { const k = normalizeUrl(urlOf(x)); counts.set(k, (counts.get(k) || 0) + 1); }
-  const mode = MAP_MODES.includes(state.mapMode) ? state.mapMode : 'site';
+  let moved = false;
   state.map = openMap({
-    root: el.app, tabs: state.tabs, previews: state.previews, mode,
-    modes: [['site', t('mapBySite')], ['window', t('mapByWindow')], ['group', t('mapByGroup')]],
-    keyOf: mapKey, dupe: (x) => counts.get(normalizeUrl(urlOf(x))) > 1, asleep: (x) => !!x.discarded && state.slept.has(x.id),
-    secs: (x) => secsOf(x), dur, current: CTX.srcTab, favicon, t,
+    root: el.app, tabs: state.tabs, windows: state.windows, boot: state.boot, current: CTX.srcTab, t, favicon, urlOf, norm: normalizeUrl,
+    mode: MAP_MODES.includes(state.mapMode) ? state.mapMode : 'trails', trailView: state.mapView, trailRange: state.mapRange,
+    groupsOn: state.groupsOn, groups: [...state.groupInfo.values()].map((g) => ({ ...g, hex: GROUP_HEX[g.color] || '#9aa0a6' })),
+    dupe: (x) => counts.get(normalizeUrl(urlOf(x))) > 1, asleep: (x) => !!x.discarded && state.slept.has(x.id),
+    thumb: (x) => (state.previews[x.id] && state.previews[x.id].img) || null,
+    thumbsFor: async (urls) => { const got = await getPreviews(urls); const out = {}; for (const [k, p] of Object.entries(got)) out[k] = p.img; return out; },
+    loadTrails: (since) => getTrails({ since }),
+    time: (ms) => timeAgo(ms / 1000), span: (a, b) => dur(Math.max(60, Math.round((b - a) / 1000))),
     onPick: (tab) => { const m = state.map; state.map = null; if (m) m.close(); goToTab(tab); },
-    onClose: () => { if (state.map) state.mapMode = state.map.mode; state.map = null; $('map-btn').setAttribute('aria-pressed', 'false'); el.search.focus({ preventScroll: true }); },
+    onOpen: (url) => openUrl(url),
+    onMove: async (tab, windowId) => { try { await chrome.tabs.move(tab.id, { windowId, index: -1 }); moved = true; return true; } catch { toast(t('actFailed')); return false; } },
+    onGroup: async (tab, groupId) => {
+      try { if (groupId < 0) await chrome.tabs.ungroup(tab.id); else await chrome.tabs.group({ tabIds: [tab.id], groupId }); moved = true; return true; } catch { toast(t('actFailed')); return false; }
+    },
+    onEnableGroups: async () => { const ok = await enableGroups(); if (ok) state.groupsOn = true; return ok; },
+    onCloseTabs: async (ids) => { try { await chrome.tabs.remove(ids); moved = true; toast(tn('closedN', ids.length)); } catch { toast(t('actFailed')); } },
+    onCopy: async (text) => toast((await copyText(text)) ? t('mapCopied') : t('copyFailed')),
+    onClose: () => {
+      if (state.map) { state.mapMode = state.map.mode; state.mapView = state.map.trailView; state.mapRange = state.map.trailRange; }
+      state.map = null; $('map-btn').setAttribute('aria-pressed', 'false'); el.search.focus({ preventScroll: true });
+      if (moved && !state.done) reload();
+    },
   });
   $('map-btn').setAttribute('aria-pressed', 'true');
 }
@@ -4199,8 +4210,8 @@ function trackAlt(e) { altDown = e.altKey && !e.ctrlKey; }
 function onKeyDown(e) {
   if (state.done) return;
   trackAlt(e);
-  if (state.map) { // the map has the keyboard (its own search box); Esc goes back to the switcher
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); state.map.close(); }
+  if (state.map) { // the map has the keyboard (its own search box clears on Esc first, then the map closes)
+    if (e.key === 'Escape' && !(e.target && e.target.closest && e.target.closest('#map'))) { e.preventDefault(); e.stopPropagation(); state.map.close(); }
     return;
   }
   if (state.modal) return dialogKey(e);
