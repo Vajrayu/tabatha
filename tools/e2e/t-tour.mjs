@@ -8,6 +8,7 @@
 import { launch } from './lib.mjs';
 
 const T = await launch(process.env.EXT, { proStep: true });
+await T.sw.evaluate(() => chrome.storage.local.get('prefs').then((o) => chrome.storage.local.set({ prefs: { ...(o.prefs || {}), pageText: true } }))); // the 'pages' task has its own test (t-pagestep)
 const ev = (fn, arg) => T.sw.evaluate(fn, arg);
 const ls = (k) => ev((k) => chrome.storage.local.get(k).then((o) => o[k]), k);
 const within = (p, ms = 3000) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);

@@ -1628,6 +1628,18 @@
  "setPages": {
   "message": "Buscar dentro de las páginas que visitas"
  },
+ "setGStart": {
+  "message": "Al abrir Chrome"
+ },
+ "setGSearch": {
+  "message": "Búsqueda"
+ },
+ "setGNotes": {
+  "message": "Avisos en las páginas"
+ },
+ "setGHelp": {
+  "message": "Ayudar a Tabatha"
+ },
  "setPagesNote": {
   "message": "Desactivado: no se lee nada. Activado: el texto de las páginas que miras unos segundos se guarda solo en este ordenador, nunca de bancos, correo, salud, administración ni páginas de acceso. Gratis: $1 búsquedas dentro de páginas al día."
  },
@@ -1658,11 +1670,50 @@
  "ptOnToast": {
   "message": "Activado. Las páginas que mires a partir de ahora se podrán encontrar por sus palabras."
  },
+ "ptBarOff": {
+  "message": "Encuentra pestañas también por las palabras de sus páginas."
+ },
+ "ptTurnOnBtn": {
+  "message": "Activar la búsqueda en páginas"
+ },
+ "ptBarIn": {
+  "message": "Dentro de páginas:"
+ },
+ "ptFoundN_one": {
+  "message": "$1 página"
+ },
+ "ptFoundN_other": {
+  "message": "$1 páginas"
+ },
+ "ptFoundNone": {
+  "message": "nada"
+ },
+ "ptUnlimited": {
+  "message": "Sin límite con Pro →"
+ },
+ "ptModeAria": {
+  "message": "Cómo coinciden las palabras"
+ },
+ "ptFuzzy": {
+  "message": "Aproximada"
+ },
+ "ptExact": {
+  "message": "Exacta"
+ },
+ "ptFuzzyTitle": {
+  "message": "Ignora mayúsculas, apóstrofos y signos; encuentra páginas con todas las palabras"
+ },
+ "ptExactTitle": {
+  "message": "Solo las palabras tal cual, en ese orden"
+ },
  "walkPagesTitle": {
   "message": "Buscar dentro de las páginas"
  },
  "walkPagesBody": {
   "message": "Tabatha puede encontrar una pestaña por las palabras de la página, no solo por su título. Está apagado hasta que lo enciendas. El texto se queda en este ordenador y nunca se leen bancos, correo ni sitios parecidos."
+ },
+ "onbPagesBody": {
+  "message": "Tabatha también puede encontrar una pestaña por las palabras de su página, no solo por el título. El texto se queda en este ordenador; nunca se leen bancos, correo ni sitios parecidos."
  },
  "walkPagesFree": {
   "message": "Gratis: $1 búsquedas dentro de páginas al día."

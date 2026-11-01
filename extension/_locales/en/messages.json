@@ -1628,6 +1628,18 @@
  "setPages": {
   "message": "Search inside pages you visit"
  },
+ "setGStart": {
+  "message": "When Chrome starts"
+ },
+ "setGSearch": {
+  "message": "Search"
+ },
+ "setGNotes": {
+  "message": "Notes on pages"
+ },
+ "setGHelp": {
+  "message": "Help Tabatha"
+ },
  "setPagesNote": {
   "message": "Off: nothing is read. On: the text of pages you look at for a few seconds is kept on this computer only, never from banking, email, health, government or sign-in pages. Free: $1 searches inside pages a day."
  },
@@ -1658,11 +1670,50 @@
  "ptOnToast": {
   "message": "On. Pages you look at from now on can be found by their words."
  },
+ "ptBarOff": {
+  "message": "Find tabs by the words inside their pages too."
+ },
+ "ptTurnOnBtn": {
+  "message": "Turn on search inside pages"
+ },
+ "ptBarIn": {
+  "message": "Inside pages:"
+ },
+ "ptFoundN_one": {
+  "message": "$1 page"
+ },
+ "ptFoundN_other": {
+  "message": "$1 pages"
+ },
+ "ptFoundNone": {
+  "message": "nothing"
+ },
+ "ptUnlimited": {
+  "message": "Get unlimited with Pro →"
+ },
+ "ptModeAria": {
+  "message": "How the words match"
+ },
+ "ptFuzzy": {
+  "message": "Fuzzy"
+ },
+ "ptExact": {
+  "message": "Exact"
+ },
+ "ptFuzzyTitle": {
+  "message": "Ignores case, apostrophes and punctuation; finds pages with all the words"
+ },
+ "ptExactTitle": {
+  "message": "Only the words as typed, in that order"
+ },
  "walkPagesTitle": {
   "message": "Search inside pages"
  },
  "walkPagesBody": {
   "message": "Tabatha can find a tab by the words on the page, not only its title. It is off until you turn it on. The text stays on this computer, and banking, email and similar sites are never read."
+ },
+ "onbPagesBody": {
+  "message": "Tabatha can also find a tab by the words on its page, not just its title. The text stays on this computer; banking, email and similar sites are never read."
  },
  "walkPagesFree": {
   "message": "Free: $1 searches inside pages a day."

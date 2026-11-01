@@ -108,10 +108,34 @@ export async function prunePages(openKeys, days) {
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // The pages whose text has `q` (any case), newest first, each with a snippet
 // around the first match: { u, ti, t, snip: [before, match, after] }.
-export async function searchPages(q, limit = 40) {
+// How a query matches page text. Exact: the words as typed, in that order (any case). Fuzzy (the default): case,
+// apostrophes and punctuation don't matter ("youre set" finds "You're set", "e mail" finds "e-mail"), and when the
+// phrase isn't there, a page with every word somewhere still matches (the snippet is around the first word).
+const PUNCT = "['\u2019\u2018`\u00b4.\\-]?";
+const wordsOf = (q) => q.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const fuzzyWord = (w) => [...w].map(escapeRe).join(PUNCT);
+export function matcher(q, { exact = false } = {}) {
+  q = String(q || '').trim();
+  if (exact) { const re = new RegExp(escapeRe(q), 'iu'); return (x) => re.exec(x); }
+  const ws = wordsOf(q);
+  if (!ws.length) return () => null;
+  const phrase = new RegExp(ws.map(fuzzyWord).join('[^\\p{L}\\p{N}]{0,3}'), 'iu');
+  const each = ws.map((w) => new RegExp(fuzzyWord(w), 'iu'));
+  return (x) => {
+    const plain = x.normalize('NFKD').replace(/[\u0300-\u036f]/g, ''); // accents off ("cafe" finds "café"), but only
+    const src = plain.length === x.length ? plain : x;                 // when the offsets still line up with the text
+    const m = phrase.exec(src);
+    if (m) return m;
+    let first = null;
+    for (const re of each) { const r = re.exec(src); if (!r) return null; if (!first || r.index < first.index) first = r; }
+    return first;
+  };
+}
+
+export async function searchPages(q, { limit = 40, exact = false } = {}) {
   q = String(q || '').trim();
   if (q.length < 3) return [];
-  const re = new RegExp(escapeRe(q), 'i');
+  const find = matcher(q, { exact });
   const d = await db();
   const out = [];
   await new Promise((res, rej) => {
@@ -120,10 +144,10 @@ export async function searchPages(q, limit = 40) {
       const cur = c.result;
       if (!cur || out.length >= limit) return res();
       const v = cur.value;
-      const m = re.exec(v.x);
+      const m = find(v.x);
       if (m) {
         const a = Math.max(0, m.index - 60), b = Math.min(v.x.length, m.index + m[0].length + 90);
-        out.push({ k: v.k, u: v.u, ti: v.ti, t: v.t, snip: [(a > 0 ? '…' : '') + v.x.slice(a, m.index), m[0], v.x.slice(m.index + m[0].length, b) + (b < v.x.length ? '…' : '')] });
+        out.push({ k: v.k, u: v.u, ti: v.ti, t: v.t, snip: [(a > 0 ? '…' : '') + v.x.slice(a, m.index), v.x.slice(m.index, m.index + m[0].length), v.x.slice(m.index + m[0].length, b) + (b < v.x.length ? '…' : '')] });
       }
       cur.continue();
     };

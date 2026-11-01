@@ -17,7 +17,7 @@ const card = (f) => f.evaluate(() => {
   const p = document.querySelector('.pop.settings'); if (!p) return null;
   const c = p.querySelector('.procard');
   return {
-    text: p.textContent, rows: [...p.querySelectorAll('.check')].map((l) => ({ text: l.textContent, on: l.querySelector('input').checked })),
+    text: p.textContent, rows: [...p.querySelectorAll('.check')].map((l) => ({ text: [...l.childNodes].filter((n) => !(n.classList && n.classList.contains('sinfo'))).map((n) => n.textContent).join(''), on: l.querySelector('input').checked, note: l.dataset.note || '' })),
     keys: p.querySelector('#set-keys') && { label: p.querySelector('#set-keys span').textContent, kbd: p.querySelector('#set-keys kbd').textContent, chev: !!p.querySelector('#set-keys .chev') },
     lang: !!p.querySelector('select'),
     card: c && { text: c.textContent, lines: [...c.querySelectorAll('li:not(.more)')].map((x) => x.textContent), more: c.querySelector('li.more')?.textContent || '',

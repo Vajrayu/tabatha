@@ -587,7 +587,15 @@ html.window .foot { bottom: 16px; }
 .pop .check { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; font-weight: 500; color: var(--fg); margin-top: 6px; }
 .pop .check input { margin-top: 2px; accent-color: #FFD166; }
 .pop .lnk { justify-self: start; }
-.pop.settings { width: 330px; max-height: calc(100vh - 24px); overflow: auto; }
+.pop.settings { width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; }
+.pop.settings .scols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 4px 20px; align-items: start; }
+.pop.settings .scol { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pop.settings .ssub { margin: 8px 0 0; font: 800 10.5px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-3); }
+.pop.settings .scol > .ssub:first-child { margin-top: 2px; }
+.pop.settings .check { font-size: 12.5px; line-height: 1.35; }
+.pop.settings .sinfo { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; margin-left: 6px; border-radius: 50%; border: 1px solid var(--fg-3); color: var(--fg-3); font: 700 10px/1 Georgia, serif; font-style: italic; cursor: help; vertical-align: 1px; flex: none; }
+.pop.settings .sinfo:hover, .pop.settings .sinfo:focus-visible { color: #1B2A4A; background: #FFD166; border-color: #FFD166; outline: 0; }
+@media (max-width: 700px) { .pop.settings .scols { grid-template-columns: minmax(0, 1fr); } }
 .pop .setrow { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 6px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: rgba(0,0,0,.2); cursor: pointer; font: inherit; font-size: 12.5px; color: var(--fg); text-align: left; }
 .pop .setrow:hover, .pop .setrow:focus-visible { border-color: #FFD166; outline: 0; }
 .pop .setrow span:first-child { flex: 1; }
@@ -907,10 +915,17 @@ html.solo .modal-back { background: transparent; }
 /* 1.3.9: search inside pages */
 .snip { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 8px; font-size: 11.5px; line-height: 1.35; color: var(--fg); background: rgba(14,16,20,.9); border-top: 1px solid rgba(255,255,255,.12); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .snip mark { background: #FFD166; color: #1d2027; border-radius: 3px; padding: 0 2px; }
-.pop .ptline .ptgo { margin: 0 8px; font: 700 12px/1 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1B2A4A; background: #FFD166; border: 2px solid #1B2A4A; box-shadow: 2px 2px 0 #1B2A4A; padding: 5px 10px; cursor: pointer; }
-.ptline .ptgo:hover, .ptline .ptgo:focus-visible { background: #FFE08F; outline: 0; }
-.ptline .ptgo:active { transform: translate(2px, 2px); box-shadow: none; }
-.ptline .ptleft { opacity: .7; }
+.pop .ptbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin: 6px 14px 12px 6px; padding: 10px 14px; font-size: 13px; color: #1B2A4A; background: #FFF8E7;
+  box-shadow: 0 -3px 0 #1B2A4A, 0 3px 0 #1B2A4A, -3px 0 0 #1B2A4A, 3px 0 0 #1B2A4A, 6px 6px 0 #D2FF3C; }
+.ptbar .pticon { display: inline-flex; width: 26px; height: 26px; align-items: center; justify-content: center; background: #D2FF3C; box-shadow: 0 0 0 2px #1B2A4A; flex: none; }
+.ptbar .ptmsg b { font-weight: 800; }
+.ptbar .ptleft { font: 700 11.5px ui-monospace, "SF Mono", Menlo, monospace; opacity: .75; }
+.ptbar .lnk { color: #1B2A4A; text-decoration: underline; font-weight: 700; }
+.ptbar .ptmode { display: inline-flex; box-shadow: 0 0 0 2px #1B2A4A; margin-left: auto; }
+.ptbar .ptmode button { border: 0; padding: 4px 10px; font: 800 11px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .05em; text-transform: uppercase; color: #1B2A4A; background: #FFF8E7; cursor: pointer; }
+.ptbar .ptmode button + button { box-shadow: -2px 0 0 #1B2A4A; }
+.ptbar .ptmode button[aria-pressed="true"] { background: #1B2A4A; color: #D2FF3C; }
+.ptbar .ptmode button:hover:not([aria-pressed="true"]), .ptbar .ptmode button:focus-visible { background: #FFD166; outline: 0; }
 .ptforget { margin-top: -2px; }
 /* 1.3.9: workspaces in the window list */
 .wsrow.live .cwname::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: #C6F432; vertical-align: middle; }

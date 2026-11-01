@@ -215,6 +215,7 @@ async function load() {
     state.sort = view.sort;
     state.metrics = view.metrics;
     state.trange = view.trange;
+    state.ptExact = view.ptExact;
     state.group = view.group;
     state.collapsed = new Set(view.collapsed);
     state.folder = view.folder;
@@ -432,11 +433,12 @@ function findInHistory() {
 // pages not open come after the closed ones; each card shows the words around the match. Free: PAGE_SEARCHES a day, a day's
 // search counted once per open, the first time it finds a page by its text; Pro: no limit.
 let pageTimer = null;
-function clearPageHits() { state.ptHits = []; state.ptOpen = new Set(); state.snips = new Map(); }
+function clearPageHits() { state.ptHits = []; state.ptOpen = new Set(); state.snips = new Map(); state.ptFound = null; }
 function findInPages() {
   clearTimeout(pageTimer);
   const q = state.query.trim();
   if (!state.ptOn || q.length < 3) return drawPageLine();
+  drawPageLine();
   pageTimer = setTimeout(async () => {
     const lim = await limits().catch(() => LIMITS_FREE);
     if (!state.ptCounted) {
@@ -446,9 +448,9 @@ function findInPages() {
     state.ptLeft = Math.max(0, lim.pageSearches - ((await getPageDay().catch(() => ({ n: 0 }))).n || 0));
     if (state.ptLimited) return drawPageLine();
     // Free: a search inside pages is one of today's few, so it waits for a click ("Search inside pages · N left today"),
-    // offered when the titles found nothing. Once clicked, the rest of this open searches inside pages by itself.
+    // offered on every search. Once clicked, the rest of this open searches inside pages by itself.
     if (!state.proOn && !state.ptCounted && !state.ptGo) return drawPageLine();
-    const found = await searchPages(q).catch(() => []);
+    const found = await searchPages(q, { exact: state.ptExact }).catch(() => []);
     if (state.done || state.query.trim() !== q) return;
     const openKeys = new Set(state.tabs.map((x) => normalizeUrl(urlOf(x))));
     const titled = (k) => state.tabs.some((x) => normalizeUrl(urlOf(x)) === k && matches(q.toLowerCase(), x.title, urlOf(x)));
@@ -461,8 +463,9 @@ function findInPages() {
       state.ptHits.push({ id: 'p' + hashOf(p.k), kind: 'tab', url: p.u, title: p.ti || hostOf(p.u), ts: p.t, count: 1, session: null, fields: [[p.ti, p.u]], preview: null, page: true });
       if (state.ptHits.length >= 24) break;
     }
-    if (!state.ptCounted && (state.ptOpen.size || state.ptHits.length || state.ptGo)) { state.ptCounted = true; bumpPageDay().catch(() => {}); useCount('page_searches'); }
+    if (!state.ptCounted && (state.ptOpen.size || state.ptHits.length || state.ptGo)) { state.ptCounted = true; state.ptLeft = Math.max(0, (state.ptLeft ?? 1) - 1); bumpPageDay().catch(() => {}); useCount('page_searches'); }
     state.ptNone = !found.length;
+    state.ptFound = found.length;
     refresh({ keepKey: state.entries[state.sel] ? state.entries[state.sel].key : '-', follow: false });
     drawPageLine();
   }, 220);
@@ -473,29 +476,48 @@ async function getPageDay() {
   return v && v.day === dayOf() ? v : { day: dayOf(), n: 0 };
 }
 async function bumpPageDay() { const v = await getPageDay(); await chrome.storage.local.set({ [PAGE_DAY]: { day: v.day, n: v.n + 1 } }); }
-// The one line about it, under the closed section: off → "Search inside pages too? Turn it on" while a search finds
-// nothing; Free with today's searches used → how many and that Pro has no limit.
+// The bar over the results while searching (three letters or more): it belongs to the search, not to the closed tabs.
+// Off → what it does + "Turn on search inside pages". Free → a "Search inside pages" button, today's searches left and
+// "Get unlimited with Pro"; Pro → searched as you type. When it searched: how many pages, and Fuzzy / Exact.
 function drawPageLine() {
   const q = state.query.trim();
-  const off = !state.ptOn && q.length >= 3 && !state.entries.length;
-  const used = state.ptOn && state.ptLimited && q.length >= 3;
-  const offer = state.ptOn && !state.proOn && !used && !state.ptCounted && !state.ptGo && q.length >= 3 && !state.entries.length;
-  const none = state.ptOn && state.ptGo && state.ptNone && q.length >= 3 && !state.entries.length;
-  if (!el.ptLine) { el.ptLine = h('div', 'crumb ptline'); (el.closedCrumb || el.closedGrid).after(el.ptLine); }
-  el.ptLine.hidden = !off && !used && !offer && !none;
-  if (el.ptLine.hidden) return;
-  if (el.closedSection.hidden) el.closedSection.hidden = false;
-  const kind = off ? 'off' : used ? 'used' : offer ? 'offer:' + state.ptLeft : 'none';
-  if (el.ptLine.dataset.kind === kind) return;
-  el.ptLine.dataset.kind = kind;
-  if (off) el.ptLine.replaceChildren(h('span', '', t('ptOffLine')), proLink(t('ptTurnOn'), () => turnPagesOn()));
-  else if (offer) {
-    const go = h('button', 'ptgo', t('ptGoBtn'));
-    go.type = 'button';
-    go.addEventListener('click', (e) => { e.stopPropagation(); if (!pointerAllowed()) return; state.ptGo = true; findInPages(); el.search.focus({ preventScroll: true }); });
-    el.ptLine.replaceChildren(h('span', '', t('ptGoLine')), go, h('span', 'ptleft', tn('ptLeft', state.ptLeft ?? LIMITS_FREE.pageSearches)));
-  } else if (none) el.ptLine.replaceChildren(h('span', '', t('ptNone')));
-  else el.ptLine.replaceChildren(h('span', '', t('ptUsedLine', LIMITS_FREE.pageSearches)), proTag(), proLink(t('ptUsedLink'), () => goPro('page-search')));
+  if (!el.ptBar) { el.ptBar = h('div', 'ptbar'); el.ptBar.hidden = true; $('metrics').after(el.ptBar); }
+  const bar = el.ptBar;
+  if (q.length < 3) { bar.hidden = true; bar.dataset.kind = ''; return; }
+  const used = state.ptOn && state.ptLimited && !state.ptCounted;
+  const offer = state.ptOn && !state.proOn && !used && !state.ptCounted && !state.ptGo;
+  const kind = !state.ptOn ? 'off' : used ? 'used' : offer ? 'offer:' + state.ptLeft : 'on:' + (state.ptFound ?? '-') + ':' + state.ptExact + ':' + state.ptLeft;
+  bar.hidden = false;
+  if (bar.dataset.kind === kind) return;
+  bar.dataset.kind = kind;
+  const icon = h('span', 'pticon');
+  icon.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2.5" y="1.5" width="9" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4.5 4.5h5M4.5 7h5M4.5 9.5h3" stroke="currentColor" stroke-width="1.2"/><circle cx="11.5" cy="11.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M13.4 13.4l1.8 1.8" stroke="currentColor" stroke-width="1.5"/></svg>';
+  const pro = () => [proTag(), proLink(t('ptUnlimited'), () => goPro('page-search'))];
+  const go = (label, fn) => { const b = h('button', 'pixbtn small', label); b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) fn(); }); return b; };
+  if (!state.ptOn) {
+    bar.replaceChildren(icon, h('span', 'ptmsg', t('ptBarOff')), go(t('ptTurnOnBtn'), async () => { await turnPagesOn(); state.ptGo = true; findInPages(); el.search.focus({ preventScroll: true }); }));
+  } else if (used) {
+    bar.replaceChildren(icon, h('span', 'ptmsg', t('ptUsedLine', LIMITS_FREE.pageSearches)), ...pro());
+  } else if (offer) {
+    bar.replaceChildren(icon, go(t('ptGoBtn'), () => { state.ptGo = true; findInPages(); el.search.focus({ preventScroll: true }); }),
+      h('span', 'ptleft', tn('ptLeft', state.ptLeft ?? LIMITS_FREE.pageSearches)), ...pro());
+  } else {
+    const n = state.ptFound;
+    const msg = h('span', 'ptmsg');
+    msg.append(h('b', '', t('ptBarIn')), ' ', n == null ? '…' : n ? tn('ptFoundN', n) : t('ptFoundNone'));
+    const seg = h('span', 'ptmode');
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', t('ptModeAria'));
+    for (const [exact, key, tip] of [[false, 'ptFuzzy', 'ptFuzzyTitle'], [true, 'ptExact', 'ptExactTitle']]) {
+      const b = h('button', '', t(key));
+      b.type = 'button';
+      b.title = t(tip);
+      b.setAttribute('aria-pressed', String(state.ptExact === exact));
+      b.addEventListener('click', (e) => { e.stopPropagation(); if (!pointerAllowed() || state.ptExact === exact) return; state.ptExact = exact; updateView({ ptExact: exact }).catch(() => {}); findInPages(); });
+      seg.append(b);
+    }
+    bar.replaceChildren(icon, msg, seg, ...(state.proOn ? [] : [h('span', 'ptleft', tn('ptLeft', state.ptLeft ?? 0)), ...pro()]));
+  }
 }
 // The walkthrough's "Turn it on" (the step stays, the button becomes a done line).
 function pagesSwitch() {
@@ -507,7 +529,7 @@ function pagesSwitch() {
 async function turnPagesOn() {
   await updatePrefs({ pageText: true }).catch(() => {});
   state.ptOn = true;
-  if (el.ptLine) { el.ptLine.hidden = true; el.ptLine.dataset.kind = ''; }
+  if (el.ptBar) el.ptBar.dataset.kind = '';
   toast(t('ptOnToast'));
 }
 
@@ -3039,7 +3061,7 @@ let tourAt = 0;
 // The walkthrough after an update (1.3.8). Coming from before 1.3.7, the search and the double tap are taught the way a new
 // install learns them: as the first-run tour's real tasks (a word typed, then the double tap's round trip on a page), not as
 // cards that only describe them. The walkthrough of what's new follows the tour (tourOver), without those two steps.
-const TAUGHT = ['press', 'tap', 'move', 'search'];
+const TAUGHT = ['press', 'tap', 'move', 'search', 'pages'];
 // `step`: the tour task it was on (onb.step), e.g. 'end' after the double tap's lesson on a page.
 function startUpdate(from, step = '') {
   if (from && cmpVersion(from, '1.3.7') < 0) return startTour(TOUR_STEPS.includes(step) && step !== 'arrows' ? step : 'type', { update: true });
@@ -3195,7 +3217,7 @@ function pointAtPro() {
 let onbTour = null; // { step, replay, word, arrows, busy, marked } while the tour runs in this switcher
 let tapCard = null; // a played double tap on screen (the tour, or the update walkthrough): { keys, say, t0, done, onDone }
 const altName = () => (IS_MAC ? 'Option' : 'Alt');
-const TASK_DOTS = ['arrows', 'type', 'window', 'capture', 'tap']; // the progress bar: the round trip is all "tap"
+const TASK_DOTS = ['arrows', 'type', 'pages', 'window', 'capture', 'tap']; // the progress bar: the round trip is all "tap"
 const keycaps = (labels) => { const d = h('div', 'onbkeys'); for (const k of labels) d.append(h('kbd', 'big', k)); return d; };
 
 // Alt + Q Q as pixel keycaps that push in as they're pressed (tapPress / tapAlt).
@@ -3263,6 +3285,7 @@ function onbGo(step) {
     if (T.update && (s === 'window' || s === 'capture')) continue; // an update teaches only the search and the double tap
     if (s === 'type' && state.tabs.length < 2) continue;
     if (s === 'type' && !T.words) T.words = pickWords();
+    if (s === 'pages' && state.ptOn) continue; // already on
     if (s === 'window' && state.windows.length < 2) continue;
     if (s === 'capture' && !(capPlan(false) || { todo: [] }).todo.length) continue;
     T.step = s;
@@ -3295,8 +3318,9 @@ function onbShow() {
   const kids = [];
   if (s !== 'end') {
     const dots = h('div', 'onbdots');
-    const at = Math.min(TASK_DOTS.length - 1, TOUR_STEPS.indexOf(s));
-    TASK_DOTS.forEach((_, i) => dots.append(h('i', i < at ? 'done' : i === at ? 'on' : '')));
+    if (!T.dots) T.dots = TASK_DOTS.filter((d) => d !== 'pages' || !state.ptOn); // a step already done needs no mark
+    const at = Math.max(0, T.dots.indexOf(s === 'tapback' ? 'tap' : s));
+    T.dots.forEach((_, i) => dots.append(h('i', i < at ? 'done' : i === at ? 'on' : '')));
     kids.push(dots);
   }
   let title, body, keys = null, row = null, bubble = t('onbYourTurn'), mood = 'idle', target = null;
@@ -3307,6 +3331,12 @@ function onbShow() {
       keys = h('div', 'onbwords');
       for (const w of T.words) keys.append(button(w, 'word', () => { el.search.value = w; state.query = w; state.sel = 0; refresh({ keepKey: '-' }); toTop(); el.search.focus({ preventScroll: true }); onbTyped(); }));
     }
+  }
+  else if (s === 'pages') { // 1.3.9: search inside pages is off until turned on, so the tour offers it
+    title = t('walkPagesTitle'); body = t('onbPagesBody'); bubble = t('onbYourCall'); target = el.search.closest('.search');
+    keys = h('p', 'note', t(state.proOn ? 'walkPagesPro' : 'walkPagesFree', LIMITS_FREE.pageSearches));
+    row = h('div', 'row');
+    row.append(button(t('walkPagesBtn'), 'primary', async () => { await turnPagesOn(); onbNext(); }), h('span', 'grow'), button(t('later'), 'quiet', () => onbNext()));
   }
   else if (s === 'window') { // point at a real window (the second row; the first is "All windows"), not the middle of the list
     title = t('onbWinTitle'); body = t('onbWinBody');
@@ -3793,11 +3823,22 @@ async function openSettings(anchor, { redraw = false } = {}) {
     l.prepend(c);
     return l;
   };
+  // The longer explanations live behind an ⓘ beside the switch (1.3.9: the card had grown taller than most windows).
+  const info = (row, text) => {
+    const i = h('span', 'sinfo', 'i');
+    i.title = text;
+    i.setAttribute('aria-label', text);
+    i.tabIndex = 0;
+    row.append(i);
+    row.dataset.note = text;
+    return row;
+  };
   const closedRow = check('set-closed', t('setClosed'), prefs.showClosed, 'showClosed');
   // 1.3.9: search inside pages. Off until turned on; turning it off deletes every page's text. "Forget all page text" (two
   // clicks) deletes it and leaves the switch on.
   const ptRow = check('set-pages', t('setPages'), prefs.pageText, 'pageText');
-  const ptNote = h('p', 'pfine', t(state.proOn ? 'setPagesNotePro' : 'setPagesNote', LIMITS_FREE.pageSearches));
+  const ptText = t(state.proOn ? 'setPagesNotePro' : 'setPagesNote', LIMITS_FREE.pageSearches);
+  info(ptRow, ptText);
   const forget = h('button', 'lnk ptforget', t('ptForget'));
   forget.type = 'button';
   forget.hidden = !prefs.pageText;
@@ -3816,7 +3857,7 @@ async function openSettings(anchor, { redraw = false } = {}) {
     if (!state.ptOn) { forgetPages().catch(() => {}); clearPageHits(); refresh(); }
     findInPages();
   });
-  countPages().then((n) => { if (n && ptNote.isConnected) ptNote.textContent += ' ' + tn('ptKept', n); }).catch(() => {});
+  countPages().then((n) => { if (n && ptRow.isConnected) { const x = ptText + ' ' + tn('ptKept', n); const i = ptRow.querySelector('.sinfo'); i.title = x; i.setAttribute('aria-label', x); ptRow.dataset.note = x; } }).catch(() => {});
   // The notes Tabatha draws on pages (1.3.8): each has "Don't show again" there, and comes back from here.
   const dupeRow = check('set-dupe', t('setDupe'), prefs.dupeNote, 'dupeNote');
   const nudgeRow = check('set-nudge', t('setNudge'), prefs.nudge, 'nudge');
@@ -3827,7 +3868,7 @@ async function openSettings(anchor, { redraw = false } = {}) {
   getUsage().then((u) => { useBox.checked = u.on === true; }).catch(() => {});
   useBox.addEventListener('change', () => { state.usageOn = useBox.checked; setUsageOn(useBox.checked).catch(() => {}); });
   useRow.prepend(useBox);
-  const useNote = h('p', 'pfine', t('setUsageNote'));
+  info(useRow, t('setUsageNote'));
   nudgeRow.querySelector('input').addEventListener('change', (e) => { if (e.target.checked) updateNudge((x) => ({ ...x, never: false, shown: 0 })).catch(() => {}); });
   closedRow.querySelector('input').addEventListener('change', (e) => { state.showClosed = e.target.checked; refresh(); });
   const sc = h('button', 'setrow' + (keys ? '' : ' warn'));
@@ -3837,9 +3878,19 @@ async function openSettings(anchor, { redraw = false } = {}) {
   sc.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) openUrl('chrome://extensions/shortcuts'); });
   // 1.3.9: no shortcut is easy to miss (Alt+Q still works on websites through hotkey.js): say what it costs.
   const scNote = keys ? [] : [h('p', 'pfine warnline', t('setKeysWarn', IS_MAC ? 'Option+Q' : 'Alt+Q'))];
-  pop.append(h('h4', '', t('settings')), h('label', '', t('setLang')), lang,
-    check('set-startup', t('setStartup'), prefs.startup, 'startup'), h('p', 'pfine', t('setStartupNote')),
-    check('set-restore', t('setRestore'), prefs.restoreOffer, 'restoreOffer'), closedRow, ptRow, ptNote, forget, dupeRow, nudgeRow, flipRow, useRow, useNote, ...(!!pro && plan.pro ? historyRow() : []), sc, ...scNote, settingsProCard(!!pro && plan.pro, plan.email));
+  // Two columns: the switches, grouped; the shortcut, language and Pro on the right.
+  const sub = (k) => h('p', 'ssub', t(k));
+  const left = h('div', 'scol');
+  left.append(sub('setGStart'), info(check('set-startup', t('setStartup'), prefs.startup, 'startup'), t('setStartupNote')),
+    check('set-restore', t('setRestore'), prefs.restoreOffer, 'restoreOffer'), closedRow,
+    sub('setGSearch'), ptRow, forget, ...(!!pro && plan.pro ? historyRow() : []),
+    sub('setGNotes'), dupeRow, nudgeRow, flipRow,
+    sub('setGHelp'), useRow);
+  const right = h('div', 'scol');
+  right.append(h('label', 'ssub', t('setLang')), lang, sc, ...scNote, settingsProCard(!!pro && plan.pro, plan.email));
+  const cols = h('div', 'scols');
+  cols.append(left, right);
+  pop.append(h('h4', '', t('settings')), cols);
   pop.addEventListener('click', (e) => e.stopPropagation());
   pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); pop.remove(); el.search.focus(); } });
   pop._anchor = anchor;

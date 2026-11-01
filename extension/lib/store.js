@@ -368,7 +368,7 @@ export function updateReview(change) {
 
 // ---------- first-run flags (storage.local) ----------
 // The first-run tour's tasks, in order (switcher.js shows them; 'tapback' and 'end' are the double tap's round trip).
-export const TOUR_STEPS = Object.freeze(['arrows', 'type', 'window', 'capture', 'tap', 'tapback', 'end']);
+export const TOUR_STEPS = Object.freeze(['arrows', 'type', 'pages', 'window', 'capture', 'tap', 'tapback', 'end']); // 'pages' 1.3.9
 export async function getOnboard() {
   const v = (await L.get(KEY.ONBOARD))[KEY.ONBOARD];
   // cap: the Tabatha version in which the "capture previews" card was answered ('' = not yet)
@@ -479,6 +479,7 @@ export async function getView() {
     folder: typeof v.folder === 'string' && v.folder.length <= 40 ? v.folder : '', // last bookmark folder used
     metrics: v.metrics === true, // the metrics strip (25 Oct): off until the user turns it on with its icon
     trange: ['today', '7', '30'].includes(v.trange) ? v.trange : '7', // time spent over: today, 7 or 30 days (1.3.9)
+    ptExact: v.ptExact === true, // search inside pages: exact words (true) or fuzzy (the default; 1.3.9)
     gorder: Array.isArray(v.gorder) ? v.gorder.filter((x) => typeof x === 'string' && x.length <= 60).slice(0, 200) : [], // order of saved groups in the panel
   };
 }
