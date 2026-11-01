@@ -26,7 +26,7 @@ Also, only if the user turns on "Search inside pages you visit" in Settings (off
 ```
 `storage` *(changed: add)*:
 ```
-New in 1.3.9: workspaces the user saves (a name and the title and address of each tab), and, only if the user turns it on, the text of pages the user looked at (in IndexedDB, at most 2,000 pages, deleted when switched off). Only if the user opts in to "Help Tabatha improve": counts of feature use for the current week.
+New in 1.3.9: workspaces the user saves (a name and the title and address of each tab), and, only if the user turns it on, the text of pages the user looked at (in IndexedDB, at most 2,000 pages, deleted when switched off). Only if the user opts in to "Help Tabatha improve": counts of feature use for the current week. With Pro: trails (the addresses each tab moved through and which tab opened which, in IndexedDB, 90 days) and window names kept with their windows' addresses.
 ```
 **Remote code:** No.
 
