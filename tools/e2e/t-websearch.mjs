@@ -34,7 +34,7 @@ await stub(T.sw);
 await a.keyboard.type('zebra crossing'); await sleep(300);
 let s = await strip(f());
 T.log('text with no match: the strip says "Search the web for “…”"', !!s && s.text === 'Search the web for “zebra crossing”', JSON.stringify(s));
-T.log('…it is yellow and shows Enter', !!s && s.sel && s.key === 'Enter' && s.bg === 'rgb(255, 209, 102)', JSON.stringify(s));
+T.log('…it is yellow and shows Shift+Enter (one key to learn; Enter works too)', !!s && s.sel && s.key === 'Shift+Enter' && s.bg === 'rgb(255, 209, 102)', JSON.stringify(s));
 const behind = await f().evaluate(() => { const st = document.getElementById('webstrip').getBoundingClientRect(), se = document.querySelector('.search').getBoundingClientRect(); const bg = getComputedStyle(document.querySelector('.search')).backgroundColor; return { overlap: st.top < se.bottom, z: getComputedStyle(document.getElementById('webstrip')).zIndex, bg }; });
 T.log('…and it sits behind the search box, which has a solid background', behind.overlap && behind.z === '-1' && /^rgb\(/.test(behind.bg), JSON.stringify(behind));
 await f().evaluate(() => document.getElementById('search').focus()); await sleep(100);

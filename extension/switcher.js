@@ -27,7 +27,7 @@ import * as marks from './lib/bookmarks.js';
 import { hasGroupsApi, syncGroups, getSavedGroups, removeSavedGroup, reopenGroup, updateSavedGroup, recordFor, GROUP_COLORS } from './lib/groups.js';
 import { isOwnUrl, normalizeUrl, isWorthReopening, isCapturableUrl, cmpVersion } from './lib/ext.js';
 import { looksLikeAddress } from './lib/websearch.js';
-import { pro, planInfo, limits, clearLicence, LIMITS_FREE } from './lib/plan.js';
+import { pro, planInfo, limits, LIMITS_FREE } from './lib/plan.js';
 import { picker as pickerOf } from './lib/picker.js';
 import { getPrevSession, getClosedWins, removeClosedWins, snapshotState, missingWindows, openKeysOf, isBack, tabCount, winKey, getPastSessions } from './lib/session.js';
 import { staleTabs } from './lib/filters.js';
@@ -1711,7 +1711,7 @@ function renderWebStrip() {
   text.replaceChildren();
   const [pre, post] = (addr ? t('webOpen', '\u0000') : t('webSearch', '\u0000')).split('\u0000');
   text.append(pre, h('b', '', q), post || '');
-  $('webstrip-key').textContent = none ? 'Enter' : 'Shift+Enter';
+  $('webstrip-key').textContent = 'Shift+Enter'; // one key to learn (Enter also searches when no tab matches, unannounced)
   strip.classList.toggle('sel', none);
   strip.hidden = false;
   roomForStrip();
@@ -3866,20 +3866,9 @@ function settingsProCard(isP, email) {
     const row = h('div', 'row');
     row.append(proLink(t('pcAccount'), () => openUrl(siteUrl('/account', 'extension-settings'))),
       proLink(t('pcComing'), () => openUrl(siteUrl('/pro', 'extension-settings', '#coming'))));
-    // Signing out on the website leaves Pro in this Chrome (like an activated app; 25 Oct, the owner). Taking it off this
-    // Chrome (a shared or work computer) is here, with a second click to confirm. Signing in again puts it back.
-    const rm = h('button', 'lnk pcremove', t('pcRemove'));
-    rm.type = 'button';
-    rm.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      if (!pointerAllowed()) return;
-      if (!armed('pc-remove')) { rm.textContent = t('pcRemoveSure'); setTimeout(() => { if (rm.isConnected) rm.textContent = t('pcRemove'); }, 3500); return; }
-      await clearLicence().catch(() => {});
-      document.querySelectorAll('.pop').forEach((x) => x.remove());
-      toast(t('pcRemoved'));
-      reload();
-    });
-    card.append(head, h('p', 'pcsub', t('pcProSub', email)), ul, row, rm);
+    // Signing out on the website leaves Pro in this Chrome (like an activated app; 25 Oct, the owner). There is no button to
+    // take it off (1 Nov, the owner: too easy to press, and the site can't always hand it back); uninstalling does that.
+    card.append(head, h('p', 'pcsub', t('pcProSub', email)), ul, row);
   } else {
     const more = h('li', 'more');
     more.append(proLink(t('pcMore'), () => goPro('extension-settings')));

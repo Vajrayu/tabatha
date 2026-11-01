@@ -147,13 +147,13 @@
   "message": "Counted on this computer as you browse"
  },
  "mxProHead": {
-  "message": "Where did today go?"
+  "message": "Get more insights about your browsing"
  },
  "mxProBody": {
-  "message": "Pro adds your time per site, the tabs you forgot and your duplicates, right here. Counted on this computer, never sent."
+  "message": "Pro shows how long you spend on each site, your top sites over 7 and 30 days, the tabs you forgot and your duplicates. Counted on this computer, never sent."
  },
  "mxProLink": {
-  "message": "See what Pro shows →"
+  "message": "Get these insights with Pro →"
  },
  "mxH": {
   "message": "$1 h $2 min"

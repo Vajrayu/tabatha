@@ -29,7 +29,7 @@ const closeIt = async (p) => { for (let i = 0; i < 3; i++) { await p.keyboard.pr
   s = await strip(f());
   T.log('…a click shows the strip: TABS OPEN, 3, "in 1 window"', !s.hidden && s.pressed === 'true' && s.cards[0].k === 'Tabs open' && s.cards[0].v === '3' && s.cards[0].sub === 'in 1 window', JSON.stringify(s.cards[0]));
   const proCard = s.cards.find((c) => c.pro);
-  T.log('…and what Pro adds: "Where did today go?" with a lime link, no button', !!proCard && /Where did today go\?/.test(proCard.text) && /See what Pro shows →/.test(proCard.text) && s.cards.length === 2 && !(await f().$('#metrics .pixbtn')), JSON.stringify(proCard));
+  T.log('…and what Pro adds: "Get more insights about your browsing" with a lime link, no button', !!proCard && /Get more insights about your browsing/.test(proCard.text) && /Get these insights with Pro →/.test(proCard.text) && s.cards.length === 2 && !(await f().$('#metrics .pixbtn')), JSON.stringify(proCard));
   const sortTime = await f().evaluate(() => document.querySelector('#sort [data-sort="time"]').hidden);
   T.log('Free has no "Time spent" sort', sortTime === true);
   await closeIt(a);

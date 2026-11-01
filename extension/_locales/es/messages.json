@@ -147,13 +147,13 @@
   "message": "Se cuenta en este ordenador mientras navegas"
  },
  "mxProHead": {
-  "message": "¿Adónde se fue el día?"
+  "message": "Más información sobre cómo navegas"
  },
  "mxProBody": {
-  "message": "Pro añade aquí tu tiempo por sitio, las pestañas olvidadas y los duplicados. Se cuenta en este ordenador y nunca se envía."
+  "message": "Pro muestra cuánto tiempo pasas en cada sitio, tus sitios principales de 7 y 30 días, las pestañas olvidadas y los duplicados. Se cuenta en este ordenador y nunca se envía."
  },
  "mxProLink": {
-  "message": "Ver qué muestra Pro →"
+  "message": "Ver todo esto con Pro →"
  },
  "mxH": {
   "message": "$1 h $2 min"
