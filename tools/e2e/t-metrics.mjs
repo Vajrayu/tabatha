@@ -11,7 +11,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const strip = (f) => f.evaluate(() => {
   const box = document.getElementById('metrics');
   return { hidden: box.hidden, pressed: document.getElementById('metrics-btn').getAttribute('aria-pressed'),
-    cards: [...box.querySelectorAll('.mxcard')].map((c) => ({ k: c.querySelector('.mxk')?.textContent || '', v: c.querySelector('.mxv')?.textContent || '', sub: c.querySelector('.mxsub')?.textContent || '', act: c.classList.contains('mxgo'), pro: c.classList.contains('mxpro'), text: c.textContent, h: c.getBoundingClientRect().height })) };
+    cards: [...box.querySelectorAll('.mxcard')].map((c) => ({ k: c.querySelector('.mxk')?.textContent || '', v: c.querySelector('.mxv')?.textContent || '', sub: c.querySelector('.mxsite') ? [...c.querySelectorAll('.mxtopsite > *')].map((x) => x.classList.contains('mxsite') ? `${x.querySelector('b').textContent} (${x.querySelector('.mxsd').textContent})${x.querySelector('img') ? '' : ' NO ICON'}` : x.textContent).join(' ') : c.querySelector('.mxsub')?.textContent || '', act: c.classList.contains('mxgo'), pro: c.classList.contains('mxpro'), text: c.textContent, h: c.getBoundingClientRect().height })) };
 });
 const titles = (f) => f.$$eval('#open-grid .card .title', (n) => n.map((x) => x.textContent));
 const closeIt = async (p) => { for (let i = 0; i < 3; i++) { await p.keyboard.press('Escape'); await sleep(250); } };
@@ -69,7 +69,7 @@ const closeIt = async (p) => { for (let i = 0; i < 3; i++) { await p.keyboard.pr
   await T.sw.evaluate(([k]) => chrome.storage.local.set({ week: { [k]: { o: 12, c: 7, s: { '127.0.0.1': 1800, localhost: 600 } } } }), [today]);
   await T.tap(a);
   s = await strip(T.frame(a));
-  T.log('…time online (7 days, the default; counting began today): "40 min", "most on 127.0.0.1 (30 min)"', C('Time online, 7 days').v === '40 min' && C('Time online, 7 days').sub === 'most on 127.0.0.1 (30 min)', JSON.stringify(C('Time online, 7 days')));
+  T.log('…time online (7 days, the default; counting began today): "40 min", "Most time on [icon 127.0.0.1 30 min]"', C('Time online, 7 days').v === '40 min' && C('Time online, 7 days').sub === 'Most time on 127.0.0.1 (30 min)', JSON.stringify(C('Time online, 7 days')));
   T.log('…this week: "12", and since counting began today: "7 closed · since <today>"', C('Opened this week').v === '12' && /^7 closed · since /.test(C('Opened this week').sub), JSON.stringify(C('Opened this week')));
   // the Time spent sort
   const shown = await T.frame(a).evaluate(() => !document.querySelector('#sort [data-sort="time"]').hidden);
@@ -96,7 +96,7 @@ const closeIt = async (p) => { for (let i = 0; i < 3; i++) { await p.keyboard.pr
   s = await strip(T.frame(a));
   let rows = await topRows();
   T.log('7 days: each site\'s time adds up across days and all its tabs (127.0.0.1 1 h 30 min), plus the stretch being timed now (localhost 10 + 10 min)', JSON.stringify(rows) === JSON.stringify([['127.0.0.1', '1 h 30 min'], ['localhost', '20 min']]), JSON.stringify(rows));
-  T.log('…the card says "Time online, 7 days", the total, and about how much a day', C('Time online, 7 days').v === '1 h 50 min' && /most on 127\.0\.0\.1 \(1 h 30 min\) · about 16 min a day$/.test(C('Time online, 7 days').sub), JSON.stringify(C('Time online, 7 days')));
+  T.log('…the card says "Time online, 7 days", the total, and about how much a day', C('Time online, 7 days').v === '1 h 50 min' && /^Most time on 127\.0\.0\.1 \(1 h 30 min\) about 16 min a day$/.test(C('Time online, 7 days').sub), JSON.stringify(C('Time online, 7 days')));
   await rangeBtn('Today'); await sleep(300);
   s = await strip(T.frame(a)); rows = await topRows();
   T.log('Today: only today\'s time (127.0.0.1 30 min, localhost 20 min), card "Time online today"', JSON.stringify(rows) === JSON.stringify([['127.0.0.1', '30 min'], ['localhost', '20 min']]) && C('Time online today').v === '50 min', JSON.stringify(rows));

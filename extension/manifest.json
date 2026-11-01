@@ -81,7 +81,7 @@
     }
   ],
   "content_security_policy": {
-    "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://yypdvmcjwxekodsyfokx.supabase.co/functions/v1/usage; object-src 'none'; base-uri 'none'; form-action 'none'"
   },
   "incognito": "not_allowed",
   "externally_connectable": {

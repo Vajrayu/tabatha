@@ -113,6 +113,9 @@
  "mxTodayTop": {
   "message": "sobre todo en $1 ($2)"
  },
+ "mxMostOn": {
+  "message": "Más tiempo en"
+ },
  "mxWeek": {
   "message": "pestañas abiertas esta semana"
  },
@@ -1334,6 +1337,12 @@
  "winNamePh": {
   "message": "p. ej. Trabajo"
  },
+ "winKeptNote": {
+  "message": "Tabatha recuerda este nombre aunque reinicies Chrome."
+ },
+ "winKeepPro": {
+  "message": "Pro recuerda los nombres de las ventanas tras reiniciar →"
+ },
  "wmRename": {
   "message": "Cambiar nombre"
  },
@@ -1771,6 +1780,42 @@
  },
  "setFlip": {
   "message": "De vez en cuando, un consejo sobre Alt+Q Q (volver a la pestaña anterior)"
+ },
+ "usageTitle": {
+  "message": "¿Ayudas a mejorar Tabatha?"
+ },
+ "usageBody": {
+  "message": "Una vez por semana, Tabatha puede enviar cuántas veces se usó cada función, para saber qué mejorar. Solo cifras:"
+ },
+ "usageSent1": {
+  "message": "Con qué frecuencia abres Tabatha, buscas, cambias, cierras, recuperas y usas cada función"
+ },
+ "usageSent2": {
+  "message": "Qué ajustes están activados y más o menos cuántas pestañas y ventanas tienes (como «11–50 pestañas»)"
+ },
+ "usageSent3": {
+  "message": "La versión de Tabatha, su idioma, Free o Pro, Windows o Mac, y un número aleatorio creado en este ordenador"
+ },
+ "usageNever": {
+  "message": "Nunca se envía: ninguna dirección, página, título, sitio ni texto. Puedes desactivarlo en Ajustes cuando quieras."
+ },
+ "usageYes": {
+  "message": "Sí, compartir cifras"
+ },
+ "usageNo": {
+  "message": "No, gracias"
+ },
+ "usageThanks": {
+  "message": "Gracias. Las cifras salen una vez por semana; Ajustes puede detenerlas."
+ },
+ "usageOff": {
+  "message": "No se contará ni se enviará nada."
+ },
+ "setUsage": {
+  "message": "Ayudar a mejorar Tabatha: compartir cifras de uso una vez por semana"
+ },
+ "setUsageNote": {
+  "message": "Solo con qué frecuencia se usan las funciones, qué ajustes están activados y una cifra aproximada de pestañas, con la versión, el idioma, Free/Pro y Windows/Mac. Nunca direcciones, páginas, títulos ni sitios."
  },
  "pcName": {
   "message": "Tabatha Pro"

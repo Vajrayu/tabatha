@@ -14,8 +14,8 @@ export const PUBLIC_KEY = { kty: 'EC', crv: 'P-256', x: 'HnSv0xHSEqp1gq9DlD1wk_2
 // sessions / sessionDays: how many past sessions Pro keeps, and for how long (Free keeps only the previous one, prevSession);
 // restoreWins: how many windows can be brought back: of those missing after a restart (the first ones), and of the closed
 // windows (the most recent ones). Free 2 (the owner, 25 Oct), Pro all.
-export const LIMITS_FREE = Object.freeze({ closedDays: 7, closedMax: 200, sessions: 1, sessionDays: 0, restoreWins: 2, pageDays: 7, pageSearches: 3, spaces: 3 });
-export const LIMITS_PRO = Object.freeze({ closedDays: 90, closedMax: 2000, sessions: 60, sessionDays: 90, restoreWins: 1e6, pageDays: 90, pageSearches: 1e6, spaces: 60 });
+export const LIMITS_FREE = Object.freeze({ closedDays: 7, closedMax: 200, sessions: 1, sessionDays: 0, restoreWins: 2, pageDays: 7, pageSearches: 3, spaces: 3, keepNames: false });
+export const LIMITS_PRO = Object.freeze({ closedDays: 90, closedMax: 2000, sessions: 60, sessionDays: 90, restoreWins: 1e6, pageDays: 90, pageSearches: 1e6, spaces: 60, keepNames: true });
 
 const LICENCE_KEY = 'licence'; // storage.local: the note
 // The Chrome Web Store copy's id. Test accounts' notes (a `sub` starting "test:", signed like any other) switch Pro on only in

@@ -113,6 +113,9 @@
  "mxTodayTop": {
   "message": "most on $1 ($2)"
  },
+ "mxMostOn": {
+  "message": "Most time on"
+ },
  "mxWeek": {
   "message": "tabs opened this week"
  },
@@ -1334,6 +1337,12 @@
  "winNamePh": {
   "message": "e.g. Work"
  },
+ "winKeptNote": {
+  "message": "Tabatha remembers this name after Chrome restarts."
+ },
+ "winKeepPro": {
+  "message": "Pro remembers window names after a restart →"
+ },
  "wmRename": {
   "message": "Rename"
  },
@@ -1771,6 +1780,42 @@
  },
  "setFlip": {
   "message": "Now and then, a tip for Alt+Q Q (back to the previous tab)"
+ },
+ "usageTitle": {
+  "message": "Help Tabatha improve?"
+ },
+ "usageBody": {
+  "message": "Once a week, Tabatha can send how many times each feature was used, so I can tell what to make better. Only counts:"
+ },
+ "usageSent1": {
+  "message": "How often you open Tabatha, search, switch, close, restore, and use each feature"
+ },
+ "usageSent2": {
+  "message": "Which settings are on, and roughly how many tabs and windows you have (like “11–50 tabs”)"
+ },
+ "usageSent3": {
+  "message": "Tabatha’s version, its language, Free or Pro, Windows or Mac, and a random number made on this computer"
+ },
+ "usageNever": {
+  "message": "Never sent: any address, page, title, site or text. You can switch it off in Settings at any time."
+ },
+ "usageYes": {
+  "message": "Yes, share counts"
+ },
+ "usageNo": {
+  "message": "No thanks"
+ },
+ "usageThanks": {
+  "message": "Thank you. Counts go out once a week; Settings can stop them."
+ },
+ "usageOff": {
+  "message": "Nothing will be counted or sent."
+ },
+ "setUsage": {
+  "message": "Help Tabatha improve: share usage counts once a week"
+ },
+ "setUsageNote": {
+  "message": "Only how often features are used, which settings are on, and rough tab counts, with the version, language, Free/Pro and Windows/Mac. Never addresses, pages, titles or sites."
  },
  "pcName": {
   "message": "Tabatha Pro"

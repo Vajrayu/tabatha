@@ -36,7 +36,9 @@ import { mentionAllowed, withMention, withPeek, peekDue, stepDue, withStepShown,
 import { getWeek, hostOf as weekHost, stretchSeconds } from './lib/week.js';
 import { searchPages, forgetPages, countPages } from './lib/pagetext.js';
 import { openMap } from './lib/graph.js';
+import { count as countUse, getUsage, setUsageOn, markAsked, USAGE_ASK_DAYS, USAGE_ASK_OPENS, USAGE_ASK_GAP_MS } from './lib/usage.js';
 import { getSpaces, addSpace, renameSpace, removeSpace, spaceOf, SPACES_FREE } from './lib/spaces.js';
+import { getKeptNames, keepName, keptNameOf } from './lib/winnames.js';
 import { getTabStats, getSeen, clutter } from './lib/tabstats.js';
 import { peek as peekSprite } from './lib/ybit.js';
 
@@ -110,6 +112,7 @@ const state = {
   ptLimited: false, // Free has used today's page searches
   spaces: [],      // 1.3.9: workspaces (lib/spaces.js)
   map: null,       // 1.3.9: the map of your tabs while it is open (lib/graph.js)
+  usageOn: false,  // 1.3.9: the user shares usage counts (lib/usage.js)
   mapMode: 'site',
   boot: 0,         // this browser session (bootAt): a workspace follows window wid of session b
   histRecent: null, // "Show more" past the closed-tab log: recent pages from Chrome's history (Pro, when histOn), read on demand
@@ -207,6 +210,7 @@ async function load() {
   const [stars, view, prefs0] = await Promise.all([getStars().catch(() => ({})), getView().catch(() => null), getPrefs().catch(() => null)]);
   state.stars = stars;
   if (prefs0) { state.showClosed = prefs0.showClosed; state.ptOn = prefs0.pageText; }
+  state.usageOn = (await getUsage().catch(() => ({ on: false }))).on === true;
   if (view) {
     state.sort = view.sort;
     state.metrics = view.metrics;
@@ -247,6 +251,7 @@ async function load() {
   // "Window 2" however you move between them.
   const names = await getWinNames().catch(() => ({})); // names you gave windows (until Chrome quits)
   state.spaces = await getSpaces().catch(() => []);
+  state.keptNames = await getKeptNames().catch(() => []); // Pro: names written down, for the closed windows' names
   state.boot = (await chrome.storage.session.get(KEY.BOOT_AT).catch(() => ({})))[KEY.BOOT_AT] || 0;
   const order = [CTX.srcWin];
   for (const t of tabs) if (!order.includes(t.windowId)) order.push(t.windowId);
@@ -452,7 +457,7 @@ function findInPages() {
       state.ptHits.push({ id: 'p' + hashOf(p.k), kind: 'tab', url: p.u, title: p.ti || hostOf(p.u), ts: p.t, count: 1, session: null, fields: [[p.ti, p.u]], preview: null, page: true });
       if (state.ptHits.length >= 24) break;
     }
-    if (!state.ptCounted && (state.ptOpen.size || state.ptHits.length)) { state.ptCounted = true; bumpPageDay().catch(() => {}); }
+    if (!state.ptCounted && (state.ptOpen.size || state.ptHits.length)) { state.ptCounted = true; bumpPageDay().catch(() => {}); useCount('page_searches'); }
     refresh({ keepKey: state.entries[state.sel] ? state.entries[state.sel].key : '-', follow: false });
     drawPageLine();
   }, 220);
@@ -688,7 +693,8 @@ function renderWindows() {
 
 // "Closed windows" under the open ones. A click brings the window back, asleep. Free: the latest two (LIMITS_FREE.restoreWins)
 // and a quiet line "N more closed windows" (a click on it says Pro brings back any of them). Pro: all of them (90 days).
-const winName = (w) => t('windowN', w.k); // names you give windows aren't written down (memory only)
+// A closed window's name: the one Pro wrote down for it (lib/winnames.js), else "Window k".
+const winName = (w) => (state.proOn && keptNameOf(state.keptNames || [], w.b, w.wid)) || t('windowN', w.k);
 function closedWinRows() {
   const list = state.proOn ? state.closedWins : state.closedWins.slice(0, LIMITS_FREE.restoreWins);
   const out = [h('div', 'whead', t('cwHead'))];
@@ -803,6 +809,7 @@ function spaceRows() {
   return out;
 }
 async function openSpaceRow(s) { // its window if open (the worker focuses it), else brought back
+  useCount('spaces_opened');
   asking = true; // the window opening must not count as the user leaving Tabatha
   const r = await chrome.runtime.sendMessage({ type: MSG.SPACE_OPEN, id: s.id }).catch(() => null);
   setTimeout(() => { asking = false; }, 600);
@@ -872,14 +879,16 @@ async function spaceName(anchor, { win = null, space = null }) {
     const r = await addSpace(rec, n, max).catch(() => null);
     if (!r || r.full) return toast(t('wsFull', max), true);
     toast(t('wsSaved', n));
+    useCount('spaces_saved');
     reload();
   });
   place();
   setTimeout(() => { name.focus(); name.select(); }, 0);
 }
 
-// A small card with just a name. Empty = back to "Window N". The name lasts until Chrome quits.
-function renameWindow(w, anchor) {
+// A small card with just a name. Empty = back to "Window N". Free: the name lasts until Chrome quits (the card says
+// Pro keeps it, once a day at most); Pro: it is also written down and finds its window again after a restart.
+async function renameWindow(w, anchor) {
   document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
   const pop = h('form', 'pop');
   const name = h('input');
@@ -891,12 +900,28 @@ function renameWindow(w, anchor) {
   const ok = h('button', 'btn primary small', t('save'));
   ok.type = 'submit';
   row.append(h('span', 'grow'), button(t('cancel'), 'quiet small', () => pop.remove()), ok);
-  pop.append(h('label', '', t('winName')), name, row);
+  pop.append(h('label', '', t('winName')), name);
+  if (state.proOn) pop.append(h('p', 'note', t('winKeptNote')));
+  else {
+    const p = await getPromo().catch(() => null);
+    if (!p || mentionAllowed(p, 'names')) {
+      updatePromo((x) => withMention(x, 'names')).catch(() => {});
+      const line = h('div', 'pickpro');
+      line.append(proTag(), proLink(t('winKeepPro'), () => goPro('window-names')));
+      pop.append(line);
+    }
+  }
+  pop.append(row);
   pop.addEventListener('click', (e) => e.stopPropagation());
   pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); pop.remove(); el.search.focus(); } });
   pop.addEventListener('submit', async (e) => {
     e.preventDefault(); pop.remove();
-    try { await setWinName(w.id, name.value); await reload(); } catch (err) { toast(t('actFailed'), err); }
+    try {
+      await setWinName(w.id, name.value);
+      if (name.value.trim()) useCount('win_named');
+      if (state.proOn) await keepName({ b: state.boot, wid: w.id, tabs: state.tabs.filter((x) => x.windowId === w.id).map((x) => ({ u: urlOf(x) })) }, name.value);
+      await reload();
+    } catch (err) { toast(t('actFailed'), err); }
     el.search.focus({ preventScroll: true });
   });
   el.app.append(pop);
@@ -1175,7 +1200,8 @@ function mxCard(icon, kicker, value, sub, { onClick = null, waiting = '', see = 
   if (onClick) { c.type = 'button'; c.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) onClick(); }); }
   const head = h('span', 'mxhd');
   head.append(mxIcon(icon), h('span', 'mxk', kicker));
-  c.append(head, h('b', 'mxv', waiting ? t('mxGather') : value), h('span', 'mxsub', waiting || sub));
+  const subEl = sub instanceof window.Node && !waiting ? sub : h('span', 'mxsub', waiting || sub);
+  c.append(head, h('b', 'mxv', waiting ? t('mxGather') : value), subEl);
   if (onClick) c.append(h('span', 'mxsee', see));
   return c;
 }
@@ -1278,7 +1304,18 @@ function renderMetrics() {
   const perDay = state.trange !== 'today' && state.rangeDays > 1 ? ' · ' + t('mxPerDay', dur(Math.round(secs / state.rangeDays))) : '';
   const kick = t(state.trange === 'today' ? 'mxkToday' : state.trange === '30' ? 'mxkTime30' : 'mxkTime7');
   out.push(mxRange());
-  out.push(mxCard('time', kick, dur(secs), ranked[0] ? t('mxTodayTop', ranked[0][0], dur(ranked[0][1])) + perDay : '', { waiting: secs < 300 ? t('mxTodayWait') : '' }));
+  // The site with the most time: its own small box with the site's icon (1.3.9).
+  let top = '';
+  if (ranked[0]) {
+    top = h('span', 'mxsub mxtopsite');
+    const chip = h('span', 'mxsite');
+    const ic = h('img');
+    ic.alt = ''; ic.src = favicon('https://' + ranked[0][0] + '/');
+    chip.append(ic, h('b', '', ranked[0][0]), h('span', 'mxsd', dur(ranked[0][1])));
+    top.append(h('span', 'mxmost', t('mxMostOn')), chip);
+    if (perDay) top.append(h('span', 'mxpd', perDay.replace(/^ · /, '')));
+  }
+  out.push(mxCard('time', kick, dur(secs), top, { waiting: secs < 300 ? t('mxTodayWait') : '' }));
   out.push(mxTop(ranked.slice(0, 10)));
   const since = dayKey(now - 6 * 86400e3);
   const days = Object.keys(state.week).filter((d) => d >= since).sort();
@@ -1344,6 +1381,7 @@ function mapKey(tab, mode) {
 async function showMap() {
   if (state.map) return;
   if (!state.proOn) return mapPro();
+  useCount('map');
   document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
   const counts = new Map();
   for (const x of state.tabs) { const k = normalizeUrl(urlOf(x)); counts.set(k, (counts.get(k) || 0) + 1); }
@@ -1385,6 +1423,7 @@ $('metrics-btn').addEventListener('click', (e) => {
   e.stopPropagation();
   if (!pointerAllowed()) return;
   state.metrics = !state.metrics;
+  if (state.metrics) useCount('metrics');
   updateView({ metrics: state.metrics }).catch(() => {});
   renderTools();
 });
@@ -1413,9 +1452,21 @@ function renderTools() {
 
 // `follow`: scroll the selected card into view. Off for redraws after a mouse action (closing a tab with
 // its x, the quick actions), so the view stays where the user scrolled it.
+// The first card at least half in view, and where it is: { id, top } (screen px).
+function viewAnchor() {
+  const top = el.scroller.getBoundingClientRect().top;
+  for (const c of el.scroller.querySelectorAll('.card')) {
+    const r = c.getBoundingClientRect();
+    if (r.bottom - r.height / 2 >= top && !c.classList.contains('closing')) return { id: c.id, top: r.top };
+  }
+  return null;
+}
 function render({ follow = true } = {}) {
   const closed = state.entries.slice(state.openCount);
   const scrolled = el.scroller.scrollTop; // a redraw (closing a tab, ticking one) stays where the user is
+  // …held by the first card in view, not by the pixel offset alone: cards are drawn lazily (content-visibility) and the
+  // new ones above the view start at an estimated height, so the same offset would land somewhere else.
+  const anchor = scrolled > 0 ? viewAnchor() : null;
   renderWindows(); // placed first: the card size depends on the room they leave
   renderPanel();
   state.cardW = Math.floor(cardWidth(state.matchCount));
@@ -1459,7 +1510,11 @@ function render({ follow = true } = {}) {
   renderWebStrip();
   setTop();
   el.scroller.scrollTop = scrolled;
+  const hold = () => { const c = anchor && document.getElementById(anchor.id); if (c) el.scroller.scrollTop += c.getBoundingClientRect().top - anchor.top; return el.scroller.scrollTop; };
+  let held = hold();
   select(state.sel, { scroll: follow });
+  // The cards above settle to their real height a frame or two later: hold the anchor until then (unless the user scrolled).
+  if (anchor) { let k = 0; const again = () => { if (state.done || el.scroller.scrollTop !== held) return; held = hold(); if (++k < 6) requestAnimationFrame(again); }; requestAnimationFrame(again); }
   requestAnimationFrame(tipTruncated);
 }
 
@@ -1517,6 +1572,7 @@ function clearFilters() {
 function setStale(on) { state.stale = on; state.armed = null; refresh({ keepKey: '-' }); toTop(); }
 function setPf(f) { state.pf = f; refresh({ keepKey: '-' }); toTop(); }
 async function filtersMenu(anchor) {
+  useCount('filters');
   if (closeIfOpen(anchor)) return;
   // Free: the Advanced filters showcase at most once a day (Pro rules); later the same day, one quiet line.
   let showCall = false;
@@ -1654,6 +1710,7 @@ function roomForStrip() {
 // current tab, or in it when it is empty (a New Tab page or a blank page).
 // The worker does the work (background.js webSearch): this page may close the moment the new tab shows.
 async function runWebSearch() {
+  useCount('web_searches');
   const q = state.query.trim();
   if (!q || state.done) return;
   asking = true; // the new tab takes the focus: that is not the user leaving
@@ -1755,6 +1812,7 @@ function toggleSection(key) {
 
 function setSort(sort) {
   if (sort === state.sort) return;
+  useCount('sort_changes');
   state.sort = sort;
   updateView({ sort }).catch(() => {});
   refresh();
@@ -1764,6 +1822,7 @@ function setSort(sort) {
 const GROUP_LABEL = { groups: 'groupTabGroups', site: 'groupSite', recent: 'groupRecent', none: 'groupNone' };
 function setGroup(group) {
   if (group === state.group) return;
+  useCount('group_changes');
   state.group = group;
   updateView({ group }).catch(() => {});
   refresh();
@@ -1786,6 +1845,7 @@ function toggleStarFilter() {
 }
 
 async function star(entry) {
+  useCount('stars');
   if (!entry || !entry.url || (entry.item && entry.item.kind === 'window')) return;
   const on = await toggleStar(entry.url, entry.tab ? entry.tab.title : entry.item.title).catch(() => null);
   if (on === null || state.done) return;
@@ -1800,6 +1860,7 @@ async function star(entry) {
 // Take one tab's preview now. Showing a tab in the window the overlay sits in hides the page the
 // overlay lives on (which closes it), so then the background opens the switcher again afterwards.
 async function captureOne(entry) {
+  useCount('captures');
   if (!entry || entry.kind !== 'tab' || state.capturing || state.done || !canCapture(entry.tab)) return;
   const tab = entry.tab;
   const leaves = CTX.mode === 'overlay' && tab.windowId === CTX.srcWin;
@@ -1865,6 +1926,7 @@ async function finish(reason) {
 async function choose(i) {
   const entry = state.entries[i];
   if (state.done || !entry) return;
+  await useCount(entry.kind === 'tab' ? 'switches' : 'reopens'); // (written before Tabatha closes; nothing to wait for when off)
   // The tour's double-tap task, on a page Tabatha can't draw on: opening an ordinary page takes the lesson there.
   if (onbTour && onbTour.step === 'tap' && onbTour.lesson !== false && entry.kind === 'tab' && entry.tab.id !== CTX.srcTab && lessonable(entry.tab) && lessonPlan() && !lessonPlan().here) return lessonGo(entry.tab.id);
   try {
@@ -1913,6 +1975,7 @@ async function closeTab(entry, { mouse = false } = {}) {
   if (entry && entry.kind === 'star') return star(entry); // Del on a starred, not-open page unstars it
   if (!entry || entry.kind !== 'tab' || state.done) return;
   if (entry.tab.pinned && !armed('pin:' + entry.tab.id)) return void toast(t('pinnedCloseAgain')); // a pinned tab takes two presses
+  useCount('closes');
   const id = entry.tab.id;
   const i = state.entries.indexOf(entry);
   const selected = state.entries[state.sel];
@@ -3477,16 +3540,17 @@ function runCapture(tabIds, { scoped = false, walk = null, tour = null } = {}) {
 // on this computer; the buttons only open pages on the site, where people send what they choose.
 const openUrl = async (url) => { try { await markOwnOpen(); await chrome.tabs.create({ url, windowId: CTX.srcWin, active: true }); } catch {} finish('switch'); };
 const reviewDone = () => updateReview((r) => ({ ...r, done: true })).catch(() => {});
-const goReview = async () => { await reviewDone(); openUrl(REVIEW_URL); };
+const goReview = async () => { useCount('review_click'); await reviewDone(); openUrl(REVIEW_URL); };
 const goPro = async (from) => openUrl(siteUrl('/pro', from));
 
 function askStep1() {
+  useCount('review_ask');
   const title = h('h3', '', t('askTitle'));
   title.id = 'dlg-title';
   const faces = h('div', 'faces');
-  for (const [label, mood] of [['moodGood', 'good'], ['moodOkay', 'okay'], ['moodBad', 'bad']]) faces.append(button(t(label), '', () => askStep2(mood)));
+  for (const [label, mood] of [['moodGood', 'good'], ['moodOkay', 'okay'], ['moodBad', 'bad']]) faces.append(button(t(label), '', () => { useCount('rate_' + mood); askStep2(mood); }));
   const row = h('div', 'row');
-  row.append(button(t('dontAsk'), 'quiet', () => { reviewDone(); closeDialog(); }), h('span', 'grow'), button(t('remindLater'), 'quiet', closeDialog));
+  row.append(button(t('dontAsk'), 'quiet', () => { useCount('rate_never'); reviewDone(); closeDialog(); }), h('span', 'grow'), button(t('remindLater'), 'quiet', () => { useCount('rate_later'); closeDialog(); }));
   showDialog('ask', [title, para(t('askBody')), faces, row]);
 }
 function askStep2(mood) {
@@ -3495,7 +3559,7 @@ function askStep2(mood) {
   title.id = 'dlg-title';
   const row = h('div', 'row');
   if (good) row.append(button(t('reviewBtn'), 'primary', goReview));
-  else row.append(button(t('surveyBtn'), 'primary', async () => { await reviewDone(); openUrl(siteUrl('/survey', 'extension-prompt', '&mood=' + mood)); }), button(t('reviewBtn'), '', goReview));
+  else row.append(button(t('surveyBtn'), 'primary', async () => { useCount('survey_click'); await reviewDone(); openUrl(siteUrl('/survey', 'extension-prompt', '&mood=' + mood)); }), button(t('reviewBtn'), '', goReview));
   row.append(h('span', 'grow'), button(t('remindLater'), 'quiet', closeDialog));
   // Pro, offered to everyone who answered (Free only: goPro), as its own eye-catching button.
   const pro = h('button', 'pixbtn pro wide');
@@ -3571,7 +3635,14 @@ async function healthCheck() {
       });
     }
   }
-  if (CTX.via === 'icon') toast(t('iconTip', IS_MAC ? 'Option+Q' : 'Alt+Q'));
+  // Opened from the icon: the key is quicker. Said 3 times at most, 3 days apart (some people simply like the icon).
+  if (CTX.via === 'icon') {
+    const it = (await chrome.storage.local.get('iconTip').catch(() => ({}))).iconTip || { n: 0, last: 0 };
+    if (it.n < 3 && Date.now() - it.last > 3 * 86400e3) {
+      chrome.storage.local.set({ iconTip: { n: it.n + 1, last: Date.now() } }).catch(() => {});
+      toast(t('iconTip', IS_MAC ? 'Option+Q' : 'Alt+Q'));
+    }
+  }
   if (!state.hostOk) showAlert(t('hostBlocked'), t('hostAllow'), requestHostAccess, t('hostBlockedTip'));
   else {
     const cur = state.entries.find((e) => e.kind === 'tab' && e.tab.id === CTX.srcTab);
@@ -3668,6 +3739,7 @@ function historyRow() {
 }
 async function openSettings(anchor, { redraw = false } = {}) {
   if (!redraw && closeIfOpen(anchor)) return; // the gear again closes Settings
+  if (!redraw) useCount('settings');
   document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
   const [prefs, plan, keys] = await Promise.all([
     getPrefs().catch(() => ({ lang: 'auto', startup: false, restoreOffer: true, showClosed: true, dupeNote: true, nudge: true, flipTip: true, pageText: false, pageSkip: [] })),
@@ -3727,6 +3799,13 @@ async function openSettings(anchor, { redraw = false } = {}) {
   const dupeRow = check('set-dupe', t('setDupe'), prefs.dupeNote, 'dupeNote');
   const nudgeRow = check('set-nudge', t('setNudge'), prefs.nudge, 'nudge');
   const flipRow = check('set-flip', t('setFlip'), prefs.flipTip, 'flipTip');
+  // 1.3.9: usage reports (opt-in). Not a pref: lib/usage.js keeps the answer with the counts.
+  const useRow = h('label', 'check', t('setUsage'));
+  const useBox = h('input'); useBox.type = 'checkbox'; useBox.id = 'set-usage';
+  getUsage().then((u) => { useBox.checked = u.on === true; }).catch(() => {});
+  useBox.addEventListener('change', () => { state.usageOn = useBox.checked; setUsageOn(useBox.checked).catch(() => {}); });
+  useRow.prepend(useBox);
+  const useNote = h('p', 'pfine', t('setUsageNote'));
   nudgeRow.querySelector('input').addEventListener('change', (e) => { if (e.target.checked) updateNudge((x) => ({ ...x, never: false, shown: 0 })).catch(() => {}); });
   closedRow.querySelector('input').addEventListener('change', (e) => { state.showClosed = e.target.checked; refresh(); });
   const sc = h('button', 'setrow' + (keys ? '' : ' warn'));
@@ -3738,7 +3817,7 @@ async function openSettings(anchor, { redraw = false } = {}) {
   const scNote = keys ? [] : [h('p', 'pfine warnline', t('setKeysWarn', IS_MAC ? 'Option+Q' : 'Alt+Q'))];
   pop.append(h('h4', '', t('settings')), h('label', '', t('setLang')), lang,
     check('set-startup', t('setStartup'), prefs.startup, 'startup'), h('p', 'pfine', t('setStartupNote')),
-    check('set-restore', t('setRestore'), prefs.restoreOffer, 'restoreOffer'), closedRow, ptRow, ptNote, forget, dupeRow, nudgeRow, flipRow, ...(!!pro && plan.pro ? historyRow() : []), sc, ...scNote, settingsProCard(!!pro && plan.pro, plan.email));
+    check('set-restore', t('setRestore'), prefs.restoreOffer, 'restoreOffer'), closedRow, ptRow, ptNote, forget, dupeRow, nudgeRow, flipRow, useRow, useNote, ...(!!pro && plan.pro ? historyRow() : []), sc, ...scNote, settingsProCard(!!pro && plan.pro, plan.email));
   pop.addEventListener('click', (e) => e.stopPropagation());
   pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); pop.remove(); el.search.focus(); } });
   pop._anchor = anchor;
@@ -3960,6 +4039,9 @@ async function firstRun() {
     [onb, rv] = await Promise.all([getOnboard(), updateReview((r) => { firstToday = r.day !== today; return { ...r, opens: r.opens + 1, day: today }; })]);
     if (!onb.flyout) updateOnboard({ flyout: true }).catch(() => {}); // opened once: the "press Alt+Q" flyout has done its job
   } catch { return; }
+  useCount('opens');
+  if (CTX.via === 'key' || CTX.via === 'icon' || CTX.via === 'startup') useCount('opens_' + CTX.via);
+  if (CTX.via === 'restore') useCount('restore_card');
   el.pro.hidden = !SHOW_PRO || !onb.tour; // the waitlist button appears once the tour has been seen
   // A new install: the tour, from the task it was on (capturing previews is one of its tasks).
   if (!onb.tour) return whenTapMode(() => startTour(onb.step || 'arrows'));
@@ -3975,13 +4057,44 @@ async function firstRun() {
   if (plan === 'ask') {
     updateReview((r) => ({ ...r, asks: r.asks + 1, lastAsk: Date.now() })).catch(() => {});
     whenTapMode(askStep1);
-  }
+  } else maybeAskUsage(rv);
+}
+
+// Counting a use (only while the user shares usage counts: state.usageOn, read at load). Returns the write, so a step
+// that closes Tabatha right after (a switch) can wait for it.
+const useCount = (key, n) => (state.usageOn ? countUse(key, n) : Promise.resolve());
+// ---- "Help Tabatha improve?" (1.3.9; lib/usage.js). Asked once, after USAGE_ASK_DAYS days and USAGE_ASK_OPENS opens, never
+// on top of another card. Yes: counts are kept and sent weekly; No (or Esc): nothing is counted, never asked again. The
+// card says exactly what is sent. Settings has the switch either way.
+async function maybeAskUsage(rv) {
+  const u = await getUsage().catch(() => null);
+  if (!u || u.asked || u.on !== null || !rv) return;
+  if (rv.opens < USAGE_ASK_OPENS || Date.now() - (rv.since || Date.now()) < USAGE_ASK_DAYS * 86400e3 || Date.now() - (rv.lastAsk || 0) < USAGE_ASK_GAP_MS) return;
+  whenTapMode(() => {
+    if (state.modal || state.done) return;
+    markAsked().catch(() => {});
+    const yb = h('div', 'ryb');
+    yb.append(ybit('happy', 3));
+    const ul = h('ul', 'news');
+    for (const k of ['usageSent1', 'usageSent2', 'usageSent3']) ul.append(h('li', '', t(k)));
+    const row = h('div', 'row');
+    row.append(h('span', 'grow'), button(t('usageNo'), 'quiet', () => usageAnswer(false)), button(t('usageYes'), 'primary', () => usageAnswer(true)));
+    const title = h('h3', '', t('usageTitle'));
+    title.id = 'dlg-title';
+    showDialog('usage', [yb, title, para(t('usageBody')), ul, h('p', 'note', t('usageNever')), row]);
+  });
+}
+function usageAnswer(on) {
+  state.usageOn = on;
+  setUsageOn(on).catch(() => {});
+  closeDialog();
+  toast(t(on ? 'usageThanks' : 'usageOff'));
 }
 
 // While a dialog is open it takes the keyboard: Esc closes it, the tour has arrow keys,
 // everything else (Tab, Enter, typing in the feedback box) works on the dialog itself.
 function dialogKey(e) {
-  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return state.modal === 'tour' ? endTour({ pro: true }) : state.modal === 'prostep' ? proLater() : state.modal === 'cap' ? state.capLater() : state.modal === 'restore' ? finish('cancel') : askLater(); }
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return state.modal === 'tour' ? endTour({ pro: true }) : state.modal === 'prostep' ? proLater() : state.modal === 'cap' ? state.capLater() : state.modal === 'restore' ? finish('cancel') : state.modal === 'usage' ? usageAnswer(false) : askLater(); }
   if (tapCard && e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyQ') { e.preventDefault(); if (!e.repeat) tapPress(); return; } // the played step
   if (state.modal === 'tour' && !e.altKey && !e.ctrlKey && !e.metaKey) {
     if (e.key === 'ArrowRight') { e.preventDefault(); tourAt < TOUR.length - 1 ? tourStep(tourAt + 1) : endTour(); }
@@ -4182,6 +4295,7 @@ function listen() {
   el.search.addEventListener('input', () => {
     if (altDown && el.search.value !== state.query) { el.search.value = state.query; return; } // slipped through anyway
     state.query = el.search.value; state.sel = 0; state.histHits = []; clearPageHits(); refresh({ keepKey: '-' }); toTop();
+    if (state.query && !state.searchCounted) { state.searchCounted = true; useCount('searches'); } // once per open
     findInHistory();
     findInPages();
     onbTyped();

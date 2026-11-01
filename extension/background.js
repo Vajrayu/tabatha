@@ -24,7 +24,7 @@ import {
 } from './lib/store.js';
 import { addressUrl, isEmptyTab } from './lib/websearch.js';
 import { dayOf } from './lib/review.js';
-import { t, loadLang } from './lib/i18n.js';
+import { t, loadLang, uiLang } from './lib/i18n.js';
 import { syncGroups, hasGroupsApi } from './lib/groups.js';
 import { runSweep, cancelSweep, isSweeping, sweepJobs } from './lib/sweep.js';
 import { scheduleCapture, cancelCapture, captureWindow } from './lib/capture.js';
@@ -38,6 +38,8 @@ import { hostOf, track, bump, flushWeek } from './lib/week.js';
 import { peekRows, PALETTE } from './lib/ybit.js';
 import { noteCount, noteSeen } from './lib/tabstats.js';
 import { getSpaces, followSpaces } from './lib/spaces.js';
+import { followNames } from './lib/winnames.js';
+import { count, sendIfDue } from './lib/usage.js';
 import { savePage, pageSavedAt, prunePages, isSensitive, PAGE_READ_MS, PAGE_FRESH_MS } from './lib/pagetext.js';
 
 // With use_dynamic_url this is a per-session random origin, so pages can't
@@ -175,6 +177,7 @@ async function maybeDupeNote(tab, { activated = false } = {}) {
   const where = await windowLabel(other.windowId, tab.windowId);
   const text = { title: t('dupeTitle'), body: t('dupeBody', where), go: t('dupeGo'), keep: t('dupeKeep'), never: t('nudgeNever'), close: t('dismiss') };
   await chrome.storage.session.set({ dupeLast: { tab: tab.id, other: other.id, ...text } }); // what was shown (for tests; memory only)
+  count('dupe_note');
   await chrome.scripting.executeScript({
     target: { tabId: tab.id }, func: injectDupeNote,
     args: [MSG.DUPE, LIMITS.DUPE_SHOW_MS, text, { open: peekRows(false), blink: peekRows(true) }, PALETTE],
@@ -269,6 +272,7 @@ async function writeSnapshot() {
   const snap = snapshotOf(wins, { boot: await bootId(), groups, focused });
   await setLastSession(snap);
   await followSpaces(snap).catch(() => {}); // workspaces follow their windows (lib/spaces.js)
+  if ((await limits()).keepNames) await followNames(snap).catch(() => {}); // Pro: window names find their windows again
 }
 // A window closed: keep it (as last written down) in the closed-windows list. Not while the start-up check holds
 // snapshots: then lastSession is not this session's yet.
@@ -282,6 +286,26 @@ chrome.tabs.onCreated.addListener(() => queueSnapshot());
 chrome.tabs.onUpdated.addListener((tabId, info) => { if (info.url || info.title || info.pinned !== undefined || info.groupId !== undefined) queueSnapshot(); });
 chrome.tabs.onRemoved.addListener((tabId, info) => queueSnapshot(info && info.isWindowClosing ? LIMITS.SNAPSHOT_CLOSE_MS : LIMITS.SNAPSHOT_MS));
 for (const ev of [chrome.tabs.onMoved, chrome.tabs.onAttached, chrome.tabs.onDetached, chrome.tabs.onActivated, chrome.windows.onCreated]) ev.addListener(() => queueSnapshot());
+
+// Usage reports (1.3.9, opt-in; lib/usage.js): a week that has ended is sent with the version, language, Free/Pro, the
+// kind of computer, and counts read now: which settings are on, roughly how many tabs and windows, how many workspaces.
+let usageAt = 0;
+async function usageSend() {
+  if (Date.now() - usageAt < 3600e3) return; // at most once an hour
+  usageAt = Date.now();
+  const [prefs, plan, os, tabs, wins, spaces] = await Promise.all([getPrefs(), planInfo(), chrome.runtime.getPlatformInfo().then((p) => p.os).catch(() => 'other'),
+    chrome.tabs.query({ windowType: 'normal' }).catch(() => []), chrome.windows.getAll({ windowTypes: ['normal'] }).catch(() => []), getSpaces().catch(() => [])]);
+  await loadLang();
+  const n = tabs.length;
+  const extra = {
+    pref_startup: +prefs.startup, pref_restore: +prefs.restoreOffer, pref_closed: +prefs.showClosed, pref_dupe: +prefs.dupeNote,
+    pref_nudge: +prefs.nudge, pref_flip: +prefs.flipTip, pref_pages: +prefs.pageText, groups_on: +hasGroupsApi(),
+    history_on: +(await chrome.permissions.contains({ permissions: ['history'] }).catch(() => false)),
+    [n <= 10 ? 'tabs_1_10' : n <= 50 ? 'tabs_11_50' : n <= 200 ? 'tabs_51_200' : 'tabs_201']: 1,
+    ...(wins.length >= 5 ? { windows_5: 1 } : wins.length >= 2 ? { windows_2: 1 } : {}), spaces: spaces.length,
+  };
+  return sendIfDue({ v: chrome.runtime.getManifest().version, lang: uiLang(), plan: plan.pro ? 'pro' : 'free', os: os === 'win' ? 'win' : os, extra });
+}
 
 // Workspaces (1.3.9): open one from the switcher's list. Its window if Chrome still has it, else a new window with its
 // pages (the tab it showed awake, the rest asleep); the next snapshot ties the workspace to that window.
@@ -395,6 +419,7 @@ async function restoreOnce(asks) {
   const keys = wins.map(winKey); // which windows these are, so the closed-windows list can show progress on their rows
   const say = (done, total) => chrome.runtime.sendMessage({ type: MSG.RESTORE_PROGRESS, done, total, keys }).catch(() => {});
   const r = await restoreWindows(wins, { onProgress: say });
+  if (r.windows) count('restores', r.windows);
   if (r.windows) for (const w of wins) restoredAt.set(winKey(w), { at: Date.now(), closed: fromClosed.has(winKey(w)) }); // (one ask at a time: none is in flight now)
   await removeClosedWins(wins.map(winKey), days).catch(() => {});
   queueSnapshot();
@@ -453,6 +478,7 @@ async function onCyclingRun(tab) {
   const text = { title: t('nudgeTitle'), body: t('nudgeBody', key), tryIt: t('nudgeTry'), ok: t('nudgeOk'), never: t('nudgeNever'), close: t('dismiss') };
   await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: injectNudge, args: [MSG.NUDGE, NUDGE.SHOW_MS, text, key] });
   await updateNudge((x) => ({ ...x, shown: x.shown + 1, last: now }));
+  count('tip_alt_q');
 }
 
 // Runs inside the page (isolated world), like the first-run flyout: closed shadow root, textContent only.
@@ -503,6 +529,7 @@ const flips = new Map(); // windowId -> { a, b, n, t }: the last two tabs and ho
 function watchFlips(tab) {
   const now = Date.now();
   const f = flips.get(tab.windowId);
+  if (!f || tab.id !== f.b) clearTimeout(flipTimer); // any other switch: the tip waits until the switching stops again
   if (!f || now - f.t > FLIP_TIP.STEP_MS || now - quietAt < NUDGE.QUIET_AFTER_EVENT_MS) { flips.set(tab.windowId, { a: null, b: tab.id, n: 0, t: now }); return; }
   if (tab.id === f.b) return;
   const n = tab.id === f.a ? f.n + 1 : 1; // back to the one before: the back-and-forth goes on; else a new pair starts
@@ -540,6 +567,7 @@ async function onFlipRun(tabId) {
   await chrome.storage.session.set({ flipTipLast: { tab: tab.id, ...text } }); // what was shown (for tests; memory only)
   await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: injectNudge, args: [MSG.FLIP_TIP, FLIP_TIP.SHOW_MS, text, key] });
   await setFlipTip({ shown: ft.shown + 1, last: now });
+  count('tip_flip');
 }
 
 chrome.windows.onFocusChanged.addListener(async (windowId) => {
@@ -573,6 +601,7 @@ async function setup({ fresh = false } = {}) {
   limits().then((lim) => cleanupClosedLog(lim)).catch(() => {}); // ...and the closed-tab log (the plan's days and size)
   prunePast().catch(() => {}); // Pro's past sessions (none without Pro)
   prunePagesNow().catch(() => {}); // search inside pages: drop what is too old
+  usageSend().catch(() => {}); // usage reports (opt-in): a week that ended goes out
   flushWeek().catch(() => {}); weekLook(); // "Your week": write what waits (this also drops days past 56) and start timing
   chrome.tabs.query({ windowType: 'normal' }).then(rememberTabs).catch(() => {}); // what each open tab is, for the log
   groupsChanged(); // saved tab groups (if switched on)
@@ -731,6 +760,7 @@ function trigger(dir, tab, via = 'key') {
   const now = Date.now();
   if (now - lastTrigger < 120) return;
   lastTrigger = now;
+  usageSend().catch(() => {}); // (opt-in; at most once an hour, and only when a week has ended)
   if (now < flipUntil) return;
   if (via === 'key' && dir === 1 && tapOpen && tapOpen.dir === 1 && now - tapOpen.t < LIMITS.DOUBLE_TAP_MS) {
     flip(tapOpen.src, tab).catch((e) => console.warn('[Tabatha] could not flip:', e && e.message));
@@ -748,6 +778,7 @@ function trigger(dir, tab, via = 'key') {
 async function flip(srcId, fromTab) {
   tapOpen = null;
   flipAt = Date.now();
+  count('double_taps');
   flipUntil = Date.now() + LIMITS.FLIP_QUIET_MS;
   if (opening) opening.flipped = true; // still loading: it closes the moment it reports READY
   chrome.runtime.sendMessage({ type: MSG.FLIP }).catch(() => {}); // already on screen: close it now

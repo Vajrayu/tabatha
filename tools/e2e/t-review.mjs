@@ -6,6 +6,7 @@ const ls = (k) => T.sw.evaluate((k) => chrome.storage.local.get(k).then((o) => o
 const today = await T.sw.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; });
 const setRv = (o) => T.sw.evaluate((o) => chrome.storage.local.set({ rv: o }), { soft: 0, lastSoft: 0, asks: 0, lastAsk: 0, done: false, day: today, ...o });
 const [c] = await T.open(['alpha']); await T.skipFirstRun();
+await T.sw.evaluate(() => chrome.storage.local.set({ usage: { on: false, asked: true } })); // the usage card (1.3.9) is t-usage's
 const f = () => T.frame(c);
 const modalShown = async () => !(await f().$eval('#modal', (n) => n.hidden));
 const day = 86400000, now = Date.now();
