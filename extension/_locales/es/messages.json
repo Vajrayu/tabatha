@@ -1122,7 +1122,7 @@
   "message": "Ajustes"
  },
  "tourSetBody": {
-  "message": "El idioma, y abrir Tabatha al iniciar Chrome."
+  "message": "El idioma, abrir Tabatha al iniciar Chrome y los avisos de Tabatha: la oferta de recuperar ventanas, el aviso de una página ya abierta, el consejo de Alt+Q. Puedes desactivar cualquiera aquí."
  },
  "actMore": {
   "message": "Más"
@@ -1708,6 +1708,9 @@
  },
  "rsLater": {
   "message": "Ahora no"
+ },
+ "rsOff": {
+  "message": "Desactivado. Puedes volver a activarlo en Ajustes."
  },
  "rsEarlier": {
   "message": "Sesiones anteriores"

@@ -251,6 +251,13 @@ const win = (T, wid, urls, o = {}) => ({ wid, t: Date.now() - 3600e3, b: 111, k:
   await sleep(4500);
   cw = await local(T, 'closedwins'); last = await local(T, 'lastSession');
   T.log('no focus at start-up: once the hold runs out, the next snapshot notes the missing windows, then writes', cw.filter((x) => x.b === 111).length === 2 && !last.some((x) => x.wid === 999), JSON.stringify([cw.map((x) => x.wid), last.map((x) => x.wid)]));
+  // 1.3.9: "Don't show again" on the card turns the offer off (Settings' switch), says so, and closes
+  await restart(T, prev, { home });
+  fr = await waitFrame(T);
+  const nev = fr && await fr.evaluate(async () => { const b = document.getElementById('rs-never'); const l = b && b.textContent; if (b) b.click(); await new Promise((r) => setTimeout(r, 300)); const x = document.getElementById('toast'); return { l, toast: x.hidden ? '' : x.textContent }; }).catch(() => null);
+  await sleep(2600);
+  T.log('"Don\'t show again" on the card: the offer goes off, a toast says Settings brings it back, the card closes', !!nev && nev.l === 'Don’t show again' && nev.toast === 'Turned off. Settings can turn it back on.' && (await local(T, 'prefs')).restoreOffer === false && !swFrame(T), JSON.stringify(nev));
+
   // Free with four windows missing: the first two are offered, "You have 2 more windows."; the worker brings back no other
   const B = { b: 222 }; // (its own boot: the worker remembers windows it brought back a minute ago by boot + id)
   const prev4 = [win(T, 1, ['alpha', 'beta'], B), ...[2, 3, 4, 5].map((k) => win(T, k, [T.url('t2') + '?w=' + k], B))];

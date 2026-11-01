@@ -1122,7 +1122,7 @@
   "message": "Settings"
  },
  "tourSetBody": {
-  "message": "Language, and opening Tabatha when Chrome starts."
+  "message": "Language, opening Tabatha when Chrome starts, and the notes Tabatha shows: the offer to bring windows back, the note about a page that is already open, the Alt+Q tip. Switch off any of them here."
  },
  "actMore": {
   "message": "More"
@@ -1708,6 +1708,9 @@
  },
  "rsLater": {
   "message": "Not now"
+ },
+ "rsOff": {
+  "message": "Turned off. Settings can turn it back on."
  },
  "rsEarlier": {
   "message": "Earlier sessions"

@@ -2661,7 +2661,8 @@ const WALK = [
   { id: 'many', since: '1.3.3', changed: '1.3.4', moved: true, title: () => t('tourManyTitle'), hl: '.card[aria-selected="true"] .head', body: () => [para(t('tourManyBody'))] },
   { id: 'panel', since: '1.3.3', changed: '1.3.5', title: () => t('tourPanelTitle'), hl: () => (state.panel ? '#panel' : '#panel-btn'), say: () => t('tour4Say'), body: () => [
     para(t('tourPanelBody')), ...(state.groupsOn ? [para(t('tour4On'))] : [])] },
-  { id: 'settings', since: '1.3.3', title: () => t('tourSetTitle'), hl: '#settings-btn', body: () => [para(t('tourSetBody'))] },
+  // 1.3.9: shown open (from uninstall answers: people didn't find the switches for the restore offer and the notes).
+  { id: 'settings', since: '1.3.3', changed: '1.3.9', title: () => t('tourSetTitle'), hl: '#settings-btn', open: () => openSettings($('settings-btn'), { redraw: true }), shows: '.pop.settings', body: () => [para(t('tourSetBody'))] },
   { id: 'tell', since: '1.3.2', title: () => t('tour5Title'), hl: '#feedback-btn', say: () => t('tour5Say'), body: () => [para(t('tour5Body'))] },
 ];
 // What was fixed in each version, for "Also fixed since you last looked": [string, the version the bug first shipped in].
@@ -2716,9 +2717,16 @@ function startWalk(from = '', { skip = [] } = {}) {
 function tourStep(i) {
   tourAt = Math.max(0, Math.min(TOUR.length - 1, i));
   const step = TOUR[tourAt];
+  document.querySelectorAll('.pop.settings').forEach((x) => x.remove()); // a step that opened Settings closes it when left
+  // A step that opens what it talks about (Settings): open it, then point at it. It stays usable above the tour.
+  if (step.open) return void Promise.resolve(step.open()).catch(() => {}).then(() => {
+    if (TOUR[tourAt] === step && !state.done) drawStep(step, document.querySelector(step.shows) || stepTarget(step));
+  });
+  drawStep(step, stepTarget(step));
+}
+function drawStep(step, target) {
   const last = tourAt === TOUR.length - 1;
   document.querySelectorAll('.tour-hl').forEach((n) => n.classList.remove('tour-hl'));
-  const target = stepTarget(step);
   if (target) target.classList.add('tour-hl');
   const body = step.body(); // before the bubble: a played step makes its keycaps here (tapKeys)
   const row = h('div', 'row');
@@ -2779,6 +2787,7 @@ function placeTour(target) {
 function endTour({ pro = false } = {}) {
   updateOnboard({ tour: true, flyout: true }).catch(() => {});
   clearWnFrom().catch(() => {}); // seen: the walkthrough for this update is done
+  document.querySelectorAll('.pop.settings').forEach((x) => x.remove()); // opened by the Settings step
   closeDialog();
   el.pro.hidden = !SHOW_PRO;
   if (pro) maybeProStep();
@@ -3539,6 +3548,14 @@ async function showRestoreCard(source = null) {
   const go = h('button', 'btn primary');
   go.type = 'button';
   const later = button(t('rsLater'), 'quiet', () => finish('cancel'));
+  // 1.3.9 (from uninstall answers: "the restore window"): turns the offer off; Settings brings it back.
+  const never = button(t('nudgeNever'), 'quiet', async () => {
+    go.disabled = later.disabled = never.disabled = true;
+    await updatePrefs({ restoreOffer: false }).catch(() => {});
+    toast(t('rsOff'));
+    setTimeout(() => finish('cancel'), 1800);
+  });
+  never.id = 'rs-never';
   // One card per window that didn't come back, in a grid; tick windows and, inside a card, single tabs. Free: the first
   // two (the worker holds to the same rule), and "You have N more windows" with the way to Pro.
   const offer = state.proOn ? missing : missing.slice(0, LIMITS_FREE.restoreWins);
@@ -3570,7 +3587,7 @@ async function showRestoreCard(source = null) {
   yb.append(ybit('happy', 3));
   const said = h('p', '', (source ? t('rsSessHad', sessionLabel(source), tn('rsWins', prev.length), tn('tabs', tabCount(prev))) : t('rsHad', tn('rsWins', prev.length), tn('tabs', tabCount(prev)))) + ' ' + t('rsPickPro'));
   const row = h('div', 'row');
-  row.append(go, later);
+  row.append(go, later, never);
   const kids = [yb, h('h3', '', t('rsWelcome')), said, rows, note, row];
   if (source) kids.unshift(proLink(t('rsBack'), () => showRestoreCard()));
   if (showPro) { const e = h('div', 'earlier'); e.append(h('h4', '', t('rsEarlier')), proLink(t('rsFurther'), () => goPro('restore-earlier'))); kids.push(e); }
@@ -3595,7 +3612,7 @@ async function showRestoreCard(source = null) {
     if (!pointerAllowed()) return;
     const asks = chosen();
     if (!asks.length) return;
-    go.disabled = true; later.disabled = true;
+    go.disabled = true; later.disabled = true; never.disabled = true;
     const bar = h('div', 'prog');
     state.restoreBar = h('i');
     bar.append(state.restoreBar);

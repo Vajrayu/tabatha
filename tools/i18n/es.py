@@ -224,7 +224,7 @@ M = {
  "tourPanelTitle": "Grupos y marcadores",
  "tourPanelBody": "Los grupos guardados y tus marcadores de Chrome, cada uno en su pestaña arriba de este panel. Los grupos cerrados se guardan hasta que los elimines.",
  "tourSetTitle": "Ajustes",
- "tourSetBody": "El idioma, y abrir Tabatha al iniciar Chrome.",
+ "tourSetBody": "El idioma, abrir Tabatha al iniciar Chrome y los avisos de Tabatha: la oferta de recuperar ventanas, el aviso de una página ya abierta, el consejo de Alt+Q. Puedes desactivar cualquiera aquí.",
  "actMore": "Más",
  # 1.3.5: group by
  "groupBy": "Agrupar",
@@ -399,7 +399,7 @@ M = {
  "rsAsleep": "Las pestañas vuelven dormidas, así Chrome sigue rápido.",
  "rsRestore_one": "Recuperar $1 ventana",
  "rsRestore_other": "Recuperar $1 ventanas",
- "rsLater": "Ahora no",
+ "rsLater": "Ahora no", "rsOff": "Desactivado. Puedes volver a activarlo en Ajustes.",
  "rsEarlier": "Sesiones anteriores",
  "rsFurther": "Retrocede más con Pro →",
  "rsToday": "Hoy, $1",

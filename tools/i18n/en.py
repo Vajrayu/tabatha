@@ -235,7 +235,7 @@ M = {
  "tourPanelTitle": "Groups and bookmarks",
  "tourPanelBody": "Saved groups and your Chrome bookmarks, a tab each at the top of this panel. Closed groups stay saved until you delete them.",
  "tourSetTitle": "Settings",
- "tourSetBody": "Language, and opening Tabatha when Chrome starts.",
+ "tourSetBody": "Language, opening Tabatha when Chrome starts, and the notes Tabatha shows: the offer to bring windows back, the note about a page that is already open, the Alt+Q tip. Switch off any of them here.",
  "actMore": "More",
  # 1.3.5: group by
  "groupBy": "Group",
@@ -410,7 +410,7 @@ M = {
  "rsAsleep": "Tabs come back asleep, so Chrome stays fast.",
  "rsRestore_one": "Restore $1 window",
  "rsRestore_other": "Restore $1 windows",
- "rsLater": "Not now",
+ "rsLater": "Not now", "rsOff": "Turned off. Settings can turn it back on.",
  "rsEarlier": "Earlier sessions",
  "rsFurther": "Go back further with Pro →",
  "rsToday": "Today, $1",
