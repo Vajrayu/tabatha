@@ -24,16 +24,16 @@ const click = (f, sel) => f.evaluate((s) => document.querySelector(s).click(), s
   await open();
 
   // (1) one left edge
-  const edges = await f().evaluate(() => { const L = (s) => Math.round(document.querySelector(s).getBoundingClientRect().left); const I = (s) => Math.round(document.querySelector(s).getBoundingClientRect().left); return { newtab: L('#newtab'), chip: L('#star-filter'), wins: L('#wins'), foot: L('.foot'), newtabIcon: I('#newtab svg'), starIcon: I('#star-filter svg'), winIcon: I('#wins .wico') }; });
+  const edges = await f().evaluate(() => { const L = (s) => Math.round(document.querySelector(s).getBoundingClientRect().left); const I = (s) => Math.round(document.querySelector(s).getBoundingClientRect().left); return { newtab: L('#newtab'), chip: L('#mode'), wins: L('#wins'), foot: L('.foot'), newtabIcon: I('#newtab svg'), starIcon: I('#mode button'), winIcon: I('#wins .wico') }; });
   T.log('the New tab button, the toolbar, the window list and the footer share one left edge', edges.newtab === edges.chip && edges.chip === edges.wins && edges.wins === edges.foot, JSON.stringify(edges));
-  T.log('…and their first icons line up (within 2 px)', Math.max(edges.newtabIcon, edges.starIcon, edges.winIcon) - Math.min(edges.newtabIcon, edges.starIcon, edges.winIcon) <= 2, JSON.stringify(edges));
+  T.log('…and the New tab and window icons line up (within 2 px); (1.3.9) the toolbar starts with Tabs | Trails, a text switch', Math.abs(edges.newtabIcon - edges.winIcon) <= 2, JSON.stringify(edges));
 
   const rows = await f().$$eval('#wins .winrow', (r) => r.map((x) => !!x.querySelector('.wmore')));
   T.log('"All windows" has no ⋯ menu, each real window has one', JSON.stringify(rows) === '[false,true,true]', JSON.stringify(rows));
   const wmore = (i) => f().locator('#wins .winrow').nth(i).locator('.wmore');
   await wmore(1).evaluate((b) => b.click()); await a.waitForTimeout(250);
   const mi = await items(f());
-  T.log('a window\'s menu: Rename · Select its tabs · Bookmark the window · Make a tab group · (1.3.9) Save as workspace · Delete window', JSON.stringify(mi) === JSON.stringify(['Rename', 'Select its tabs', 'Bookmark the window', 'Make a tab group', 'Save as workspace', 'Delete window']), JSON.stringify(mi));
+  T.log('a window\'s menu: Rename · Select its tabs · Bookmark the window · Make a tab group · Delete window (workspaces held back to 1.3.10)', JSON.stringify(mi) === JSON.stringify(['Rename', 'Select its tabs', 'Bookmark the window', 'Make a tab group', 'Delete window']), JSON.stringify(mi));
 
   // rename
   await pickItem(f(), 'Rename'); await a.waitForTimeout(250);

@@ -1,6 +1,6 @@
 # Chrome Web Store dashboard: fill-in sheet for Tabatha 1.3.9
 
-A feature update on top of the 1.3.8 in the store: search inside pages (off until turned on), workspaces, trails (a view of the switcher, kept on the computer for everyone: 7 days Free, 90 Pro), Opened on / Closed on filters (Pro), notes that can all be switched off, the Alt+Q Q tip, a plain "shortcut not set" warning, Pro's time per site and top sites, and opt-in usage counts. **No new permission** (nobody is disabled or re-asked). **Two privacy changes** (section 3): page text can be read and kept on the computer when the user turns it on, and the extension can now **send** one thing, opt-in usage counts, to one address. **The category change** (Workflow & planning) you already made in the dashboard goes through with this package.
+A feature update on top of the 1.3.8 in the store: search inside pages (off until turned on), trails (a view of the switcher, kept on the computer for everyone: 7 days Free, 90 Pro), Opened on / Closed on filters (Pro), notes that can all be switched off, the Alt+Q Q tip, a plain "shortcut not set" warning, Pro's time per site and top sites, and opt-in usage counts. **No new permission** (nobody is disabled or re-asked). **Two privacy changes** (section 3): page text can be read and kept on the computer when the user turns it on, and the extension can now **send** one thing, opt-in usage counts, to one address. **The category change** (Workflow & planning) you already made in the dashboard goes through with this package.
 
 ## 0. Before you open the dashboard
 - [ ] **Usage reports server:** apply the migration `private/site/supabase/migrations/20261101000000_usage.sql` and deploy the `usage` function (verify_jwt off). Until then, opted-in users' weekly sends fail quietly and are retried for 3 weeks. Claude does it on your OK.
@@ -27,7 +27,7 @@ Also, only if the user turns on "Search inside pages you visit" in Settings (off
 ```
 `storage` *(changed: add)*:
 ```
-New in 1.3.9: workspaces the user saves (a name and the title and address of each tab), and, only if the user turns it on, the text of pages the user looked at (in IndexedDB, at most 2,000 pages, deleted when switched off). Only if the user opts in to "Help Tabatha improve": counts of feature use for the current week. Trails, for everyone unless turned off in Settings: the addresses each tab moved through and which tab opened which (IndexedDB, 7 days Free, 90 with Pro). With Pro: window names kept with their windows' addresses.
+New in 1.3.9: only if the user turns it on, the text of pages the user looked at (in IndexedDB, at most 2,000 pages, deleted when switched off). Only if the user opts in to "Help Tabatha improve": counts of feature use for the current week. Trails, for everyone unless turned off in Settings: the addresses each tab moved through and which tab opened which (IndexedDB, 7 days Free, 90 with Pro). With Pro: window names kept with their windows' addresses.
 ```
 **Remote code:** No.
 
@@ -39,7 +39,7 @@ New in 1.3.9: workspaces the user saves (a name and the title and address of eac
 **Privacy policy URL:** unchanged (`https://github.com/Vajrayu/tabatha/blob/main/PRIVACY.md`).
 
 ## 4. Test instructions (if asked)
-Press Alt+Q. Type a word nothing matches: "Turn it on →" offers search inside pages (off by default). A window's ⋯ → "Save as workspace". Settings shows every note's switch and "Help Tabatha improve" (off by default). "Tabs | Trails" in the toolbar switches to Trails (Free shows each trail's first and last page and a Pro card for the rest).
+Press Alt+Q. Type a word nothing matches: "Turn it on →" offers search inside pages (off by default). Settings shows every note's switch and "Help Tabatha improve" (off by default). "Tabs | Trails" in the toolbar switches to Trails (Free shows each trail's first and last page and a Pro card for the rest).
 
 ## 5. Submit
 Submit; tell Claude, so `v1.3.9` gets tagged and the trackers updated.

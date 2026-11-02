@@ -114,14 +114,12 @@ const mode = (f, m) => f.evaluate((m) => document.querySelector(`#mode button[da
   const n1 = (await stepsOf(own)).filter((x) => x.u === 'beta.html').length;
   secs = await sections(f());
   T.log('× on a page the tab moved on from removes it from the trail', n0 === 1 && n1 === 0 && !secs.some((s) => s.cards.some((c) => c.startsWith('beta page'))), JSON.stringify({ n0, n1, secs }));
-  // ⋯ → Save as a workspace
+  // ⋯ (workspaces are held back to 1.3.10: no "Save as a workspace")
   const trailName = secs.find((s) => s.cards.some((c) => c.startsWith('gamma page')))?.name; // (the t1 reopened above is a trail of its own)
   await f().evaluate((name) => [...document.querySelectorAll('#open-grid .gsec.trail')].find((s) => s.querySelector('.gname').textContent === name).querySelector('.hrow .more').click(), trailName); await sleep(300);
   const items = await f().evaluate(() => [...document.querySelectorAll('.menu button')].map((x) => x.textContent));
-  T.log('a trail\'s ⋯: open as tabs, tab group, bookmarks, workspace, copy, close its tabs, remove', ['Make it a tab group', 'Bookmark', 'Save as a workspace', 'Copy links', 'Remove this trail'].every((x) => items.some((y) => y.startsWith(x))) && items.some((x) => /^Open its \d+ pages as tabs$/.test(x)) && items.some((x) => /^Close its/.test(x)), JSON.stringify(items));
-  await f().evaluate(() => [...document.querySelectorAll('.menu button')].find((x) => x.textContent === 'Save as a workspace').click()); await sleep(800);
-  const sp = await T.sw.evaluate(() => chrome.storage.local.get('spaces').then((o) => (o.spaces || []).map((x) => [x.name, x.tabs.map((y) => y.u.split('/').pop()).join('>')])));
-  T.log('…Save as a workspace keeps its pages, in order', sp.length === 1 && /t1\.html>gamma\.html>t2\.html/.test(sp[0][1]), JSON.stringify(sp));
+  T.log('a trail\'s ⋯: open as tabs, tab group, bookmarks, copy, close its tabs, remove (no workspace in 1.3.9)', ['Make it a tab group', 'Bookmark', 'Copy links', 'Remove this trail'].every((x) => items.some((y) => y.startsWith(x))) && !items.some((x) => /workspace/i.test(x)) && items.some((x) => /^Open its \d+ pages as tabs$/.test(x)) && items.some((x) => /^Close its/.test(x)), JSON.stringify(items));
+  await a.keyboard.press('Escape'); await sleep(300);
 
   // a slow "Today" answer no longer replaces "7 days"
   const now = Date.now(), day = 86400e3;

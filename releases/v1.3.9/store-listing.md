@@ -35,7 +35,6 @@ WHAT YOU GET
 • Back in a blink: tap Alt+Q twice, fast, and you jump straight back to the tab you were just on.
 • Search the web: nothing matches? Press Enter to search with your own Chrome search engine, or type an address to open it.
 • Search inside pages (off until you turn it on): find a tab by the words on the page, not just its title. The text stays on your computer, and banking, email and sign-in pages are never read. Free: 3 a day.
-• Workspaces: save a window under a name. It keeps up with the window, and when you close it, one click brings it all back. Three free.
 • The map (Pro): every tab as a dot around its site, window or group, with trails of which tab opened which. Click to go.
 • Bring back your windows: if Chrome starts without the windows you had, Tabatha offers to bring them back, tab for tab and asleep so nothing loads at once. Pick the windows and tabs you want (two windows free). Your two latest closed windows are listed on the left.
 • Filters: one click shows the tabs you haven't used in a week, ready to close or put to sleep. Pinned tabs come first.
@@ -135,7 +134,6 @@ WHY PEOPLE KEEP IT
 • Find any tab in a second: by its title, its address, or (if you turn it on) the words on the page. Forgot what it was called? Search inside pages finds "that article about ferries" by what it said.
 • Never lose a tab you closed: tabs and whole windows you closed come back with a click, with a picture of what they looked like. Chrome restarted without your windows? Tabatha offers them back.
 • Clean up hundreds of tabs in a minute: close duplicates in one click, see the tabs you haven't touched in a week, act on everything a search finds (close, bookmark, group, move, sleep).
-• Keep projects apart: save a window as a workspace. It keeps up as you work, and comes back whole when you need it.
 • See how you got there: switch Tabs to Trails and each trail shows the pages you clicked through and the tabs they opened, in order, so a rabbit hole is one click to retrace. Free shows each trail's first and last page; Pro all of it.
 • Private by design: your tabs, previews and history stay on your computer. No account needed, no ads, no tracking.
 
@@ -150,23 +148,23 @@ FREE
 • Search open tabs and tabs closed in the last 7 days; search inside pages 3 times a day.
 • Recently closed tabs and your two latest closed windows, with previews; bring back the windows Chrome forgot (two at a time).
 • Close duplicates, bulk actions, stars, filters, your Chrome tab groups and bookmarks in a side panel.
-• 3 workspaces, and window names until Chrome quits.
 • Trails: each trail's first and last page, 7 days back.
 • Your numbers: tabs open, opened today, and how many windows.
+• Name your windows (until Chrome quits).
 • Every note Tabatha shows can be switched off in Settings; Settings → Sites keeps any site out entirely.
 
 PRO (one-time purchase, from the website)
-• Full trails: every page of every trail, 90 days back, found by search; open a trail as tabs, a tab group, bookmarks or a workspace; remove pages you don't want kept.
+• Full trails: every page of every trail, 90 days back, found by search; open a trail as tabs, a tab group or bookmarks; remove pages you don't want kept.
 • Filters by when a tab was opened or closed: today, yesterday, the last 7 days or a date.
+• Window names that survive a restart.
 • Search inside pages without a limit, and your Chrome history in search if you want it.
 • A long memory: closed tabs and windows for 90 days, earlier sessions, every window you had after a restart.
-• Unlimited workspaces, and window names that survive a restart.
 • Insights: time per site over a day, a week or a month, your top sites, the oldest tab you still have open, forgotten tabs, and a playful clutter score. All counted on your computer.
 Everything that is free stays free.
 
 PRIVACY, IN PLAIN WORDS
 • Chrome will say Tabatha can "read and change all your data on all websites". That's Chrome's wording for the two things Tabatha needs: a small picture of the tab on screen (for its preview) and Alt+Q on every page. It never changes your pages. It reads a page's text only if you turn on search inside pages, and never on banking, email, payment or sign-in sites.
-• Previews, closed tabs, windows, workspaces, trails and page text are kept on your computer only, and deleted when you uninstall Tabatha.
+• Previews, closed tabs, windows, trails and page text are kept on your computer only, and deleted when you uninstall Tabatha.
 • Nothing leaves your computer. The one exception is your choice: if you say yes to "Help Tabatha improve", it sends counts of feature use once a week (never addresses, titles, sites or text).
 • Tabatha doesn't run in Incognito windows.
 
@@ -209,7 +207,6 @@ Chrome сообщит, что Tabatha может «читать и изменя�
 • Назад в мгновение: дважды быстро нажмите Alt+Q — и вы сразу на вкладке, где были до этого.
 • Поиск в интернете: ничего не нашлось? Enter ищет через вашу поисковую систему Chrome, а адрес откроется сразу.
 • Поиск по тексту страниц (выключен, пока вы его не включите): находите вкладку по словам на странице, а не только по заголовку. Текст хранится на вашем компьютере, банки, почта и страницы входа не читаются никогда. Бесплатно: 3 поиска в день.
-• Рабочие пространства: сохраните окно под именем. Оно следует за окном, а когда вы его закроете, один клик вернёт всё. Три — бесплатно.
 • Маршруты: переключите «Вкладки» на «Маршруты» — для каждой вкладки видно, по каким страницам вы прошли и какие вкладки они открыли. Бесплатно: первая и последняя страница маршрута; Pro: весь маршрут.
 • Вернуть окна: если Chrome запустился без ваших окон, Tabatha предложит вернуть их — вкладка в вкладку, спящими, чтобы ничего не загружалось разом. Выберите нужные окна и вкладки (два окна бесплатно). Два последних закрытых окна — в списке слева.
 • Фильтры: один клик показывает вкладки, которыми вы не пользовались неделю, чтобы закрыть их или усыпить. Закреплённые вкладки идут первыми.
@@ -292,7 +289,6 @@ QUÉ OBTIENES
 • De vuelta en un parpadeo: pulsa Alt+Q dos veces, rápido, y vuelves a la pestaña donde estabas.
 • Busca en la web: ¿nada coincide? Enter busca con tu buscador de Chrome, y una dirección se abre directamente.
 • Búsqueda dentro de páginas (desactivada hasta que la actives): encuentra una pestaña por las palabras de la página, no solo por su título. El texto se queda en tu ordenador y nunca se leen bancos, correo ni páginas de acceso. Gratis: 3 al día.
-• Espacios de trabajo: guarda una ventana con un nombre. Sigue a la ventana y, cuando la cierras, un clic lo trae todo de vuelta. Tres gratis.
 • Rutas: cambia de Pestañas a Rutas y cada ruta muestra las páginas por las que pasaste y las pestañas que abrieron, en orden. Gratis: la primera y la última página de cada ruta; Pro: toda la ruta.
 • Recupera tus ventanas: si Chrome arranca sin las ventanas que tenías, Tabatha ofrece traerlas de vuelta, pestaña por pestaña y dormidas para que nada cargue a la vez. Elige las ventanas y pestañas que quieras (dos ventanas gratis). Tus dos últimas ventanas cerradas aparecen a la izquierda.
 • Filtros: un clic muestra las pestañas que no usas desde hace una semana, listas para cerrar o dormir. Las fijadas van primero.

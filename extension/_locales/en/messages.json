@@ -1953,7 +1953,7 @@
   "message": "Do more with a trail"
  },
  "trProText": {
-  "message": "With Pro: see every page of a trail, open them as tabs, make a tab group or a workspace, bookmark them, remove pages."
+  "message": "With Pro: see every page of a trail, open them as tabs, make a tab group, bookmark them, remove pages."
  },
  "trOpenTabs": {
   "message": "Open its $1 pages as tabs"
@@ -2127,7 +2127,7 @@
   "message": "Pick exactly which tabs come back"
  },
  "pcMore": {
-  "message": "…plus the map with trails, unlimited search inside pages and workspaces →"
+  "message": "…plus full trails and unlimited search inside pages →"
  },
  "pcFine": {
   "message": "Not ready yet? Everything free stays free, forever."

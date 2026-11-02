@@ -4,6 +4,8 @@
 // the window back (asleep); the workspace then follows the new window. Free keeps 3 (the 4th: "Free keeps 3 workspaces."
 // + Pro link). Remove leaves the window open.
 import { launch } from './lib.mjs';
+// Held back to 1.3.10 (SPACES_ON false in lib/constants.js): nothing to test until they are switched on again.
+if (!/SPACES_ON = true/.test((await import('node:fs')).readFileSync(process.env.EXT + '/lib/constants.js', 'utf8'))) { console.log('SKIP workspaces are switched off (SPACES_ON)'); process.exit(0); }
 const T = await launch(process.env.EXT);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const [a] = await T.open(['alpha', 'beta']); await T.skipFirstRun();

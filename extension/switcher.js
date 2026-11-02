@@ -17,7 +17,7 @@
 //     action keys close it instead of acting on something you can't see;
 //   - all page-provided text (titles, URLs) is rendered with textContent.
 
-import { MSG, KEY, FRAME_MSG, LIMITS, EARLY_BIRD_UNTIL, COFFEE_URL, REVIEW_URL, feedbackUrl, HELP_URL, SHOW_COFFEE, SHOW_PRO, siteUrl } from './lib/constants.js';
+import { MSG, KEY, FRAME_MSG, LIMITS, EARLY_BIRD_UNTIL, COFFEE_URL, REVIEW_URL, feedbackUrl, HELP_URL, SHOW_COFFEE, SHOW_PRO, SPACES_ON, siteUrl } from './lib/constants.js';
 import { ybit, icon as offerIcon } from './lib/ybit.js';
 import { getNoCapture, getMru, getPreviews, forgetPreviewsOn, getClosedLog, getSlept, consumeLaunch, updateReview, getOnboard, updateOnboard, getCaptureNote, getStars, toggleStar, getView, updateView, setResume, takeResume, getPrefs, updatePrefs, updateNudge, getWnFrom, clearWnFrom, peekSwept, clearSwept, getWinNames, setWinName, markOwnOpen, getPromo, updatePromo, TOUR_STEPS } from './lib/store.js';
 import { cycleVerdict, hiddenTooLong } from './lib/stale.js';
@@ -262,7 +262,7 @@ async function load() {
   // follow the order the windows were opened in, so "Window 2" stays
   // "Window 2" however you move between them.
   const names = await getWinNames().catch(() => ({})); // names you gave windows (until Chrome quits)
-  state.spaces = await getSpaces().catch(() => []);
+  state.spaces = SPACES_ON ? await getSpaces().catch(() => []) : [];
   state.keptNames = await getKeptNames().catch(() => []); // Pro: names written down, for the closed windows' names
   state.boot = (await chrome.storage.session.get(KEY.BOOT_AT).catch(() => ({})))[KEY.BOOT_AT] || 0;
   const order = [CTX.srcWin];
@@ -865,7 +865,7 @@ function trailMenu(sec, anchor) {
     { label: t('trOpenTabs', pages.length), fn: () => openTrailPages(pages, false) },
     { label: t('trMakeGroup'), fn: () => openTrailPages(pages, true, sec.title, openTabs) },
     { label: t('smBookmark'), fn: () => bookmarkTabs(asTabs, sec.title.slice(0, 60)) },
-    { label: t('trWorkspace'), fn: () => trailWorkspace(sec, pages) },
+    ...(SPACES_ON ? [{ label: t('trWorkspace'), fn: () => trailWorkspace(sec, pages) }] : []),
     { label: t('actCopy'), fn: () => copyLinks(asTabs, 'plain') },
     null,
     ...(openTabs.length ? [{ label: tn('trCloseTabs', openTabs.length), danger: true, sure: tn('trCloseTabs', openTabs.length), fn: async () => { await chrome.tabs.remove(openTabs.map((x) => x.id)).catch(() => {}); toast(tn('closedN', openTabs.length)); reload(); } }] : []),
@@ -1043,7 +1043,7 @@ function windowMenu(w, anchor) {
     { label: t('gmSelect'), fn: () => { tabs.forEach((x) => state.picked.add(x.id)); refresh(); } },
     { label: t('wmBookmark'), fn: () => bookmarkTabs(tabs, w.label) },
     { label: t('wmGroup'), fn: () => groupPopover(tabs, anchor, w.named ? w.label : '') },
-    w.space ? { label: t('wsRename'), fn: () => spaceName(anchor, { space: w.space }) } : { label: t('wsSave'), fn: () => spaceName(anchor, { win: w }) },
+    ...(!SPACES_ON ? [] : [w.space ? { label: t('wsRename'), fn: () => spaceName(anchor, { space: w.space }) } : { label: t('wsSave'), fn: () => spaceName(anchor, { win: w }) }]),
     ...(w.space ? [{ label: t('wsRemove'), fn: () => dropSpace(w.space) }] : []),
     null,
     { label: t('wmDelete'), danger: true, sure: tn('wmDeleteSure', tabs.length), fn: async () => { await chrome.windows.remove(w.id); if (!state.done) setTimeout(() => reload(), 600); } },

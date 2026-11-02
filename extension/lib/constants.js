@@ -238,6 +238,10 @@ export const feedbackUrl = () => siteUrl('/feedback', 'extension');
 // Chrome opens this after someone removes Tabatha (chrome.runtime.setUninstallURL). Nothing is sent by the removal itself.
 export const uninstallUrl = () => siteUrl('/uninstall', 'uninstall');
 // One switch for the Buy Me a Coffee button, one for the Pro waitlist button.
+// Workspaces (lib/spaces.js) are held back to 1.3.10 (2 Nov: they should work like Workona: tabs added on purpose, a
+// workspace swapping its tabs in; following a whole window pulled in every tab opened or restored there). Off: no UI, the
+// worker doesn't follow windows.
+export const SPACES_ON = false;
 export const SHOW_COFFEE = true;
 export const SHOW_PRO = true;
 

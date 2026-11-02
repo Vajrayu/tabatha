@@ -61,7 +61,7 @@ const clickIn = (f, sel, text) => f.evaluate(([s, tx]) => { const b = [...docume
   const k = c && c.card;
   T.log('Free card: Y-bit, "Tabatha Pro", "Never lose a tab again."', k && k.yb && /^Tabatha Pro/.test(k.text) && k.text.includes('Never lose a tab again.') && !k.tag, k && k.text);
   T.log('…the 3 value lines', k && JSON.stringify(k.lines) === JSON.stringify(['Find any tab you closed in the last 90 days', 'Bring back any window, even weeks later', 'Pick exactly which tabs come back']), JSON.stringify(k && k.lines));
-  T.log('…ends with what else Pro has: "…plus the map with trails, unlimited search inside pages and workspaces →"', k && k.more === '…plus the map with trails, unlimited search inside pages and workspaces →');
+  T.log('…ends with what else Pro has: "…plus full trails and unlimited search inside pages →"', k && k.more === '…plus full trails and unlimited search inside pages →');
   T.log('…the price block ($12, was $19) with the pixel Get Pro button inside', k && /EARLY BIRD\s*\$12\s*\$19/.test(k.price) && k.price.includes('Pay once') && k.btn === 'Get Pro', k && k.price);
   T.log('…"Not ready yet? Everything free stays free, forever."', k && k.fine === 'Not ready yet? Everything free stays free, forever.');
   T.log('…no account lines, no "I already have Pro"', k && !/Signed in|Your account|already have/i.test(c.text));

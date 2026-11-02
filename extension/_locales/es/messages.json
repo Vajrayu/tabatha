@@ -1953,7 +1953,7 @@
   "message": "Haz más con una ruta"
  },
  "trProText": {
-  "message": "Con Pro: ve todas las páginas de una ruta, ábrelas como pestañas, haz un grupo de pestañas o un espacio de trabajo, guárdalas en marcadores, quita páginas."
+  "message": "Con Pro: ve todas las páginas de una ruta, ábrelas como pestañas, haz un grupo de pestañas, guárdalas en marcadores, quita páginas."
  },
  "trOpenTabs": {
   "message": "Abrir sus $1 páginas como pestañas"
@@ -2127,7 +2127,7 @@
   "message": "Elige exactamente qué pestañas vuelven"
  },
  "pcMore": {
-  "message": "…y además el mapa con rutas, búsqueda en páginas sin límite y espacios de trabajo →"
+  "message": "…y además rutas completas y búsqueda en páginas sin límite →"
  },
  "pcFine": {
   "message": "¿Aún no? Todo lo gratis seguirá siendo gratis, para siempre."

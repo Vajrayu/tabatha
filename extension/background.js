@@ -12,7 +12,7 @@
 // Everything here must be safe to run more than once: the worker can be
 // suspended and restarted at any moment, and install/reload re-runs setup.
 
-import { MSG, KEY, FRAME_MSG, LIMITS, NUDGE, FLIP_TIP, SWITCHER_PAGE, WINDOW_STATES, CLOSE_REASONS, uninstallUrl, welcomeUrl } from './lib/constants.js';
+import { MSG, KEY, FRAME_MSG, LIMITS, NUDGE, FLIP_TIP, SWITCHER_PAGE, WINDOW_STATES, CLOSE_REASONS, SPACES_ON, uninstallUrl, welcomeUrl } from './lib/constants.js';
 import {
   touchMru, removeFromMru, replaceInMru, seedMru, getPreview, cleanupPreviews, markBoot,
   markDiscarded, moveDiscarded, ensureBoot,
@@ -392,7 +392,7 @@ async function writeSnapshot() {
   const focused = await chrome.windows.getLastFocused().then((w) => w.id).catch(() => null);
   const snap = snapshotOf(wins, { boot: await bootId(), groups, focused });
   await setLastSession(snap);
-  await followSpaces(snap).catch(() => {}); // workspaces follow their windows (lib/spaces.js)
+  if (SPACES_ON) await followSpaces(snap).catch(() => {}); // workspaces follow their windows (lib/spaces.js)
   if ((await limits()).keepNames) await followNames(snap).catch(() => {}); // Pro: window names find their windows again
 }
 // A window closed: keep it (as last written down) in the closed-windows list. Not while the start-up check holds
