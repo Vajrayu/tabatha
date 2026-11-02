@@ -59,7 +59,7 @@ export function trailSections(trails, { tabs = [], boot = 0, q = '', matches = (
     open: (a, b) => b.open - a.open || b.t1 - a.t1,
     name: (a, b) => a.title.localeCompare(b.title) || b.t1 - a.t1,
   }[sort] || ((a, b) => b.t1 - a.t1);
-  out.sort(by);
+  out.sort((a, b) => (b.open ? 1 : 0) - (a.open ? 1 : 0) || by(a, b)); // trails with a tab still open first, closed ones below (like Recently closed)
   // at most ~maxCards cards drawn, the first trails in this order; the rest wait for a search or a shorter range
   let cards = 0, keep = 0;
   while (keep < out.length && (keep === 0 || cards + out[keep].entries.length <= maxCards + 10)) cards += out[keep++].entries.length;

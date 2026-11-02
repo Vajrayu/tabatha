@@ -77,7 +77,10 @@ export async function addStep(tid, u, ti, { from = null, now = Date.now(), repla
   if (cur && replace) return putStep(d, { ...cur, u: u.slice(0, 2000), ...title, v: now });
   if (cur) {
     const k = steps.indexOf(cur);
-    const near = [steps[k - 1], steps[k + 1]].find((x) => x && sameish(x.u, u));
+    // (a page that continued from an earlier one, `pi`: back goes to that one, and forward from it to the newest page that continued from it)
+    const back = Number.isInteger(cur.pi) ? steps.find((x) => x.i === cur.pi) : steps[k - 1];
+    const fwd = [...steps].reverse().find((x) => x.pi === cur.i) || (steps[k + 1] && !Number.isInteger(steps[k + 1].pi) ? steps[k + 1] : null);
+    const near = [back, fwd, steps[k + 1]].find((x) => x && sameish(x.u, u));
     if (near) return putStep(d, { ...near, ...title, v: now }); // back or forward
   }
   const last = steps[steps.length - 1];
@@ -123,6 +126,21 @@ export async function continuationFor(u, boot, since = Date.now() - TRAIL_DAYS *
   }
   const l = cont.get(pageKey(u));
   return l && l.length ? l.shift().tid : null;
+}
+// Coming back to a page of a trail whose tabs are all closed (2 Nov hand test: after a restart, typing a trail's site again
+// got a new trail): a tab's first page, when it is a page of such a trail from the last JOIN_DAYS, goes on with that trail
+// from that page (the step it matched; the newest such step). `live` = the trail ids open tabs are on now.
+export const JOIN_DAYS = 7;
+export async function closedStepFor(u, live, now = Date.now()) {
+  if (!keepable(u)) return null;
+  const d = await db();
+  const all = await req(d.transaction(ST).objectStore(ST).index('t').getAll(globalThis.IDBKeyRange.lowerBound(now - JOIN_DAYS * 86400e3)));
+  const k = pageKey(u);
+  for (let n = all.length - 1; n >= 0; n--) {
+    const s = all[n];
+    if (pageKey(s.u) === k && !live.has(s.tid)) return { tid: s.tid, i: s.i };
+  }
+  return null;
 }
 /** The title arrived after the address: put it on the step the tab is on (when it is still that address). */
 export async function titleStep(tid, u, ti) {

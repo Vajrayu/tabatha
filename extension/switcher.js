@@ -1367,6 +1367,8 @@ function renderCard(entry, index) {
   }
 
   if (entry.you) card.append(h('span', 'trmark you', '● ' + t('trHere'))); // Trails: where you are now
+  // Trails: a page a tab shows now gets a lime frame, the one you are on an amber one (seen at a glance in a long trail)
+  if (entry.step && entry.kind === 'tab') card.classList.add(entry.you ? 'tryou' : 'tropen');
   if (entry.hit) card.classList.add('trhit'); // Trails, searching: a page that matches (the rest of its trail stays, dimmed)
   if (entry.mark) { // Trails: a tab opened from the trail, or a copy of one of its pages
     const m = h('span', 'trmark ' + entry.mark, entry.mark === 'copy' ? '⧉ ' + t('mapCopy') : '↳ ' + t('trNewTab'));
@@ -4819,6 +4821,22 @@ function listen() {
     return true;
   });
   chrome.tabs.onRemoved.addListener((id) => { if (!state.done) forgetTab(id, undefined, { follow: false }); }); // closed elsewhere (or by us, first): the view stays put
+  // Opened just after Chrome started, Chrome may still be bringing tabs back: a window it brings back leaves "Closed
+  // windows" as it comes (it stayed there until the next open). Only that list is redrawn; the cards stay put.
+  chrome.tabs.onCreated.addListener(recheckClosedWins);
+  chrome.tabs.onUpdated.addListener((id, info) => { if (info.url) recheckClosedWins(); });
+}
+let cwTimer = 0;
+function recheckClosedWins() {
+  if (state.done || !state.closedWins || !state.closedWins.length) return;
+  clearTimeout(cwTimer);
+  cwTimer = setTimeout(async () => {
+    const open = openKeysOf(await chrome.tabs.query({}).catch(() => []));
+    const left = state.closedWins.filter((w) => !isBack(w, open));
+    if (state.done || left.length === state.closedWins.length) return;
+    state.closedWins = left;
+    renderWindows();
+  }, 500);
 }
 
 // --------------------------------------------------- copies nobody is using (1.3.6)

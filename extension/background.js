@@ -39,7 +39,7 @@ import { peekRows, PALETTE } from './lib/ybit.js';
 import { noteCount, noteSeen } from './lib/tabstats.js';
 import { getSpaces, followSpaces } from './lib/spaces.js';
 import { followNames } from './lib/winnames.js';
-import { addStep, titleStep, stepOf, jumpTo, continuationFor, pruneTrails, forgetTrails, forgetSteps, getTrails, sameish } from './lib/trails.js';
+import { addStep, titleStep, stepOf, jumpTo, continuationFor, closedStepFor, pruneTrails, forgetTrails, forgetSteps, getTrails, sameish } from './lib/trails.js';
 import { count, sendIfDue, getUsage, weekOf } from './lib/usage.js';
 import { savePage, pageSavedAt, prunePages, isSensitive, searchPages, forgetPages, forgetPagesOn, countPages, PAGE_MAX, PAGE_READ_MS, PAGE_FRESH_MS } from './lib/pagetext.js';
 
@@ -267,16 +267,31 @@ const trailCont = new Map();
 const contLoaded = chrome.storage.session.get('trailCont').then((o) => { for (const [k, v] of Object.entries(o.trailCont || {})) if (typeof v === 'string') trailCont.set(+k, v); }).catch(() => {});
 const saveCont = () => chrome.storage.session.set({ trailCont: Object.fromEntries(trailCont) }).catch(() => {});
 const contAsked = new Map(); // tab → its answer (the first step can be written from onCreated and onUpdated at once)
+// Any time (2 Nov): a tab whose first page is a page of a trail none of whose tabs is open goes on with that trail from
+// that page (lib/trails.js closedStepFor; the page lights up in the trail instead of a new trail starting).
+// Answers { tid, i? }: `i` = the step to go back to, taken by the first caller (`take`).
 function continueTrail(tabId, u) {
   if (!/^https?:/.test(u || '')) return Promise.resolve(null); // (a new tab starts on about:blank: ask with its first real page)
   if (!contAsked.has(tabId)) contAsked.set(tabId, (async () => {
     const boot = await bootId();
-    if (Date.now() - boot > CONT_MS || trailAlias.has(tabId) || trailCont.has(tabId) || (await stepOf(`${boot}:${tabId}`).catch(() => null))) return null;
-    const tid = await continuationFor(u, boot).catch(() => null);
-    if (tid) { trailCont.set(tabId, tid); saveCont(); }
-    return tid;
+    if (trailAlias.has(tabId) || trailCont.has(tabId) || (await stepOf(`${boot}:${tabId}`).catch(() => null))) return null;
+    let c = null;
+    if (Date.now() - boot <= CONT_MS) { const tid = await continuationFor(u, boot).catch(() => null); if (tid) c = { tid }; }
+    if (!c) {
+      const live = new Set(await Promise.all((await chrome.tabs.query({}).catch(() => [])).filter((x) => x.id !== tabId).map((x) => tidOf(x.id))));
+      const hit = await closedStepFor(u, live).catch(() => null);
+      if (hit) c = { tid: hit.tid, i: hit.i };
+    }
+    if (c) { trailCont.set(tabId, c.tid); saveCont(); }
+    return c;
   })());
   return contAsked.get(tabId);
+}
+// Write a tab's page into the trail it continues: back to the matched step the first time, a step after that.
+const take = (c) => { const i = c.i; delete c.i; return i; };
+function contStep(c, tabId, u, fallback) {
+  const i = take(c);
+  return trailWrite(c.tid, async () => (Number.isInteger(i) ? jumpTo(c.tid, i, u, await titleNow(tabId, fallback)) : null) || addStep(c.tid, u, await titleNow(tabId, fallback)));
 }
 // The tab's title when a step is written, not when its address changed: the title event can be handled first (the step's
 // write waits behind the restart check) and finds no step to put it on.
@@ -317,7 +332,7 @@ chrome.tabs.onCreated.addListener(async (tab) => {
       const twin = twins.find((x) => x.id === tab.openerTabId) || twins[0];
       if (twin) from = (await stepOf(await tidOf(twin.id)).catch(() => null)) || from;
     }
-    if (!from) { const c = await continueTrail(tab.id, u); if (c) { trailWrite(c, async () => addStep(c, u, await titleNow(tab.id, tab.title))); return; } } // a tab Chrome restored
+    if (!from) { const c = await continueTrail(tab.id, u); if (c) { contStep(c, tab.id, u, tab.title); return; } } // a tab Chrome restored, or back on a closed trail's page
     trailWrite(tid, async () => addStep(tid, u, await titleNow(tab.id, tab.title), { from }));
   }
 });
@@ -336,7 +351,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
       return;
     }
     if (!from && trailJoin && Date.now() < trailJoin.until && sameish(trailJoin.u, info.url)) { from = trailJoin.from; trailJoin = null; }
-    if (!from) { const c = await continueTrail(tabId, info.url); if (c) tid = c; } // a tab Chrome restored
+    if (!from) { const c = await continueTrail(tabId, info.url); if (c) { if (Number.isInteger(c.i)) return void contStep(c, tabId, info.url, tab.title); tid = c.tid; } } // a tab Chrome restored, or back on a closed trail's page
     const replace = (waking.get(tabId) || 0) > Date.now(); // still loading after being unloaded: the same page
     trailWrite(tid, async () => addStep(tid, info.url, await titleNow(tabId, tab.title), { from, replace }));
   } else trailWrite(tid, () => titleStep(tid, tab.url, info.title));
@@ -358,6 +373,10 @@ function queueSnapshot(ms = LIMITS.SNAPSHOT_MS) {
   snapDue = due;
   snapTimer = setTimeout(() => { snapTimer = null; writeSnapshot().catch(() => {}); }, ms);
 }
+// A worker that starts with no window names in memory (the extension was reloaded or updated: storage.session is wiped)
+// while Pro has some written down: give them back now, not at the next tab change (2 Nov, hand test).
+Promise.all([chrome.storage.session.get(KEY.WIN_NAMES), chrome.storage.local.get('wnkept')])
+  .then(([s, l]) => { if (!s[KEY.WIN_NAMES] && (l.wnkept || []).length) queueSnapshot(500); }).catch(() => {});
 async function writeSnapshot() {
   const st = await snapshotState();
   if (st === 'held') return queueSnapshot(LIMITS.SNAPSHOT_MS * 2); // Chrome is still putting the last session back

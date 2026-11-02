@@ -991,11 +991,13 @@ button.mxchip:hover, button.mxchip:focus-visible { background: #FFD166; outline:
 .seg.trange button.locked { opacity: .55; }
 .seg.trange button.locked::after { content: " PRO"; font: 800 9px ui-monospace, monospace; }
 body.trails #star-filter, body.trails #filters-btn, body.trails #sort, body.trails #group-by, body.trails #metrics-btn, body.trails #metrics,
-body.trails .setup, body.trails #closed-section, body.trails .ptbar, body.trails #acts.filtered, body.trails #acts.dupes, body.trails .closedmore, body.trails .closedend { display: none !important; }
+body.trails .setup > :not(#panel-btn), body.trails #closed-section, body.trails .ptbar, body.trails #acts.filtered, body.trails #acts.dupes, body.trails .closedmore, body.trails .closedend { display: none !important; }
 .gsec.trail .trmeta { margin-left: 8px; font-size: 11.5px; font-weight: 500; color: var(--fg-3); text-transform: none; letter-spacing: 0; white-space: nowrap; }
 .card .trmark { position: absolute; left: 8px; bottom: 8px; z-index: 2; padding: 1px 6px; border-radius: 4px; font: 700 10.5px ui-monospace, "SF Mono", Menlo, monospace; color: #1d2027; background: #D2FF3C; pointer-events: none; }
 .card .trmark.copy { background: #FF9EC7; }
 .card .trmark.you { left: auto; right: 8px; background: #FFD166; }
+.gsec.trail .card.tropen { box-shadow: 0 0 0 2px #D2FF3C; }
+.gsec.trail .card.tryou { box-shadow: 0 0 0 3px #FFD166, 0 0 18px rgba(255,209,102,.35); }
 /* Free: the pages between a trail's first and last page */
 .trlock { position: relative; display: grid; grid-template-rows: auto 1fr; gap: 10px; padding: 12px; border-radius: 10px; border: 1px dashed var(--line, rgba(255,255,255,.18)); background: rgba(255,255,255,.03); min-height: 140px; }
 .trlock .trstack { display: flex; gap: 6px; filter: blur(3px); opacity: .7; }
