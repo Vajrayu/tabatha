@@ -59,8 +59,11 @@ const putStep = async (d, s) => {
 };
 
 /** A tab is at `u` now: a new step, unless it is the page it is on, or the one just before or after it (back, forward). `from` = { tid, i } for a new tab's first step. */
-export async function addStep(tid, u, ti, { from = null, now = Date.now() } = {}) {
+// Before a page has loaded, Chrome's tab title is its address: not a title (it would replace the page's real one).
+const realTitle = (ti, u) => { const t = String(ti || ''); return t && (u || '').replace(/^https?:\/\//, '').startsWith(t) ? '' : t; };
+export async function addStep(tid, u, ti, { from = null, now = Date.now(), replace = false } = {}) {
   if (!keepable(u)) return null;
+  ti = realTitle(ti, u);
   const d = await db();
   const steps = await stepsOf(d, tid);
   const cur = hereOf(steps);
@@ -69,6 +72,9 @@ export async function addStep(tid, u, ti, { from = null, now = Date.now() } = {}
     if (ti && ti !== cur.ti) return putStep(d, { ...cur, ...title });
     return cur;
   }
+  // `replace`: the same page still loading (a tab Chrome had unloaded, loading again, lands on a longer address): the
+  // step it is on takes the address, no new step
+  if (cur && replace) return putStep(d, { ...cur, u: u.slice(0, 2000), ...title, v: now });
   if (cur) {
     const k = steps.indexOf(cur);
     const near = [steps[k - 1], steps[k + 1]].find((x) => x && sameish(x.u, u));
@@ -86,8 +92,41 @@ export async function addStep(tid, u, ti, { from = null, now = Date.now() } = {}
   steps.push(saved);
   return saved;
 }
+/** The user went to step `i` of tab `tid` from a trail in Tabatha: the tab is there now (like the back button), no new step. */
+export async function jumpTo(tid, i, u, ti, now = Date.now()) {
+  if (!keepable(u)) return null;
+  const d = await db();
+  const s = (await stepsOf(d, tid)).find((x) => x.i === i);
+  if (!s || !sameish(s.u, u)) return null;
+  return putStep(d, { ...s, ...(ti ? { ti: String(ti).slice(0, 200) } : {}), v: now });
+}
+// After Chrome restarts, every tab has a new id, so a tab Chrome brings back would start a trail of its own on the page it
+// was on (and a site's tabs that opened each other would come apart). In Chrome's first minutes the worker asks here: the
+// trail (of an earlier browser session) whose tab was last on this page, newest first, each handed out once.
+let cont = null, contBoot = 0;
+const pageKey = (u) => (u || '').split('#')[0];
+export async function continuationFor(u, boot, since = Date.now() - TRAIL_DAYS * 86400e3) {
+  if (!cont || contBoot !== boot) {
+    contBoot = boot;
+    cont = new Map();
+    const d = await db();
+    const all = await req(d.transaction(ST).objectStore(ST).index('t').getAll(globalThis.IDBKeyRange.lowerBound(since)));
+    const byTid = new Map();
+    for (const s of all) { if (s.tid.startsWith(boot + ':')) continue; if (!byTid.has(s.tid)) byTid.set(s.tid, []); byTid.get(s.tid).push(s); }
+    for (const [tid, list] of byTid) {
+      const h = hereOf(list);
+      const k = pageKey(h.u);
+      if (!cont.has(k)) cont.set(k, []);
+      cont.get(k).push({ tid, at: visit(h) });
+    }
+    for (const l of cont.values()) l.sort((a, b) => b.at - a.at);
+  }
+  const l = cont.get(pageKey(u));
+  return l && l.length ? l.shift().tid : null;
+}
 /** The title arrived after the address: put it on the step the tab is on (when it is still that address). */
 export async function titleStep(tid, u, ti) {
+  ti = realTitle(ti, u);
   if (!ti || !keepable(u)) return;
   const d = await db();
   const cur = hereOf(await stepsOf(d, tid));

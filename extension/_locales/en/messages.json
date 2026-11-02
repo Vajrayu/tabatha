@@ -965,11 +965,35 @@
  "sweepStopping": {
   "message": "Stopping…"
  },
+ "sweepSkip": {
+  "message": "Skip this one"
+ },
+ "sweepMissed_one": {
+  "message": "$1 skipped"
+ },
+ "sweepMissed_other": {
+  "message": "$1 skipped"
+ },
+ "capMissed_one": {
+  "message": "$1 couldn’t be captured (it didn’t load in time, or Chrome held it back)."
+ },
+ "capMissed_other": {
+  "message": "$1 couldn’t be captured (they didn’t load in time, or Chrome held them back)."
+ },
+ "captureStuck": {
+  "message": "No preview: Chrome didn’t hand over the screenshot. A sign-in or other Chrome box may be open on that page."
+ },
+ "captureRefused": {
+  "message": "No preview: Chrome refused the screenshot for that page."
+ },
+ "captureBusy": {
+  "message": "Previews are being captured right now. Try this one when that’s done."
+ },
  "captureBlocked": {
   "message": "Chrome doesn’t allow a preview of this page."
  },
  "captureFailed": {
-  "message": "No preview this time: the page didn’t finish loading. Try again in a moment."
+  "message": "No preview: the page wasn’t showing anything yet. Try again once it has loaded."
  },
  "sleepUndone": {
   "message": "Won’t sleep."
@@ -1712,9 +1736,6 @@
  "sitesText": {
   "message": "Page text"
  },
- "sitesAddHere": {
-  "message": "Add $1 (the page Tabatha is open over)"
- },
  "sitesBad": {
   "message": "That doesn't look like a site. Try something like example.com."
  },
@@ -1775,11 +1796,11 @@
  "ptFoundN_other": {
   "message": "$1 pages"
  },
- "ptFoundNone": {
-  "message": "nothing"
- },
  "ptUnlimited": {
   "message": "Get unlimited with Pro →"
+ },
+ "ptNotFound": {
+  "message": "Couldn’t find “$1” inside pages"
  },
  "ptMatchCase": {
   "message": "Match case"
@@ -2009,6 +2030,36 @@
  "trHere": {
   "message": "You are here"
  },
+ "trHint": {
+  "message": "Each row is one path: the pages you went through, in order →. “↳ new tab” is a page a site opened in a new tab."
+ },
+ "trSortAria": {
+  "message": "Order trails by"
+ },
+ "trSortRecent": {
+  "message": "Recent"
+ },
+ "trSortLongest": {
+  "message": "Longest"
+ },
+ "trSortOpen": {
+  "message": "Most open"
+ },
+ "trSortName": {
+  "message": "A–Z"
+ },
+ "trShowAria": {
+  "message": "Which trails"
+ },
+ "trShowAll": {
+  "message": "All"
+ },
+ "trShowOpen": {
+  "message": "Open"
+ },
+ "trShowClosed": {
+  "message": "Closed"
+ },
  "mapCopy": {
   "message": "COPY"
  },
@@ -2192,8 +2243,8 @@
  "closedHide": {
   "message": "Hide"
  },
- "closedHidden": {
-  "message": "Recently closed is hidden. A search still finds closed tabs; Settings brings it back."
+ "closedShow": {
+  "message": "Show"
  },
  "cmPro": {
   "message": "Search reaches 90 days of closed tabs."

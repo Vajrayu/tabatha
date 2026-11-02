@@ -438,10 +438,11 @@ export const clearWnFrom = () => L.remove(KEY.WN_FROM);
 // How many previews the last capture run took: the switcher that reopens afterwards says "Done: N previews." once.
 // It is read when the switcher opens and removed only once the user has seen it (that switcher had focus): a copy
 // reopened behind another app that closes unseen leaves it for the next one (1.3.6). Kept up to 10 minutes.
-export const setSwept = (n) => S.set({ [KEY.SWEPT]: { n: Math.max(0, n | 0), t: Date.now() } });
+export const setSwept = (n, f = 0) => S.set({ [KEY.SWEPT]: { n: Math.max(0, n | 0), f: Math.max(0, f | 0), t: Date.now() } });
+// { n: captured, f: not captured } or null
 export async function peekSwept() {
   const v = (await S.get(KEY.SWEPT))[KEY.SWEPT];
-  return v && Number.isInteger(v.n) && isTime(v.t) && Date.now() - v.t < 10 * 60 * 1000 ? v.n : null;
+  return v && Number.isInteger(v.n) && isTime(v.t) && Date.now() - v.t < 10 * 60 * 1000 ? { n: v.n, f: Number.isInteger(v.f) ? v.f : 0 } : null;
 }
 export const clearSwept = () => S.remove(KEY.SWEPT);
 
@@ -494,6 +495,9 @@ export async function getView() {
     trange: ['today', '7', '30'].includes(v.trange) ? v.trange : '7', // time spent over: today, 7 or 30 days (1.3.9)
     ptExact: v.ptExact === true, // search inside pages: Match case (true) or not (the default; 1.3.9)
     trailRange: ['today', '7', '30'].includes(v.trailRange) ? v.trailRange : '7', // the Trails view's range (1.3.9)
+    trailSort: ['recent', 'longest', 'open', 'name'].includes(v.trailSort) ? v.trailSort : 'recent', // the Trails view's order (1.3.9)
+    trailShow: ['all', 'open', 'closed'].includes(v.trailShow) ? v.trailShow : 'all', // which trails: all, with a tab open, all tabs closed
+    closedFold: v.closedFold === true, // "Recently closed" folded to its header (Hide; a search still shows closed tabs)
     gorder: Array.isArray(v.gorder) ? v.gorder.filter((x) => typeof x === 'string' && x.length <= 60).slice(0, 200) : [], // order of saved groups in the panel
   };
 }

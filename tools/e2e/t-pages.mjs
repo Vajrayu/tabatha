@@ -70,7 +70,7 @@ const fz = v.cards.find((c) => c.title === 'words page');
 T.log('by default: "youre set" finds "You\'re set" on the page', !!fz && fz.mark === "You're set", JSON.stringify(v.cards));
 await f().evaluate(() => document.getElementById('match-case').click()); await sleep(900);
 v = await look();
-T.log('…Match case: not without the capital and the apostrophe ("Inside pages: nothing"); the choice is remembered', !v.cards.some((c) => c.snip) && /Inside pages: nothing/.test(v.line) && (await T.sw.evaluate(() => chrome.storage.local.get('view').then((o) => o.view.ptExact))) === true, v.line);
+T.log('…Match case: not without the capital and the apostrophe ("Couldn’t find “…” inside pages", 1 Nov); the choice is remembered', !v.cards.some((c) => c.snip) && /Couldn’t find “.+” inside pages/.test(v.line) && (await T.sw.evaluate(() => chrome.storage.local.get('view').then((o) => o.view.ptExact))) === true, v.line);
 await f().evaluate(() => document.getElementById('match-case').click()); await sleep(600);
 
 // open tabs never shown haven't been read: "N open tabs haven't been read yet · Read them and search"

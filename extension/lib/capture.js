@@ -52,8 +52,9 @@ export const captureWaitMs = () => Math.max(0, lastCaptureAt + LIMITS.CAPTURE_GA
 // Screenshot the visible tab of `windowId` (which must be `tab`) and store it.
 // Every outcome is noted (storage.session) so the switcher can say why a preview is missing.
 // Resolves to 'quota' when Chrome refused because captures came too fast (worth one more try).
+// 'ok' | 'quota' (Chrome's 2-a-second limit: try again) | 'fail' | 'skip' (a site set to no previews)
 export async function captureTab(windowId, tab) {
-  if (onSites(tab.url, (await getPrefs().catch(() => ({}))).noPreview)) return noteCapture('skip', 'this site is set to no previews (Settings → Sites)', tab.url);
+  if (onSites(tab.url, (await getPrefs().catch(() => ({}))).noPreview)) { await noteCapture('skip', 'this site is set to no previews (Settings → Sites)', tab.url); return 'skip'; }
   lastCaptureAt = Date.now();
   let dataUrl;
   try {
@@ -63,21 +64,23 @@ export async function captureTab(windowId, tab) {
     // Chrome withholds the extension's site access ("On click" in chrome://extensions).
     const msg = String((e && e.message) || e).slice(0, 200);
     await noteCapture('error', msg, tab.url);
-    return /MAX_CAPTURE|quota/i.test(msg) ? 'quota' : undefined;
+    return /MAX_CAPTURE|quota/i.test(msg) ? 'quota' : 'fail';
   }
 
   // The user may have switched tabs or navigated while the capture was in flight.
   const [still] = await chrome.tabs.query({ active: true, windowId });
-  if (!still || still.id !== tab.id || normalizeUrl(still.url) !== normalizeUrl(tab.url)) return noteCapture('skip', 'the tab changed during the capture', tab.url);
+  if (!still || still.id !== tab.id || normalizeUrl(still.url) !== normalizeUrl(tab.url)) { await noteCapture('skip', 'the tab changed during the capture', tab.url); return 'fail'; }
 
   const img = await shrink(dataUrl);
-  if (!img) return noteCapture('error', 'could not shrink the screenshot', tab.url);
+  if (!img) { await noteCapture('error', 'could not shrink the screenshot', tab.url); return 'fail'; }
   try {
     await savePreview(tab.url, { img, t: Date.now() });
   } catch (e) {
-    return noteCapture('error', 'could not save the preview: ' + String((e && e.message) || e).slice(0, 150), tab.url);
+    await noteCapture('error', 'could not save the preview: ' + String((e && e.message) || e).slice(0, 150), tab.url);
+    return 'fail';
   }
-  return noteCapture('ok', '', tab.url);
+  await noteCapture('ok', '', tab.url);
+  return 'ok';
 }
 
 // Downscale to at most THUMB_MAX px on the longest side. Decodes the data URL

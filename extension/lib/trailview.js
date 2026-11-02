@@ -1,7 +1,9 @@
 // Trails as a view of the switcher (1.3.9): "Tabs | Trails" in the toolbar. Each trail is a section, like a tab group: its
 // pages in the order they were visited, the tabs it opened along the way included (a site that opens a page in a new tab
 // stays in the same trail). A page a tab still shows is that tab's card (Enter goes to it); a page the tab moved on from is
-// a card that opens it again. A search finds pages anywhere in any trail. Free sees each trail's first and last page (and the one you are on); the
+// a card that opens it again. A search shows every trail with a matching page, whole, the matching pages marked `hit`
+// (a page cut out of its path loses what the trail is for). `sort`: recent (last visit), longest (most pages), open (most
+// tabs still open), name. `show`: all, open (a tab of it still open) or closed (all its tabs closed). Free sees each trail's first and last page (and the one you are on); the
 // pages between are kept back ("N more pages · Get trails with Pro").
 // Pure: the switcher hands in the trails (lib/trails.js getTrails) and the open tabs.
 
@@ -11,10 +13,13 @@
  * item: { id, url, title, ts, session: null, fields }, preview, step, mark }. `mark`: 'branch' (the first page of a tab
  * opened from the trail), 'copy' (a duplicated tab) or ''. `locked`: pages kept back (Free), or matching pages kept back.
  */
-export function trailSections(trails, { tabs = [], boot = 0, q = '', matches = () => true, norm = (u) => u, urlOf = (x) => x.url, previews = {}, tabPreviews = {}, full = false, maxCards = 600, here = null } = {}) {
+export function trailSections(trails, { tabs = [], boot = 0, q = '', matches = () => true, norm = (u) => u, urlOf = (x) => x.url, previews = {}, tabPreviews = {}, full = false, maxCards = 600, here = null, sort = 'recent', show = 'all' } = {}) {
   const byTid = new Map(tabs.map((x) => [`${boot}:${x.id}`, x]));
+  // a trail that goes on in a tab of this browser session under its old id (a tab Chrome restored, or replaced): the worker
+  // names that tab (`tb.tab`)
+  const byId = new Map(tabs.map((x) => [x.id, x]));
+  for (const tr of trails) for (const tb of tr.tabs) if (tb.tab != null && byId.has(tb.tab)) byTid.set(tb.tid, byId.get(tb.tab));
   const out = [];
-  let cards = 0;
   for (const tr of trails) {
     // every page of the trail, in the order it was visited
     // `last` = the step its tab is on now (after the back button that may be an earlier one; lib/trails.js marks it `here`)
@@ -26,39 +31,44 @@ export function trailSections(trails, { tabs = [], boot = 0, q = '', matches = (
     const entry = (s) => {
       const tab = s.last ? byTid.get(s.tid) : null;
       const live = tab && norm(urlOf(tab)) === norm(s.u) ? tab : null;
-      const step = { tid: s.tid, i: s.i, u: s.u, t: s.t };
+      const step = { tid: s.tid, i: s.i, u: s.u, t: s.t, tab: byTid.has(s.tid) ? byTid.get(s.tid).id : null }; // (tab: the open tab of this step's trail tab, if any)
       if (live) return { kind: 'tab', key: 't' + live.id, tab: live, preview: tabPreviews[live.id] || null, step, mark: s.mark, ...(live.id === here ? { you: true } : {}) };
       const id = 's' + s.tid + ':' + s.i;
       return { kind: 'closed', key: id, item: { id, url: s.u, title: s.ti, ts: s.t, session: null, fields: [[s.ti, s.u]], trail: true }, preview: previews[norm(s.u)] || null, step, mark: s.mark };
     };
-    const hit = (s) => !q || matches(q, s.ti, s.u);
+    const hit = (s) => !!q && matches(q, s.ti, s.u);
+    const hits = q ? steps.filter(hit) : [];
+    if (q && !hits.length) continue;
     let shown, locked = 0;
-    if (full) shown = steps.filter(hit);
+    if (full) shown = steps;
     else {
       // Free: the first and last page, and the page you are on now
       const isYou = (x) => x.last && here != null && byTid.get(x.tid) && byTid.get(x.tid).id === here && norm(urlOf(byTid.get(x.tid))) === norm(x.u);
-      const keep = steps.filter((x, k) => k === 0 || k === steps.length - 1 || isYou(x));
-      shown = keep.filter(hit);
-      locked = steps.filter((x) => !keep.includes(x)).filter(hit).length;
+      shown = steps.filter((x, k) => k === 0 || k === steps.length - 1 || isYou(x));
+      locked = steps.length - shown.length;
     }
-    if (!shown.length && !locked) continue;
-    if (cards > maxCards && out.length) break; // the newest trails first; the rest wait for a search or a shorter range
     const first = steps[0];
     const open = new Set(steps.map((s) => s.last && byTid.get(s.tid) && norm(urlOf(byTid.get(s.tid))) === norm(s.u) ? s.tid : null).filter(Boolean)).size;
-    const entries = shown.map(entry);
-    cards += entries.length;
-    out.push({ key: 'tr:' + tr.id, trail: true, id: tr.id, title: first.ti || hostOf(first.u) || first.u, site: first.u, pages: steps.length, t0: tr.t0, t1: tr.t1, open, locked, entries, steps });
+    if ((show === 'open' && !open) || (show === 'closed' && open)) continue; // Closed: trails none of whose tabs is open now
+    const entries = shown.map((x) => (q && hit(x) ? { ...entry(x), hit: true } : entry(x)));
+    const tabIds = [...new Set(steps.filter((x) => x.last && byTid.get(x.tid) && norm(urlOf(byTid.get(x.tid))) === norm(x.u)).map((x) => byTid.get(x.tid).id))];
+    out.push({ key: 'tr:' + tr.id, trail: true, id: tr.id, tabIds, title: first.ti || hostOf(first.u) || first.u, site: first.u, pages: steps.length, t0: tr.t0, t1: tr.t1, open, locked, hits: hits.length, entries, steps });
   }
-  return out;
+  const by = {
+    longest: (a, b) => b.pages - a.pages || b.t1 - a.t1,
+    open: (a, b) => b.open - a.open || b.t1 - a.t1,
+    name: (a, b) => a.title.localeCompare(b.title) || b.t1 - a.t1,
+  }[sort] || ((a, b) => b.t1 - a.t1);
+  out.sort(by);
+  // at most ~maxCards cards drawn, the first trails in this order; the rest wait for a search or a shorter range
+  let cards = 0, keep = 0;
+  while (keep < out.length && (keep === 0 || cards + out[keep].entries.length <= maxCards + 10)) cards += out[keep++].entries.length;
+  return out.slice(0, keep);
 }
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 
 /** The open tabs of a trail section (tabs still on a page of it), for "Close its tabs" and "Make a tab group". */
-export const openTabsOf = (sec, { tabs = [], boot = 0, norm = (u) => u, urlOf = (x) => x.url }) => {
-  const last = new Map();
-  for (const s of sec.steps) if (s.last) last.set(s.tid, s);
-  return tabs.filter((x) => { const s = last.get(`${boot}:${x.id}`); return s && norm(urlOf(x)) === norm(s.u); });
-};
+export const openTabsOf = (sec, { tabs = [] }) => tabs.filter((x) => (sec.tabIds || []).includes(x.id));
 /** Its pages, oldest first, each address once: [{ u, ti }] (for opening as tabs, bookmarks, a workspace, copying). */
 export const pagesOf = (sec, norm = (u) => u) => {
   const seen = new Set();

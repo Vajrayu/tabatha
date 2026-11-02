@@ -25,6 +25,22 @@ const moreBtn = (f) => f.evaluate(() => { const b = document.querySelector('.clo
   const f = () => T.frame(a);
   let n = (await closedTitles(f())).length;
   T.log('Recently closed shows the last 4 hours (5 here), and "Show 12 more"', n === 5 && (await moreBtn(f())) === 'Show 12 more', `${n} ${await moreBtn(f())}`);
+  // 1.3.9 (1 Nov): Hide folds the section to its header (count + Show), remembered; a search still shows closed tabs
+  const head = () => f().evaluate(() => ({ shown: !document.getElementById('closed-section').hidden, h: document.querySelector('#closed-section .section-h')?.textContent || '', cards: document.querySelectorAll('#closed-grid .card').length }));
+  await f().evaluate(() => document.querySelector('#closed-section .sechide').click()); await sleep(300);
+  let hd = await head();
+  T.log('Hide folds Recently closed to its header: still there, with its count and "Show", no cards', hd.shown && /5Show$/.test(hd.h) && hd.cards === 0, JSON.stringify(hd));
+  await a.keyboard.type('Closed page'); await sleep(400);
+  T.log('…a search still shows closed tabs', (await closedTitles(f())).length > 0, String((await closedTitles(f())).length));
+  await f().evaluate(() => { const i = document.getElementById('search'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); }); await sleep(300);
+  await a.keyboard.press('Escape'); await sleep(300); if (await T.isOpen(a)) { await a.keyboard.press('Escape'); await sleep(300); }
+  await T.tap(a); await sleep(400);
+  hd = await head();
+  T.log('…stays folded next time', hd.shown && hd.cards === 0, JSON.stringify(hd));
+  await f().evaluate(() => document.querySelector('#closed-section .sechide').click()); await sleep(300);
+  hd = await head();
+  T.log('…and Show opens it again', hd.cards === 5 && /Hide$/.test(hd.h), JSON.stringify(hd));
+  n = (await closedTitles(f())).length;
   await f().evaluate(() => document.querySelector('.closedmore').click()); await sleep(300);
   n = (await closedTitles(f())).length;
   T.log('…a click adds 12 older ones (17), newest first', n === 17 && (await closedTitles(f()))[5] === 'Closed page 5', String(n));

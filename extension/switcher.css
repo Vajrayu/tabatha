@@ -171,6 +171,7 @@ section { max-width: 1640px; margin: 0 auto; }
 }
 .section-h .sechide { margin-left: 10px; padding: 0; border: 0; background: none; font: inherit; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--fg-3); text-decoration: underline; cursor: pointer; }
 .section-h .sechide:hover, .section-h .sechide:focus-visible { color: var(--fg); outline: 0; }
+.section-h .secn { margin-left: 8px; padding: 0 6px; border-radius: 8px; background: rgba(255,255,255,.1); font-weight: 600; letter-spacing: 0; }
 #closed-section { margin-top: 18px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.08); }
 .grid { display: flex; flex-wrap: wrap; justify-content: flex-start; align-content: flex-start; gap: 16px 18px; } /* left-aligned, so headings line up with the cards */
 .grid.small { --w: 210px; justify-content: flex-start; }
@@ -599,6 +600,8 @@ html.window .foot { bottom: 16px; }
 .pop.settings .sinfo:hover, .pop.settings .sinfo:focus-visible { color: #1B2A4A; background: #FFD166; border-color: #FFD166; outline: 0; }
 /* Settings → Sites (1.3.9) */
 .pop.settings.sites { width: min(520px, calc(100vw - 24px)); }
+/* Settings and its Sites page sit in the middle, like a dialog (1.3.9: Sites floated where Settings had been) */
+.pop.settings:not(.tour-hl) { left: 50% !important; top: 50% !important; transform: translate(-50%, -50%); } /* (the walkthrough's Settings step keeps it by its button, the card beside it) */
 .pop.settings .sback { align-self: flex-start; padding: 0; font-size: 12px; }
 .pop.settings .siteadd { display: flex; gap: 10px; align-items: center; margin-top: 4px; }
 .pop.settings .sitein { flex: 1; min-width: 0; font: inherit; font-size: 13px; color: var(--fg); background: rgba(0,0,0,.3); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; }
@@ -1003,3 +1006,13 @@ body.trails .setup, body.trails #closed-section, body.trails .ptbar, body.trails
 .trlock .trlocktx b { font-size: 14px; }
 .trlock .pfine { color: var(--fg-3); font-size: 12px; }
 .pop.trpro { width: 300px; }
+
+/* Trails (1.3.9): an arrow from each page to the next, left to right, so a trail reads as a path */
+.gsec.trail .grid { gap: 16px 30px; }
+.gsec.trail .card { content-visibility: visible; } /* (auto would clip the arrows, drawn in the gap; trails draw ~600 cards at most) */
+.gsec.trail .grid .card + .card::before { content: ""; position: absolute; left: -29px; top: calc(50% - 1px); width: 20px; height: 2px; background: #D2FF3C; opacity: .8; pointer-events: none; }
+.gsec.trail .grid .card + .card::after { content: ""; position: absolute; left: -13px; top: calc(50% - 5px); border: 5px solid transparent; border-left: 7px solid #D2FF3C; opacity: .8; pointer-events: none; }
+#open-h .trhint { margin-left: 10px; font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--fg-3); }
+/* searching: the whole trail stays, the matching pages lit, the rest dimmed */
+#open-grid.trsearch .gsec.trail .card:not(.trhit) { opacity: .45; }
+#open-grid.trsearch .gsec.trail .card.trhit { box-shadow: 0 0 0 2px #D2FF3C; }

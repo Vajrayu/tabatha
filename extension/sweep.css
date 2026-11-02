@@ -12,3 +12,6 @@ p { margin: 0 0 8px; }
 .row { display: flex; align-items: center; gap: 12px; }
 .row .grow { flex: 1; }
 button { font: inherit; font-weight: 700; padding: 5px 16px; background: #FFD166; color: #1B2A4A; border: 3px solid #1B2A4A; cursor: pointer; }
+.now { margin: -4px 0 8px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.4em; }
+#skip { background: #fff; padding: 5px 10px; }
+.row { gap: 8px; }

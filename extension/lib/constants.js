@@ -11,6 +11,7 @@ export const MSG = Object.freeze({
   GROUPS: 'tabatha:groups', // switcher -> background: sync saved tab groups now
   SWEEP: 'tabatha:sweep',   // switcher -> background: capture previews of every tab now
   SWEEP_CANCEL: 'tabatha:sweep-cancel', // sweep window -> background
+  SWEEP_SKIP: 'tabatha:sweep-skip',     // sweep window -> background: skip the tab being captured
   CAPTURE_ONE: 'tabatha:capture-one', // switcher -> background: show one tab for a moment and capture it
   FLYOUT_DONE: 'tabatha:flyout-done', // first-run flyout dismissed (content script -> background)
   FLIP_TIP: 'tabatha:flip-tip', // the Alt+Q Q tip answered (content script -> background): { act: 'ok'|'never' } (1.3.9)
@@ -24,6 +25,8 @@ export const MSG = Object.freeze({
   SPACE_OPEN: 'tabatha:space-open', // switcher -> background: open (or focus) this workspace ({ id })
   TRAILS: 'tabatha:trails', // switcher -> background: the trails since { since } (read in the worker: an overlay frame's storage can be partitioned by the page it sits on)
   TRAILS_FORGET: 'tabatha:trails-forget', // switcher -> background: these pages ({ steps: [{ tid, i }] }) leave their trails
+  STALE_PAGE: 'tabatha:stale-page', // switcher -> background: Tabatha's window came back without a launch (Ctrl+Shift+T): close it, reopen what was meant
+  TRAIL_JUMP: 'tabatha:trail-jump', // switcher -> background: the user is going to a page of a trail from Tabatha ({ tid, i, url, tabId? })
   PAGES: 'tabatha:pages', // switcher -> background: search inside pages ({ q, exact }), read in the worker for the same reason
   PAGES_FORGET: 'tabatha:pages-forget', // switcher -> background: delete the saved page text (all, or { site }'s), in the worker for the same reason
   PAGES_COUNT: 'tabatha:pages-count', // switcher -> background: how many pages have saved text
@@ -134,7 +137,10 @@ export const LIMITS = Object.freeze({
   SWEEP_STALE_MS: 6 * 60 * 60 * 1000, // tabs whose preview is newer than this are skipped
   PRE_CAPTURE_MS: 350,          // most Alt+Q waits for a fresh screenshot of the current tab before drawing (a slow capture finishes behind the switcher)
   SWEEP_PAINT_MS: 300,         // wait after a tab finishes loading, so the screenshot isn't blank
-  SWEEP_LOAD_MS: 2500,         // ...and give up waiting for a slow page after this long
+  SWEEP_LOAD_MS: 3000,         // ...and stop waiting for 'complete' after this long: then shoot what is on screen (many sites never say
+                               // 'complete': they keep loading in the background; 1.3.9 tried 10 s and skipped them: every such tab failed)
+  SWEEP_WAKE_MS: 10000,        // a tab Chrome had unloaded (asleep, or not loaded since it started) gets this long to load once told to
+  SWEEP_SHOT_MS: 4000,         // a screenshot Chrome doesn't hand over by then (a sign-in or other Chrome box on the page) is skipped
   FLYOUT_WINDOW_MS: 30 * 60 * 1000, // the first-run flyout is offered for this long after install
   FLYOUT_SHOW_MS: 20000,        // ...and stays on a page this long unless dismissed
   WELCOME_WAIT_MS: 15000,       // a new install's welcome page that hasn't answered by then (offline) gets the flyout instead

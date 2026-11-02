@@ -113,6 +113,10 @@ const state = {
   ptLimited: false, // Free has used today's page searches
   spaces: [],      // 1.3.9: workspaces (lib/spaces.js)
   mode: 'tabs',    // 1.3.9: what the cards show: 'tabs' or 'trails' (lib/trailview.js); Tabs on every open
+  trailSort: 'recent', // the Trails view's order: recent, longest (most pages), open (most tabs still open), name
+  trailShow: 'all',    // which trails: all, open (a tab still open), closed (every tab closed)
+  closedFold: false,   // "Recently closed" folded to its header (view.closedFold); closedFolded: folded this draw
+  moved: false,        // the user has moved the selection since this open (until then a redraw doesn't scroll to it)
   trails: null,    // the trails loaded for the Trails view (null: not yet)
   trailThumbs: {}, // normalized url → preview, for trail pages no tab shows now
   trailRange: '7', // the Trails view's range: 'today', '7' or '30' days (remembered)
@@ -220,6 +224,9 @@ async function load() {
     state.trange = view.trange;
     state.ptExact = view.ptExact;
     state.trailRange = view.trailRange;
+    state.trailSort = view.trailSort;
+    state.trailShow = view.trailShow;
+    state.closedFold = view.closedFold;
     state.group = view.group;
     state.collapsed = new Set(view.collapsed);
     state.folder = view.folder;
@@ -532,7 +539,8 @@ function drawPageLine() {
     bar.replaceChildren(icon, m, h('i', 'ptspin'), skel);
   } else {
     const n = state.ptFound;
-    const parts = [icon, msg(h('b', '', t('ptBarIn')), ' ', n == null ? '…' : n ? tn('ptFoundN', n) : t('ptFoundNone'))];
+    const q = el.search.value.trim();
+    const parts = [icon, n === 0 ? msg(t('ptNotFound', q.length > 40 ? q.slice(0, 40) + '…' : q)) : msg(h('b', '', t('ptBarIn')), ' ', n == null ? '…' : tn('ptFoundN', n))];
     if (state.ptUnread) parts.push(h('span', 'ptsep', '·'), msg(tn('ptUnread', state.ptUnread)), go(t('ptReadBtn'), readUnreadNow));
     if (!state.proOn) parts.push(...pro().slice(0, 1), h('span', 'ptleft', tn('ptLeft', state.ptLeft ?? 0)), ...pro().slice(1));
     bar.replaceChildren(...parts);
@@ -714,7 +722,10 @@ function derive() {
       .map(([k, st]) => ({ kind: 'star', key: 'st' + k, item: { id: k, url: st.u, title: st.ti, ts: st.t }, preview: state.starPreviews[k] || null }));
   } else {
     // Pro's Opened on hides closed tabs; Closed on reaches the whole closed-tab log (shown even with "Recently closed" hidden).
-    const list = pf && pf.closed ? state.closed.filter((c) => !q || c.fields.some(([title, url]) => matches(q, title, url))) : !q && !state.showClosed ? [] : closedFor(q);
+    let list = pf && pf.closed ? state.closed.filter((c) => !q || c.fields.some(([title, url]) => matches(q, title, url))) : !q && !state.showClosed ? [] : closedFor(q);
+    // Hide folds the section to its header (a search, or Pro's Closed on, still shows the tabs)
+    state.closedFolded = !q && state.closedFold && !(pf && pf.closed) && list.length > 0;
+    if (state.closedFolded) { state.closedFoldN = list.length; list = []; }
     closed = (pf && (pf.closed || pf.opened) ? list.filter((c) => pro.filters.testClosed(pf, c, now)) : list).map((item) => ({ kind: 'closed', key: 'c' + item.id, item, preview: item.preview }));
   }
 
@@ -731,7 +742,7 @@ function derive() {
 // and last page. A search finds pages anywhere in any trail.
 function deriveTrails(q) {
   const full = state.proOn;
-  state.sections = trailSections(state.trails || [], { tabs: state.tabs, boot: state.boot, q, matches, norm: normalizeUrl, urlOf, previews: state.trailThumbs, tabPreviews: state.previews, full, here: CTX.srcTab });
+  state.sections = trailSections(state.trails || [], { tabs: state.tabs, boot: state.boot, q, matches, norm: normalizeUrl, urlOf, previews: state.trailThumbs, tabPreviews: state.previews, full, here: CTX.srcTab, sort: state.trailSort, show: state.trailShow });
   for (const sec of state.sections) { for (const e of sec.entries) e.sec = sec.key; sec.collapsed = !q && state.collapsed.has(sec.key) && !state.peek.has(sec.key); }
   const shown = state.sections.flatMap((x) => (x.collapsed ? [] : x.entries));
   state.entries = shown;
@@ -759,6 +770,8 @@ async function setMode(mode) {
   document.body.classList.toggle('trails', mode === 'trails');
   for (const b of document.querySelectorAll('#mode button')) b.setAttribute('aria-checked', String(b.dataset.mode === mode));
   $('trange').hidden = mode !== 'trails';
+  $('tsort').hidden = mode !== 'trails';
+  $('tshow').hidden = mode !== 'trails';
   drawRange();
   document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
   state.picked.clear();
@@ -774,7 +787,30 @@ async function setMode(mode) {
   refresh();
   el.search.focus({ preventScroll: true });
 }
+function drawTrailSort() {
+  for (const b of document.querySelectorAll('#tsort button')) b.setAttribute('aria-checked', String(b.dataset.s === state.trailSort));
+  for (const b of document.querySelectorAll('#tshow button')) b.setAttribute('aria-checked', String(b.dataset.w === state.trailShow));
+}
+for (const b of document.querySelectorAll('#tshow button')) b.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!pointerAllowed()) return;
+  state.trailShow = b.dataset.w;
+  updateView({ trailShow: state.trailShow }).catch(() => {});
+  drawTrailSort();
+  refresh({ keepKey: '-' });
+  toTop();
+});
+for (const b of document.querySelectorAll('#tsort button')) b.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!pointerAllowed()) return;
+  state.trailSort = b.dataset.s;
+  updateView({ trailSort: state.trailSort }).catch(() => {});
+  drawTrailSort();
+  refresh({ keepKey: '-' });
+  toTop();
+});
 function drawRange() {
+  drawTrailSort();
   for (const b of document.querySelectorAll('#trange button')) {
     const locked = b.dataset.r === '30' && !state.proOn;
     b.setAttribute('aria-checked', String(b.dataset.r === state.trailRange && !locked));
@@ -1232,7 +1268,7 @@ function starButton(entry) {
 }
 
 // "Capture preview" on a card that has none: shows that tab for a moment, then comes back.
-const canCapture = (tab) => !tab.discarded && isCapturableUrl(urlOf(tab)) && !state.nocap.has(normalizeUrl(urlOf(tab))) && !onSites(urlOf(tab), state.noPreview) && state.hostOk;
+const canCapture = (tab) => !(tab.discarded && state.slept.has(tab.id)) && isCapturableUrl(urlOf(tab)) && !state.nocap.has(normalizeUrl(urlOf(tab))) && !onSites(urlOf(tab), state.noPreview) && state.hostOk;
 function captureButton(entry) {
   const busy = state.capturing === entry.tab.id;
   const b = h('button', 'snap', t(busy ? 'capturing' : 'capturePreview'));
@@ -1331,6 +1367,7 @@ function renderCard(entry, index) {
   }
 
   if (entry.you) card.append(h('span', 'trmark you', '● ' + t('trHere'))); // Trails: where you are now
+  if (entry.hit) card.classList.add('trhit'); // Trails, searching: a page that matches (the rest of its trail stays, dimmed)
   if (entry.mark) { // Trails: a tab opened from the trail, or a copy of one of its pages
     const m = h('span', 'trmark ' + entry.mark, entry.mark === 'copy' ? '⧉ ' + t('mapCopy') : '↳ ' + t('trNewTab'));
     card.classList.add('marked');
@@ -1739,24 +1776,26 @@ function render({ follow = true } = {}) {
   if (end) el.closedEnd.textContent = t('closedEnd') + (state.proOn && !state.histOn ? ' ' + t('closedEndHist') : '');
   // While searching, "Recently closed" reaches back 7 days: say so, so nobody expects more.
   el.closedH.textContent = state.starOnly ? t('starredNotOpen') : state.query ? t(state.proOn ? 'closedSearchHPro' : 'closedSearchH') : t('recentlyClosed');
-  if (!state.query && !state.starOnly) { // "Hide": the section goes (Settings has the same switch; a search still finds closed tabs)
-    const hide = h('button', 'lnk sechide', t('closedHide'));
+  if (!state.query && !state.starOnly) { // Hide folds the section to its header, Show opens it (remembered; a search still shows closed tabs)
+    if (state.closedFolded) el.closedH.append(h('span', 'secn', String(state.closedFoldN)));
+    const hide = h('button', 'lnk sechide', t(state.closedFolded ? 'closedShow' : 'closedHide'));
     hide.type = 'button';
-    hide.addEventListener('click', async (e) => {
+    hide.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!pointerAllowed()) return;
-      state.showClosed = false;
-      await updatePrefs({ showClosed: false }).catch(() => {});
+      state.closedFold = !state.closedFolded;
+      updateView({ closedFold: state.closedFold }).catch(() => {});
       refresh({ keepKey: state.entries[state.sel] ? state.entries[state.sel].key : '-', follow: false });
-      toast(t('closedHidden'));
     });
     el.closedH.append(hide);
   }
   el.openEmpty.textContent = state.mode === 'trails' ? (state.trails === null ? t('mapLoading') : state.query.trim() ? t('noMatch') : t('trNone'))
     : state.starOnly && !state.query ? t('noStarredOpen') : t('noMatch');
   $('open-h').textContent = state.mode === 'trails' ? t('mapTitle') : t('openTabs');
+  if (state.mode === 'trails') $('open-h').append(h('span', 'trhint', t('trHint'))); // what the view is, at a glance
+  el.openGrid.classList.toggle('trsearch', state.mode === 'trails' && !!state.query.trim());
   el.openEmpty.hidden = state.matchCount > 0;
-  el.closedSection.hidden = closed.length === 0;
+  el.closedSection.hidden = closed.length === 0 && !state.closedFolded;
   drawClosedCrumb();
   drawPageLine();
 
@@ -1770,7 +1809,9 @@ function render({ follow = true } = {}) {
   el.scroller.scrollTop = scrolled;
   const hold = () => { const c = anchor && document.getElementById(anchor.id); if (c) el.scroller.scrollTop += c.getBoundingClientRect().top - anchor.top; return el.scroller.scrollTop; };
   let held = hold();
-  select(state.sel, { scroll: follow });
+  // A redraw follows the selection only once the user has moved it: an open starts at the top, whatever is selected
+  // (the tab before this one can sit below the fold, under Pro's insights; scrolling to it put every open mid-list).
+  select(state.sel, { scroll: follow && state.moved });
   // The cards above settle to their real height a frame or two later: hold the anchor until then (unless the user scrolled).
   if (anchor) { let k = 0; const again = () => { if (state.done || el.scroller.scrollTop !== held) return; held = hold(); if (++k < 6) requestAnimationFrame(again); }; requestAnimationFrame(again); }
   requestAnimationFrame(tipTruncated);
@@ -2003,7 +2044,7 @@ function refresh({ keepKey, follow = true } = {}) {
   const prevKey = keepKey || (state.entries[state.sel] || {}).key;
   derive();
   const i = state.entries.findIndex((e) => e.key === prevKey);
-  state.sel = i >= 0 ? i : 0;
+  state.sel = i >= 0 ? i : state.mode === 'trails' && state.query ? Math.max(0, state.entries.findIndex((e) => e.hit)) : 0; // (Trails: the first matching page)
   render({ follow });
 }
 
@@ -2012,6 +2053,7 @@ function select(i, { scroll = true } = {}) {
   const n = state.entries.length;
   if (!n) { state.sel = 0; return; }
   state.sel = ((i % n) + n) % n;
+  if (scroll) state.moved = true; // (render passes scroll: false until then)
   const cards = document.querySelectorAll('.card');
   cards.forEach((c, k) => c.setAttribute('aria-selected', String(k === state.sel)));
   const cur = cards[state.sel];
@@ -2133,7 +2175,8 @@ async function captureOne(entry) {
   state.capturing = tab.id;
   asking = true; // the tab switch may move focus for a moment: don't close
   refresh({ keepKey: entry.key });
-  try { await chrome.runtime.sendMessage({ type: MSG.CAPTURE_ONE, tabId: tab.id }); } catch {}
+  let r = null;
+  try { r = await chrome.runtime.sendMessage({ type: MSG.CAPTURE_ONE, tabId: tab.id }); } catch {}
   asking = false;
   state.capturing = null;
   if (state.done) return;
@@ -2143,7 +2186,7 @@ async function captureOne(entry) {
   if (p) state.previews[tab.id] = p;
   else { // Chrome refused (or the page never finished loading): say so instead of doing nothing
     state.nocap = await getNoCapture().catch(() => state.nocap);
-    toast(t(state.nocap.has(normalizeUrl(urlOf(tab))) ? 'captureBlocked' : 'captureFailed'));
+    toast(t(state.nocap.has(normalizeUrl(urlOf(tab))) ? 'captureBlocked' : r && r.why === 'stuck' ? 'captureStuck' : r && r.why === 'refused' ? 'captureRefused' : r && r.why === 'busy' ? 'captureBusy' : 'captureFailed'));
   }
   refresh({ keepKey: entry.key });
 }
@@ -2168,6 +2211,7 @@ function cycleScope(d) {
 async function finish(reason) {
   if (state.done) return;
   state.done = true;
+  if (walkShown) clearWnFrom().catch(() => {}); // (a capture run started from the walkthrough carries it in `resume.walk`)
   if (state.toSleep.size) chrome.runtime.sendMessage({ type: MSG.SLEEP, tabIds: [...state.toSleep] }).catch(() => {});
   chrome.runtime.sendMessage({
     type: MSG.CLOSED, reason, src: CTX.srcTab, win: CTX.srcWin, state: CTX.srcState,
@@ -2205,6 +2249,17 @@ async function choose(i) {
         await chrome.windows.update(tab.windowId, { focused: true });
       }
       return finish('switch');
+    }
+    // Trails: a page its tab moved on from. That tab, if still open, goes back to it (the trail stays as it is and the
+    // tab is there now, like the back button); with the tab closed, a new tab opens it and joins the same trail.
+    if (entry.item && entry.item.trail && entry.step) {
+      const tab = entry.step.tab != null ? state.tabs.find((x) => x.id === entry.step.tab) : null; // (the trail tab's open tab, also after a restart)
+      await chrome.runtime.sendMessage({ type: MSG.TRAIL_JUMP, tid: entry.step.tid, i: entry.step.i, url: entry.item.url, ...(tab ? { tabId: tab.id } : {}) }).catch(() => null);
+      if (tab) {
+        await chrome.tabs.update(tab.id, { url: entry.item.url, active: true });
+        if (CTX.mode === 'window' || tab.windowId !== CTX.srcWin) await chrome.windows.update(tab.windowId, { focused: true });
+        return finish('switch');
+      }
     }
     // Recently closed: restore into the window the user came from.
     if (CTX.mode === 'window') await chrome.windows.update(CTX.srcWin, { focused: true }).catch(() => {});
@@ -3277,19 +3332,22 @@ function walkSteps(from) {
 }
 let TOUR = [];
 let tourAt = 0;
-// The walkthrough after an update (1.3.8). Coming from before 1.3.7, the search and the double tap are taught the way a new
-// install learns them: as the first-run tour's real tasks (a word typed, then the double tap's round trip on a page), not as
-// cards that only describe them. The walkthrough of what's new follows the tour (tourOver), without those two steps.
+// Steps a tour that has just run already taught (an update tour started before 2 Nov can still be finishing).
 const TAUGHT = ['press', 'tap', 'move', 'search', 'pages'];
-// `step`: the tour task it was on (onb.step), e.g. 'end' after the double tap's lesson on a page.
-function startUpdate(from, step = '') {
-  if (from && cmpVersion(from, '1.3.7') < 0) return startTour(TOUR_STEPS.includes(step) && step !== 'arrows' ? step : 'type', { update: true });
+// 2 Nov: one walkthrough. From 1.3.8 an update from before 1.3.7 first played the tour's tasks (type to find,
+// the double tap) and then the walkthrough: people met two in a row. Now it is the walkthrough alone, and its own steps
+// cover typing and the double tap (played in place).
+function startUpdate(from) {
   startWalk(from);
 }
 // Starts the walkthrough. Nothing to show (an update that changed nothing visible): it just counts as seen.
+// Once on screen, the walkthrough counts as seen when Tabatha closes too, not only on Done / Skip / Esc (2 Nov: leaving
+// by a click on a card or the page brought it back on the next open, so people met it twice).
+let walkShown = false;
 function startWalk(from = '', { skip = [] } = {}) {
   TOUR = walkSteps(from).filter((s) => !skip.includes(s.id));
   if (!TOUR.length) return endTour();
+  walkShown = true;
   tourStep(0);
 }
 function tourStep(i) {
@@ -3737,8 +3795,9 @@ function capPlan(scoped) {
   const order = new Map(state.tabs.map((x, i) => [x.id, i])); // most recently used first
   const bare = pool.filter((x) => !x.active && !state.previews[x.id]);
   const todo = bare.filter(canCapture).sort((x, y) => order.get(x.id) - order.get(y.id));
-  const sleeping = bare.filter((x) => x.discarded).length;
-  const refused = bare.filter((x) => !x.discarded && !canCapture(x)).length;
+  const asleep = (x) => x.discarded && state.slept.has(x.id); // (a tab Chrome hasn't loaded since it started is captured: 1.3.9)
+  const sleeping = bare.filter(asleep).length;
+  const refused = bare.filter((x) => !asleep(x) && !canCapture(x)).length;
   // total/wins: every tab the card is about (with or without a preview), for the heading; the tier follows todo.length.
   return { todo, sleeping, refused, total: pool.length, wins: new Set(pool.map((x) => x.windowId)).size, here: todo.filter((x) => x.windowId === CTX.srcWin) };
 }
@@ -3873,7 +3932,7 @@ async function requestHostAccess() {
 }
 // Tabs the current view shows (window, star filter, search) that have no preview yet.
 function missingPreviews() {
-  return state.sections.flatMap((x) => x.entries).map((e) => e.tab)
+  return state.sections.flatMap((x) => x.entries).filter((e) => e.kind === 'tab').map((e) => e.tab) // (Trails: pages a tab moved on from have no tab)
     .filter((x) => !x.active && canCapture(x) && !state.previews[x.id]);
 }
 function updateSweepButton() {
@@ -4031,7 +4090,6 @@ async function sitesView(pop, anchor) {
   const list = h('div', 'sitelist');
   const err = h('p', 'pfine warnline');
   err.hidden = true;
-  const here = siteHost((state.tabs.find((x) => x.id === CTX.srcTab) || {}).url || '');
   const quick = h('div', 'sitequick');
   const draw = () => {
     const all = [...new Set([...noPv, ...noPt])].sort();
@@ -4052,7 +4110,6 @@ async function sitesView(pop, anchor) {
       list.append(row);
     }
     quick.replaceChildren();
-    if (here && !all.includes(here)) { const b = h('button', 'lnk', t('sitesAddHere', here)); b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); addSite(here); }); quick.append(b); }
   };
   // A new site: both off at once (no previews, no page text); either can be turned back on.
   const addSite = async (raw) => {
@@ -4405,7 +4462,7 @@ async function firstRun() {
   const from = await getWnFrom().catch(() => '');
   if (from && cmpVersion(from, VERSION) >= 0) clearWnFrom().catch(() => {}); // nothing newer to show (a downgrade, or a reload)
   else if (from) { // that's enough for this open: no peek, no question
-    return whenTapMode(() => { if (onb.cap === VERSION || !mostlyBare() || !offerCapture({ first: true, walk: from })) startUpdate(from, onb.step); });
+    return whenTapMode(() => { if (onb.cap === VERSION || !mostlyBare() || !offerCapture({ first: true, walk: from })) startUpdate(from); });
   }
   weeklyPeek();
   saleStrip();
@@ -4793,7 +4850,7 @@ let sweptShown = false;
 function onSeen() {
   if (sweptShown || state.done || !CTX || !document.hasFocus()) return;
   sweptShown = true;
-  peekSwept().then((n) => { if (n === null || state.done) return; clearSwept().catch(() => {}); toast(tn('capDone', n)); }).catch(() => {}); // back from a capture run
+  peekSwept().then((v) => { if (v === null || state.done) return; clearSwept().catch(() => {}); toast(tn('capDone', v.n) + (v.f ? ' ' + tn('capMissed', v.f) : '')); }).catch(() => {}); // back from a capture run
 }
 
 // ------------------------------------------------------------------- boot
@@ -4825,7 +4882,13 @@ function getLaunch() {
   // Anything that loads this page without the token the background just
   // issued (e.g. a website framing it) gets an empty page and no listeners.
   CTX = await getLaunch();
-  if (!CTX) return;
+  if (!CTX) {
+    // Tabatha's own window brought back without a launch (Ctrl+Shift+T reopens it from Chrome's recently closed): it
+    // closes, and the worker reopens what the user meant to (the closed tab before it). Never inside a frame.
+    // (reloaded by the user, Cmd/Ctrl+R: it only closes; reopening some earlier closed tab would be a surprise)
+    if (window.parent === window) chrome.runtime.sendMessage({ type: MSG.STALE_PAGE, reload: (performance.getEntriesByType('navigation')[0] || {}).type === 'reload' }).catch(() => {});
+    return;
+  }
   if (CTX.via === 'resume' || CTX.via === 'restore' || CTX.via === 'tour') state.holding = false; // opened by Tabatha itself: no shortcut is held
   document.documentElement.classList.add(CTX.mode);
   await loadLang();

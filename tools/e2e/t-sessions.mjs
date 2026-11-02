@@ -236,7 +236,9 @@ const stubDiscard = (T) => T.sw.evaluate(() => { chrome.tabs.discard = async (id
     const t0 = Date.now() - 1000;
     await chrome.storage.local.set({ sessions: [{ b: 777, t: t0, wins: [{ wid: 77, b: 777, t: t0, k: 1, active: 0, tabs: [{ u: 'http://localhost/past.html', ti: 'past' }] }] }] });
   });
-  const sw = await T.ctx.newPage(); await sw.goto(await T.sw.evaluate(() => chrome.runtime.getURL('switcher.html')));
+  // (Tabatha's page in a frame of one of its own pages: on its own, with no launch, it closes itself since 2 Nov)
+  await own.evaluate(async (u) => { const f = document.createElement('iframe'); f.src = u; document.body.append(f); await new Promise((r) => { f.onload = r; }); }, await T.sw.evaluate(() => chrome.runtime.getURL('switcher.html')));
+  const sw = own.frames().find((x) => x.url().includes('switcher.html'));
   const ask = () => sw.evaluate(() => chrome.runtime.sendMessage({ type: 'tabatha:restore', wins: [{ key: '777:77' }] }));
   const count = () => T.sw.evaluate(async () => (await chrome.windows.getAll({ windowTypes: ['normal'] })).length);
   await licence(T); await sleep(300); await put();

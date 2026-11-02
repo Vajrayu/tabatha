@@ -26,7 +26,7 @@ import { addressUrl, isEmptyTab } from './lib/websearch.js';
 import { dayOf } from './lib/review.js';
 import { t, loadLang, uiLang } from './lib/i18n.js';
 import { syncGroups, hasGroupsApi } from './lib/groups.js';
-import { runSweep, cancelSweep, isSweeping, sweepJobs } from './lib/sweep.js';
+import { runSweep, cancelSweep, skipSweepTab, isSweeping, sweepJobs } from './lib/sweep.js';
 import { scheduleCapture, cancelCapture, captureWindow } from './lib/capture.js';
 import { isOwnUrl, normalizeUrl, isCapturableUrl } from './lib/ext.js';
 import { injectDupeNote } from './lib/dupenote.js';
@@ -39,7 +39,7 @@ import { peekRows, PALETTE } from './lib/ybit.js';
 import { noteCount, noteSeen } from './lib/tabstats.js';
 import { getSpaces, followSpaces } from './lib/spaces.js';
 import { followNames } from './lib/winnames.js';
-import { addStep, titleStep, stepOf, pruneTrails, forgetTrails, forgetSteps, getTrails, sameish } from './lib/trails.js';
+import { addStep, titleStep, stepOf, jumpTo, continuationFor, pruneTrails, forgetTrails, forgetSteps, getTrails, sameish } from './lib/trails.js';
 import { count, sendIfDue, getUsage, weekOf } from './lib/usage.js';
 import { savePage, pageSavedAt, prunePages, isSensitive, searchPages, forgetPages, forgetPagesOn, countPages, PAGE_MAX, PAGE_READ_MS, PAGE_FRESH_MS } from './lib/pagetext.js';
 
@@ -250,12 +250,41 @@ chrome.tabs.onReplaced.addListener((addedId, removedId) => {
 const trailAlias = new Map(); // a tab Chrome replaced (prerendering) → the trail id it had
 const trailFrom = new Map(); // a new tab → where it was opened from ({ tid, i }), until its first step is written
 const trailQueue = new Map(); // tid → the last write, so a tab's steps never race each other
+// Going to a trail's page from Tabatha (1 Nov): its tab moves there like the back button (no new step); a trail with no
+// tab open gets a new tab that joins it as a copy of that page. Kept for TRAIL_JUMP_MS, used once.
+const TRAIL_JUMP_MS = 8000;
+const trailJumps = new Map(); // tid → { i, u, until } for a trail tab sent back to one of its pages
+let trailJoin = null;         // { u, from: { tid, i }, until } for a new tab opened on a trail's page
 let trailCheck = { at: 0, on: false };
 async function trailing() {
   if (Date.now() - trailCheck.at > 5e3) trailCheck = { at: Date.now(), on: (await getPrefs().catch(() => ({}))).trails !== false };
   return trailCheck.on;
 }
-const tidOf = async (tabId) => trailAlias.get(tabId) || `${await bootId()}:${tabId}`;
+// After a restart (2 Nov): a tab Chrome brings back goes on with the trail its page was on (lib/trails.js
+// continuationFor), in Chrome's first CONT_MS; kept in storage.session (`trailCont`, tab id → trail id) for this session.
+const CONT_MS = 180000;
+const trailCont = new Map();
+const contLoaded = chrome.storage.session.get('trailCont').then((o) => { for (const [k, v] of Object.entries(o.trailCont || {})) if (typeof v === 'string') trailCont.set(+k, v); }).catch(() => {});
+const saveCont = () => chrome.storage.session.set({ trailCont: Object.fromEntries(trailCont) }).catch(() => {});
+const contAsked = new Map(); // tab → its answer (the first step can be written from onCreated and onUpdated at once)
+function continueTrail(tabId, u) {
+  if (!/^https?:/.test(u || '')) return Promise.resolve(null); // (a new tab starts on about:blank: ask with its first real page)
+  if (!contAsked.has(tabId)) contAsked.set(tabId, (async () => {
+    const boot = await bootId();
+    if (Date.now() - boot > CONT_MS || trailAlias.has(tabId) || trailCont.has(tabId) || (await stepOf(`${boot}:${tabId}`).catch(() => null))) return null;
+    const tid = await continuationFor(u, boot).catch(() => null);
+    if (tid) { trailCont.set(tabId, tid); saveCont(); }
+    return tid;
+  })());
+  return contAsked.get(tabId);
+}
+// The tab's title when a step is written, not when its address changed: the title event can be handled first (the step's
+// write waits behind the restart check) and finds no step to put it on.
+const titleNow = async (tabId, fallback) => (await chrome.tabs.get(tabId).catch(() => null))?.title ?? fallback;
+// A tab Chrome had unloaded, loading again: address changes until it has loaded are the same page (no new step)
+const WAKE_MS = 15000;
+const waking = new Map(); // tab → until
+const tidOf = async (tabId) => { await contLoaded; return trailAlias.get(tabId) || trailCont.get(tabId) || `${await bootId()}:${tabId}`; };
 // Trails are pruned at start-up and every TRAIL_PRUNE_EVERY steps (Chrome can stay open for weeks: 90 days and TRAIL_MAX
 // would otherwise wait for a restart).
 const TRAIL_PRUNE_EVERY = 500;
@@ -268,8 +297,11 @@ function trailWrite(tid, fn) {
   return next;
 }
 chrome.tabs.onCreated.addListener(async (tab) => {
+  // opened from a trail in Tabatha: noted before anything is awaited (Chrome's address change for this tab can be handled
+  // first, and it reads trailFrom)
+  if (trailJoin && Date.now() < trailJoin.until && sameish(trailJoin.u, tab.url || tab.pendingUrl)) { trailFrom.set(tab.id, Promise.resolve(trailJoin.from)); trailJoin = null; }
   if (tab.incognito || !(await trailing())) return;
-  if (tab.openerTabId) trailFrom.set(tab.id, tidOf(tab.openerTabId).then((tid) => stepOf(tid)).catch(() => null));
+  if (tab.openerTabId && !trailFrom.has(tab.id)) trailFrom.set(tab.id, tidOf(tab.openerTabId).then((tid) => stepOf(tid)).catch(() => null));
   // A tab that starts with its address (a duplicated tab, one opened with a link's address) gets its first step now:
   // Chrome may send no address change for it later.
   const u = tab.url || tab.pendingUrl;
@@ -278,25 +310,38 @@ chrome.tabs.onCreated.addListener(async (tab) => {
     let from = trailFrom.has(tab.id) ? await trailFrom.get(tab.id) : null;
     trailFrom.delete(tab.id);
     // A copy of a tab (Chrome's Duplicate gives the active tab as the opener, not the source): link it to the open tab in
-    // its window that shows the same page, so the trail draws it as a copy of that page.
-    if (!from || !sameish(from.u, u)) {
+    // its window that shows the same page, so the trail draws it as a copy of that page. (A page opened from a trail
+    // carries no address in `from`, and keeps its link.)
+    if (!from || (from.u && !sameish(from.u, u))) {
       const twins = (await chrome.tabs.query({ windowId: tab.windowId }).catch(() => [])).filter((x) => x.id !== tab.id && sameish(x.url, u));
       const twin = twins.find((x) => x.id === tab.openerTabId) || twins[0];
       if (twin) from = (await stepOf(await tidOf(twin.id)).catch(() => null)) || from;
     }
-    trailWrite(tid, () => addStep(tid, u, tab.title, { from }));
+    if (!from) { const c = await continueTrail(tab.id, u); if (c) { trailWrite(c, async () => addStep(c, u, await titleNow(tab.id, tab.title))); return; } } // a tab Chrome restored
+    trailWrite(tid, async () => addStep(tid, u, await titleNow(tab.id, tab.title), { from }));
   }
 });
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
+  if (info.discarded === false) waking.set(tabId, Date.now() + WAKE_MS);
+  if (info.status === 'complete') waking.delete(tabId);
   if ((!info.url && !info.title) || tab.incognito || isOwnUrl(tab.url || '') || !(await trailing())) return;
-  const tid = await tidOf(tabId);
+  let tid = await tidOf(tabId);
   if (info.url) {
-    const from = trailFrom.has(tabId) ? await trailFrom.get(tabId) : null;
+    let from = trailFrom.has(tabId) ? await trailFrom.get(tabId) : null;
     trailFrom.delete(tabId);
-    trailWrite(tid, () => addStep(tid, info.url, tab.title, { from }));
+    const jump = trailJumps.get(tid);
+    if (jump && Date.now() < jump.until && sameish(jump.u, info.url)) { // sent back to one of its pages from Tabatha
+      trailJumps.delete(tid);
+      trailWrite(tid, () => jumpTo(tid, jump.i, info.url, tab.title));
+      return;
+    }
+    if (!from && trailJoin && Date.now() < trailJoin.until && sameish(trailJoin.u, info.url)) { from = trailJoin.from; trailJoin = null; }
+    if (!from) { const c = await continueTrail(tabId, info.url); if (c) tid = c; } // a tab Chrome restored
+    const replace = (waking.get(tabId) || 0) > Date.now(); // still loading after being unloaded: the same page
+    trailWrite(tid, async () => addStep(tid, info.url, await titleNow(tabId, tab.title), { from, replace }));
   } else trailWrite(tid, () => titleStep(tid, tab.url, info.title));
 });
-chrome.tabs.onRemoved.addListener((tabId) => { trailFrom.delete(tabId); trailAlias.delete(tabId); });
+chrome.tabs.onRemoved.addListener((tabId) => { trailFrom.delete(tabId); trailAlias.delete(tabId); waking.delete(tabId); contAsked.delete(tabId); if (trailCont.delete(tabId)) saveCont(); });
 
 // ------------------------------------------------------------- bringing windows back (1.3.7)
 // The open windows are written down (lastSession) at most every 3 s after a change, so after a restart Tabatha knows
@@ -1369,9 +1414,17 @@ chrome.commands.onCommand.addListener((command, tab) => {
 chrome.action.onClicked.addListener((tab) => trigger(1, tab, 'icon'));
 
 async function captureOne(tabId, reopenTab) {
-  const n = await runSweep({ only: [tabId], force: true, quiet: true });
+  const r = await runSweep({ only: [tabId], force: true, quiet: true, afterShot: readWhileShown });
   await reopenOver(reopenTab);
-  return { ok: n > 0 };
+  return { ok: r.n > 0, why: r.busy ? 'busy' : r.failed[0] ? r.failed[0].why : '' };
+}
+// A capture run shows each tab anyway: read its text then too (search inside pages, when on), so "N open tabs haven't
+// been read yet" doesn't follow a run that showed them all.
+async function readWhileShown(tab) {
+  const prefs = await getPrefs();
+  if (!prefs.pageText || isSensitive(tab.url, prefs.pageSkip)) return;
+  if (Date.now() - (await pageSavedAt(tab.url)) < PAGE_FRESH_MS) return;
+  await readTab(tab);
 }
 // Open the switcher again over a tab (after Tabatha had to step aside to take screenshots).
 async function reopenOver(tabId) {
@@ -1444,8 +1497,8 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       sweepJobs({ only }).then((jobs) => {
         respond({ n: jobs.length });
         if (!jobs.length) return;
-        setTimeout(() => runSweep({ only })
-          .then((n) => setSwept(n).catch(() => {}))
+        setTimeout(() => runSweep({ only, afterShot: readWhileShown })
+          .then((r) => setSwept(r.n, r.failed.length).catch(() => {}))
           .then(() => reopenOver(Number.isInteger(msg.reopen) ? msg.reopen : null))
           .catch((e) => console.warn('[Tabatha] preview sweep failed:', e && e.message)), 150);
       }, () => respond({ n: 0 }));
@@ -1479,7 +1532,31 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     case MSG.TRAILS:
       // The map's trails, read here: the switcher drawn over a page may get a storage of its own (partitioned by that page).
       if (!fromSwitcher(sender)) return;
-      getTrails({ since: Number(msg.since) || 0, min: msg.min === 1 ? 1 : 2 }).then((trails) => respond({ ok: true, trails }), () => respond({ ok: false, trails: [] }));
+      getTrails({ since: Number(msg.since) || 0, min: msg.min === 1 ? 1 : 2 }).then(async (trails) => {
+        await contLoaded;
+        const live = new Map([...trailAlias, ...trailCont].map(([tabId, tid]) => [tid, tabId])); // trail tabs going on in a tab under an older id
+        for (const tr of trails) for (const tb of tr.tabs) if (live.has(tb.tid)) tb.tab = live.get(tb.tid);
+        respond({ ok: true, trails });
+      }, () => respond({ ok: false, trails: [] }));
+      return true;
+    case MSG.STALE_PAGE: // Tabatha's window came back with no launch (Ctrl+Shift+T): close it, reopen the closed tab before it
+      if (!fromSwitcher(sender) || !sender.tab) return;
+      (async () => {
+        const boot = (await chrome.storage.session.get(KEY.BOOT_AT))[KEY.BOOT_AT] || 0;
+        const list = await chrome.sessions.getRecentlyClosed({ maxResults: 10 }).catch(() => []);
+        const own = (u) => isOwnUrl(u || '');
+        const next = list.find((x) => (x.tab ? !own(x.tab.url) : !!x.window && (x.window.tabs || []).some((t) => !own(t.url))));
+        const win = await chrome.windows.get(sender.tab.windowId, { populate: true }).catch(() => null);
+        if (win && win.type === 'popup' && (win.tabs || []).length === 1) await chrome.windows.remove(win.id).catch(() => {});
+        else await chrome.tabs.remove(sender.tab.id).catch(() => {});
+        // not in Chrome's first half minute: a start-up restore of the window shouldn't reopen anything else
+        if (next && !msg.reload && Date.now() - boot > 30000) await chrome.sessions.restore((next.tab || next.window).sessionId).catch(() => {});
+      })();
+      return;
+    case MSG.TRAIL_JUMP: // the switcher is about to send a tab to a trail's page (or open one): see trailJumps
+      if (!fromSwitcher(sender) || typeof msg.tid !== 'string' || !Number.isInteger(msg.i) || typeof msg.url !== 'string') return;
+      if (Number.isInteger(msg.tabId)) tidOf(msg.tabId).then((tid) => { if (tid === msg.tid) trailJumps.set(tid, { i: msg.i, u: msg.url, until: Date.now() + TRAIL_JUMP_MS }); respond({ ok: tid === msg.tid }); });
+      else { trailJoin = { u: msg.url, from: { tid: msg.tid, i: msg.i }, until: Date.now() + TRAIL_JUMP_MS }; respond({ ok: true }); }
       return true;
     case MSG.TRAILS_FORGET:
       if (!fromSwitcher(sender) || !Array.isArray(msg.steps)) return;
@@ -1536,6 +1613,9 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       return true;
     case MSG.SWEEP_CANCEL:
       if (isOwnUrl(sender.url, 'sweep.html')) cancelSweep();
+      return;
+    case MSG.SWEEP_SKIP:
+      if (isOwnUrl(sender.url, 'sweep.html')) skipSweepTab();
       return;
     case MSG.GROUPS:
       if (fromSwitcher(sender)) syncGroups().catch(() => {});

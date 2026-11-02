@@ -172,8 +172,10 @@ M = {
  # sweep window
  "sweepPageTitle": "Tabatha: capturing previews", "sweepH": "Tabatha is capturing previews", "sweepStarting": "Starting…", "sweepDone": "Done.",
  "sweepTabOf": "Tab $1 of $2", "sweepNote": "Each tab shows for a moment. You’ll be back where you were.", "sweepStop": "Stop", "sweepStopping": "Stopping…",
+ "sweepSkip": "Skip this one", "sweepMissed_one": "$1 skipped", "sweepMissed_other": "$1 skipped", "capMissed_one": "$1 couldn’t be captured (it didn’t load in time, or Chrome held it back).", "capMissed_other": "$1 couldn’t be captured (they didn’t load in time, or Chrome held them back).", "captureStuck": "No preview: Chrome didn’t hand over the screenshot. A sign-in or other Chrome box may be open on that page.", "captureRefused": "No preview: Chrome refused the screenshot for that page.",
+ "captureBusy": "Previews are being captured right now. Try this one when that’s done.",
  "captureBlocked": "Chrome doesn’t allow a preview of this page.",
- "captureFailed": "No preview this time: the page didn’t finish loading. Try again in a moment.",
+ "captureFailed": "No preview: the page wasn’t showing anything yet. Try again once it has loaded.",
  "sleepUndone": "Won’t sleep.",
  "sleepLaterN_one": "$1 tab will sleep when you leave Tabatha",
  "sleepLaterN_other": "$1 tabs will sleep when you leave Tabatha",
@@ -391,7 +393,7 @@ M = {
  "setKeysNone": "Not set",
  "setKeysWarn": "Without it, $1 works only on websites: not on new tabs or Chrome’s own pages. Click above to set it.",
  "setPages": "Search inside pages you visit",
- "setSites": "Sites", "setSitesNone": "none", "sitesNote": "Sites you list here get no previews and their pages are never read for search inside pages; turn either back on per site. Banking, email and similar sites are never read anyway.", "sitesPh": "example.com", "sitesAdd": "Add", "sitesEmpty": "No sites yet.", "sitesRemove": "Remove $1", "sitesPreviews": "Previews", "sitesText": "Page text", "sitesAddHere": "Add $1 (the page Tabatha is open over)", "sitesBad": "That doesn't look like a site. Try something like example.com.",
+ "setSites": "Sites", "setSitesNone": "none", "sitesNote": "Sites you list here get no previews and their pages are never read for search inside pages; turn either back on per site. Banking, email and similar sites are never read anyway.", "sitesPh": "example.com", "sitesAdd": "Add", "sitesEmpty": "No sites yet.", "sitesRemove": "Remove $1", "sitesPreviews": "Previews", "sitesText": "Page text", "sitesBad": "That doesn't look like a site. Try something like example.com.",
  "setGStart": "When Chrome starts", "setGSearch": "Search", "setGNotes": "Notes on pages", "setGHelp": "Help Tabatha",
  "setPagesNote": "Off: nothing is read. On: the text of pages you look at for a few seconds is kept on this computer only, never from banking, email, health, government or sign-in pages. Free: $1 searches inside pages a day.",
  "setPagesNotePro": "Off: nothing is read. On: the text of pages you look at for a few seconds is kept on this computer only, never from banking, email, health, government or sign-in pages.",
@@ -399,7 +401,8 @@ M = {
  "ptForget": "Forget all page text", "ptForgetSure": "Click again to forget it all", "ptForgotten": "All page text is gone.",
  "ptOffLine": "Nothing here. Tabatha can also search the words inside pages you visit.", "ptTurnOn": "Turn it on →",
  "ptOnToast": "On. Pages you look at from now on can be found by their words.",
- "ptBarOff": "Find tabs by the words inside their pages too.", "ptTurnOnBtn": "Turn on search inside pages", "ptBarIn": "Inside pages:", "ptFoundN_one": "$1 page", "ptFoundN_other": "$1 pages", "ptFoundNone": "nothing", "ptUnlimited": "Get unlimited with Pro →",
+ "ptBarOff": "Find tabs by the words inside their pages too.", "ptTurnOnBtn": "Turn on search inside pages", "ptBarIn": "Inside pages:", "ptFoundN_one": "$1 page", "ptFoundN_other": "$1 pages", "ptUnlimited": "Get unlimited with Pro →",
+ "ptNotFound": "Couldn’t find “$1” inside pages",
  "ptMatchCase": "Match case", "ptMatchCaseTitle": "Inside pages: only text with the same capital letters, as typed", "ptFinding": "Finding it in your pages…", "ptReading": "Reading your open tabs…", "ptUnread_one": "$1 open tab hasn’t been read yet", "ptUnread_other": "$1 open tabs haven’t been read yet", "ptReadBtn": "Read them and search",
  "walkPagesTitle": "Search inside pages", "walkPagesBody": "Find a tab by any word on its page, not just its title. The text stays on this computer. Banking, email and similar sites are never read.",
  "onbPagesBody": "Find a tab by any word on its page, not just its title. The text stays on this computer. Banking, email and similar sites are never read.",
@@ -414,15 +417,12 @@ M = {
  "wsSaved": "Saved as “$1”.", "wsRemoved": "“$1” is no longer a workspace.", "wsOpened": "“$1” is back.", "wsEmpty": "This window has no pages to keep.",
  "wsFull": "Free keeps $1 workspaces.", "wsProLink": "As many as you like with Pro →",
  "mapTitle": "Trails", 
- 
- 
- 
  "mapLoading": "Finding your trails…", 
  "modeAria": "Show tabs or trails", "modeTabs": "Tabs", "modeTrails": "Trails", "modeTrailsTitle": "How you got to each page: the pages you moved through, and the tabs they opened", "trRangeAria": "Trails from", "trRangePro": "30 days of trails come with Pro", "trMenu": "Trail options", "trProTitle": "Do more with a trail", "trProText": "With Pro: see every page of a trail, open them as tabs, make a tab group or a workspace, bookmark them, remove pages.", "trOpenTabs": "Open its $1 pages as tabs", "trMakeGroup": "Make it a tab group", "trWorkspace": "Save as a workspace", "trCloseTabs_one": "Close its open tab", "trCloseTabs_other": "Close its $1 open tabs", "trForget": "Remove this trail", "trForgetSure": "Click again to remove it", "trGrouped": "Tab group “$1” made.", "trOpened_one": "$1 page opened.", "trOpened_other": "$1 pages opened.", "trForgot_one": "$1 page removed from your trails.", "trForgot_other": "$1 pages removed from your trails.", "trOpenN_one": "$1 open", "trOpenN_other": "$1 open", "trLocked_one": "$1 more page", "trLocked_other": "$1 more pages", "trLockedBody": "The pages in between are kept for you.", "trRemovePage": "Remove from trail", "trEarlier": "Visited", "trNewTab": "new tab", "trNone": "No trails yet. As you move from page to page, each tab’s path shows up here.", "setTrails": "Keep trails", "setTrailsNote": "How you got to each page, kept on this computer for 7 days. Off deletes them.", "setTrailsNotePro": "How you got to each page, kept on this computer for 90 days. Off deletes them.",
  "trHere": "You are here",
+ "trHint": "Each row is one path: the pages you went through, in order →. “↳ new tab” is a page a site opened in a new tab.", "trSortAria": "Order trails by", "trSortRecent": "Recent", "trSortLongest": "Longest", "trSortOpen": "Most open", "trSortName": "A–Z",
+ "trShowAria": "Which trails", "trShowAll": "All", "trShowOpen": "Open", "trShowClosed": "Closed",
  "mapCopy": "COPY",
- 
- 
  "mapProLink": "Get trails with Pro →", 
  "flipTitle": "Going back and forth?", "flipBody": "$1 (tap Q twice) jumps straight back to the tab you were on before.", "setFlip": "Now and then, a tip for Alt+Q Q (back to the previous tab)",
  "usageTitle": "Help Tabatha improve?", "usageBody": "Once a week, Tabatha can send how many times each feature was used, so I can tell what to make better. Only counts:",
@@ -466,7 +466,8 @@ M = {
  "rsBack": "‹ Back",
  "rsAllOpen": "Those windows are already open.",
  "closedSearchHPro": "Closed in the last 90 days",
- "closedHide": "Hide", "closedHidden": "Recently closed is hidden. A search still finds closed tabs; Settings brings it back.",
+ "closedHide": "Hide", 
+ "closedShow": "Show",
  "cmPro": "Search reaches 90 days of closed tabs.",
  "cmFreeQ": "Closed it more than a week ago?",
  "cmFreeLink": "Pro remembers 90 days →",

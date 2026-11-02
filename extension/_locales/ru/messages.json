@@ -1103,11 +1103,47 @@
  "sweepStopping": {
   "message": "Останавливаем…"
  },
+ "sweepSkip": {
+  "message": "Пропустить"
+ },
+ "sweepMissed_one": {
+  "message": "пропущена $1"
+ },
+ "sweepMissed_few": {
+  "message": "пропущено $1"
+ },
+ "sweepMissed_many": {
+  "message": "пропущено $1"
+ },
+ "sweepMissed_other": {
+  "message": "пропущено $1"
+ },
+ "capMissed_one": {
+  "message": "$1 не удалось снять (не загрузилась вовремя или Chrome не дал)."
+ },
+ "capMissed_few": {
+  "message": "$1 не удалось снять (не загрузились вовремя или Chrome не дал)."
+ },
+ "capMissed_many": {
+  "message": "$1 не удалось снять (не загрузились вовремя или Chrome не дал)."
+ },
+ "capMissed_other": {
+  "message": "$1 не удалось снять (не загрузились вовремя или Chrome не дал)."
+ },
+ "captureStuck": {
+  "message": "Без превью: Chrome не отдал снимок. Возможно, на странице открыто окно входа или другое окно Chrome."
+ },
+ "captureRefused": {
+  "message": "Без превью: Chrome отказал в снимке этой страницы."
+ },
+ "captureBusy": {
+  "message": "Сейчас уже идёт съёмка превью. Попробуйте эту, когда она закончится."
+ },
  "captureBlocked": {
   "message": "Chrome не разрешает делать превью этой страницы."
  },
  "captureFailed": {
-  "message": "Превью не получилось: страница не успела загрузиться. Попробуйте ещё раз."
+  "message": "Без превью: страница ещё ничего не показывала. Попробуйте ещё раз, когда она загрузится."
  },
  "sleepUndone": {
   "message": "Не будет усыплена."
@@ -1964,9 +2000,6 @@
  "sitesText": {
   "message": "Текст страниц"
  },
- "sitesAddHere": {
-  "message": "Добавить $1 (страница, над которой открыт Tabatha)"
- },
  "sitesBad": {
   "message": "Это не похоже на сайт. Попробуйте, например, example.com."
  },
@@ -2039,11 +2072,11 @@
  "ptFoundN_other": {
   "message": "$1 страницы"
  },
- "ptFoundNone": {
-  "message": "ничего"
- },
  "ptUnlimited": {
   "message": "Без ограничений с Pro →"
+ },
+ "ptNotFound": {
+  "message": "«$1» не нашлось внутри страниц"
  },
  "ptMatchCase": {
   "message": "Учитывать регистр"
@@ -2315,6 +2348,36 @@
  "trHere": {
   "message": "Вы здесь"
  },
+ "trHint": {
+  "message": "Каждая строка — один путь: страницы, по которым вы прошли, по порядку →. «↳ новая вкладка» — страница, которую сайт открыл в новой вкладке."
+ },
+ "trSortAria": {
+  "message": "Порядок маршрутов"
+ },
+ "trSortRecent": {
+  "message": "Недавние"
+ },
+ "trSortLongest": {
+  "message": "Длинные"
+ },
+ "trSortOpen": {
+  "message": "Больше открытых"
+ },
+ "trSortName": {
+  "message": "А–Я"
+ },
+ "trShowAria": {
+  "message": "Какие маршруты"
+ },
+ "trShowAll": {
+  "message": "Все"
+ },
+ "trShowOpen": {
+  "message": "Открытые"
+ },
+ "trShowClosed": {
+  "message": "Закрытые"
+ },
  "mapCopy": {
   "message": "КОПИЯ"
  },
@@ -2516,8 +2579,8 @@
  "closedHide": {
   "message": "Скрыть"
  },
- "closedHidden": {
-  "message": "Недавно закрытые скрыты. Поиск по-прежнему находит закрытые вкладки; вернуть можно в настройках."
+ "closedShow": {
+  "message": "Показать"
  },
  "cmPro": {
   "message": "Поиск находит вкладки, закрытые до 90 дней назад."

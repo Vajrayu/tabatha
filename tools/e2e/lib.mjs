@@ -17,7 +17,7 @@ export async function launch(ext, { profile, args = [], viewport = { width: 1280
   }).listen(0);
   const port = srv.address().port;
   const ctx = await chromium.launchPersistentContext(profile || path.join(S, 'prof' + Date.now() + Math.floor(Math.random() * 1e4)), {
-    channel: 'chromium', headless: true, viewport,
+    channel: 'chromium', headless: !process.env.HEADED, viewport,
     // The real site is never reached from a test (pages there are stand-ins served by the browser: siteAt).
     args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, '--host-resolver-rules=MAP viewtabatha.com ~NOTFOUND', ...args],
   });

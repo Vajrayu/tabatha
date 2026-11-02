@@ -35,6 +35,9 @@ await T.ctx.addInitScript((sleepy) => {
   const q = chrome.tabs.query.bind(chrome.tabs);
   chrome.tabs.query = async (o) => (await q(o)).map((x) => (x.id === sleepy ? { ...x, discarded: true } : x));
 }, ids.t3);
+// …and on Tabatha's list of tabs Chrome put to sleep this session (1.3.9: a tab Chrome merely hasn't loaded since it
+// started is "discarded" too, but it gets loaded and captured; only one Chrome put to sleep is left asleep)
+await ev((id) => chrome.storage.session.set({ slept: [id] }), ids.t3);
 
 await ev(() => chrome.storage.local.set({ onb: { at: 1, flyout: true, tour: true, cap: '' }, wnFrom: '1.3.7' }));
 await T.tap(a); await a.waitForTimeout(400);

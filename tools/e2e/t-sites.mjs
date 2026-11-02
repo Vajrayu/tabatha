@@ -17,11 +17,12 @@ const row = await f().evaluate(() => document.getElementById('set-sites')?.textC
 T.log('Settings has a "Sites" row (none yet)', row === 'Sitesnone›', row);
 await f().evaluate(() => document.getElementById('set-sites').click()); await sleep(400);
 const v = await f().evaluate(() => ({ h: document.querySelector('.pop.settings h4').textContent, here: document.querySelector('.sitequick .lnk')?.textContent || '', empty: document.querySelector('.sitelist').textContent }));
-T.log('…it opens the Sites list: "No sites yet.", "Add localhost (the page Tabatha is open over)"', v.h === 'Sites' && v.empty === 'No sites yet.' && v.here === 'Add localhost (the page Tabatha is open over)', JSON.stringify(v));
+const mid = await f().evaluate(() => { const r = document.querySelector('.pop.settings').getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2) < 4 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 4; });
+T.log('…it opens the Sites list in the middle, like a dialog: "No sites yet." (no "Add the page Tabatha is open over" link, 1 Nov)', v.h === 'Sites' && v.empty === 'No sites yet.' && v.here === '' && mid, JSON.stringify({ ...v, mid }));
 await f().evaluate(() => { const i = document.querySelector('.sitein'); i.value = 'not a site'; document.querySelector('.siteadd .pixbtn').click(); }); await sleep(300);
 const bad = await f().evaluate(() => { const e = document.querySelector('.pop.settings .warnline'); return e && !e.hidden ? e.textContent : ''; });
 T.log('…a typo is refused with a note', /doesn't look like a site/.test(bad), bad);
-await f().evaluate(() => document.querySelector('.sitequick .lnk').click()); await sleep(700);
+await f().evaluate(() => { const i = document.querySelector('.sitein'); i.value = 'localhost'; document.querySelector('.siteadd .pixbtn').click(); }); await sleep(700);
 let p = await prefs();
 const rows = await f().evaluate(() => [...document.querySelectorAll('.siterow')].map((r) => [r.querySelector('b').textContent, ...[...r.querySelectorAll('input')].map((c) => c.checked)]));
 T.log('adding a site turns off its previews and page text', p.noPreview.includes('localhost') && p.pageSkip.includes('localhost') && JSON.stringify(rows) === JSON.stringify([['localhost', false, false]]), JSON.stringify({ p, rows }));

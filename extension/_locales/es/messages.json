@@ -965,11 +965,35 @@
  "sweepStopping": {
   "message": "Deteniendo…"
  },
+ "sweepSkip": {
+  "message": "Saltar esta"
+ },
+ "sweepMissed_one": {
+  "message": "$1 saltada"
+ },
+ "sweepMissed_other": {
+  "message": "$1 saltadas"
+ },
+ "capMissed_one": {
+  "message": "$1 no se pudo capturar (no cargó a tiempo o Chrome no lo permitió)."
+ },
+ "capMissed_other": {
+  "message": "$1 no se pudieron capturar (no cargaron a tiempo o Chrome no lo permitió)."
+ },
+ "captureStuck": {
+  "message": "Sin vista previa: Chrome no entregó la captura. Puede que haya un cuadro de inicio de sesión u otro de Chrome abierto en esa página."
+ },
+ "captureRefused": {
+  "message": "Sin vista previa: Chrome rechazó la captura de esa página."
+ },
+ "captureBusy": {
+  "message": "Ya se están capturando vistas previas. Prueba esta cuando termine."
+ },
  "captureBlocked": {
   "message": "Chrome no permite una vista previa de esta página."
  },
  "captureFailed": {
-  "message": "Esta vez no hubo vista previa: la página no terminó de cargar. Inténtalo de nuevo."
+  "message": "Sin vista previa: la página aún no mostraba nada. Inténtalo de nuevo cuando haya cargado."
  },
  "sleepUndone": {
   "message": "No se dormirá."
@@ -1712,9 +1736,6 @@
  "sitesText": {
   "message": "Texto de páginas"
  },
- "sitesAddHere": {
-  "message": "Añadir $1 (la página sobre la que está Tabatha)"
- },
  "sitesBad": {
   "message": "Eso no parece un sitio. Prueba algo como example.com."
  },
@@ -1775,11 +1796,11 @@
  "ptFoundN_other": {
   "message": "$1 páginas"
  },
- "ptFoundNone": {
-  "message": "nada"
- },
  "ptUnlimited": {
   "message": "Sin límite con Pro →"
+ },
+ "ptNotFound": {
+  "message": "No se encontró «$1» dentro de las páginas"
  },
  "ptMatchCase": {
   "message": "Coincidir mayúsculas"
@@ -2009,6 +2030,36 @@
  "trHere": {
   "message": "Estás aquí"
  },
+ "trHint": {
+  "message": "Cada fila es un camino: las páginas que recorriste, en orden →. «↳ pestaña nueva» es una página que un sitio abrió en otra pestaña."
+ },
+ "trSortAria": {
+  "message": "Ordenar rutas por"
+ },
+ "trSortRecent": {
+  "message": "Recientes"
+ },
+ "trSortLongest": {
+  "message": "Más largas"
+ },
+ "trSortOpen": {
+  "message": "Más abiertas"
+ },
+ "trSortName": {
+  "message": "A–Z"
+ },
+ "trShowAria": {
+  "message": "Qué rutas"
+ },
+ "trShowAll": {
+  "message": "Todas"
+ },
+ "trShowOpen": {
+  "message": "Abiertas"
+ },
+ "trShowClosed": {
+  "message": "Cerradas"
+ },
  "mapCopy": {
   "message": "COPIA"
  },
@@ -2192,8 +2243,8 @@
  "closedHide": {
   "message": "Ocultar"
  },
- "closedHidden": {
-  "message": "Cerradas recientemente está oculto. La búsqueda sigue encontrando pestañas cerradas; Ajustes lo trae de vuelta."
+ "closedShow": {
+  "message": "Mostrar"
  },
  "cmPro": {
   "message": "La búsqueda llega a 90 días de pestañas cerradas."

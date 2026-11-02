@@ -83,14 +83,29 @@ const mode = (f, m) => f.evaluate((m) => document.querySelector(`#mode button[da
   // search finds a page anywhere
   await a.keyboard.type('gamma'); await sleep(500);
   secs = await sections(f());
-  T.log('a search finds pages anywhere in any trail (only gamma shows)', secs.length === 1 && secs[0].cards.join() === 'gamma page:open:↳ new tab', JSON.stringify(secs));
+  const lit = await f().evaluate(() => ({ hits: [...document.querySelectorAll('#open-grid .card.trhit .title')].map((x) => x.textContent), sel: document.querySelector('.card[aria-selected="true"] .title')?.textContent }));
+  T.log('a search shows the whole trail with a matching page (1 Nov): gamma lit and selected, the rest of its path kept', secs.length === 1 && secs[0].cards.length === 5 && lit.hits.join() === 'gamma page' && lit.sel === 'gamma page', JSON.stringify({ secs, lit }));
   await f().evaluate(() => { const i = document.getElementById('search'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); }); await sleep(400);
+  // reads as a path: an arrow before every page but the first, a line saying what the view is
+  const look = await f().evaluate(() => {
+    const cards = [...document.querySelectorAll('#open-grid .gsec.trail')].find((x) => x.querySelectorAll('.card').length > 1).querySelectorAll('.card');
+    const arrow = (c) => getComputedStyle(c, '::after').borderLeftWidth;
+    return { first: arrow(cards[0]), second: arrow(cards[1]), hint: document.querySelector('#open-h .trhint')?.textContent || '' };
+  });
+  T.log('Trails read as a path: an arrow into every page but the first, and a line saying what a row is', look.first === '0px' && look.second === '7px' && /Each row is one path/.test(look.hint), JSON.stringify(look));
+  // sort: Longest puts the 5-page trail first, A–Z by name
+  await f().evaluate(() => document.querySelector('#tsort button[data-s="name"]').click()); await sleep(400);
+  const byName = (await sections(f())).map((x) => x.name);
+  await f().evaluate(() => document.querySelector('#tsort button[data-s="longest"]').click()); await sleep(400);
+  const byLen = (await sections(f())).map((x) => +x.n);
+  T.log('trails sort: A–Z by name, Longest by pages', JSON.stringify(byName) === JSON.stringify([...byName].sort((x, y) => x.localeCompare(y))) && JSON.stringify(byLen) === JSON.stringify([...byLen].sort((x, y) => y - x)), JSON.stringify({ byName, byLen }));
+  await f().evaluate(() => document.querySelector('#tsort button[data-s="recent"]').click()); await sleep(400);
   // a gone page opens again
   const before = await T.sw.evaluate(() => chrome.tabs.query({}).then((x) => x.length));
   await f().evaluate(() => [...document.querySelectorAll('#open-grid .gsec.trail .card.closed')].find((c) => c.querySelector('.title').textContent === 't1 page').click());
   await sleep(1000);
   const urls = await T.sw.evaluate(() => chrome.tabs.query({}).then((x) => x.map((y) => y.url.split('/').pop())));
-  T.log('a page the tab moved on from opens again in a new tab', urls.length === before + 1 && urls.filter((u) => u === 't1.html').length === 1, JSON.stringify(urls));
+  T.log('a page the tab moved on from: its tab goes back there (2 Nov: no new tab, no new page in the trail)', urls.length === before && urls.filter((u) => u === 't1.html').length === 1 && urls.filter((u) => u === 't2.html').length === 1, JSON.stringify(urls));
   // × removes a page
   await a.bringToFront(); await T.tap(a); await sleep(600); await mode(f(), 'trails'); await sleep(1200);
   const n0 = (await stepsOf(own)).filter((x) => x.u === 'beta.html').length;
@@ -160,5 +175,59 @@ const mode = (f, m) => f.evaluate((m) => document.querySelector(`#mode button[da
   const t3 = raw.find((x) => /t3\.html$/.test(x.u));
   const t1 = raw.find((x) => /t1\.html$/.test(x.u));
   T.log('a new page after going back is a new step that continues from t1', !!t3 && !!t1 && t3.i === 3 && t3.pi === t1.i, JSON.stringify(raw.map((x) => ({ u: x.u.split('/').pop(), i: x.i, pi: x.pi }))));
+  await T.close();
+}
+
+{ // Going to a trail's page from Tabatha (2 Nov): the trail stays as it is and its tab is there now ("You are here"); a
+  // trail whose tab is closed opens the page in a new tab that joins the same trail; going there any other way is a new
+  // step; reloading or clicking the same page again and again is one step
+  const K2 = await testKey();
+  const T = await launch(proBuild(EXT, K2.jwk, 'ext-pro-jump'));
+  await T.sw.evaluate((n) => chrome.storage.local.set({ licence: n }), await K2.sign(note()));
+  const [a, b] = await T.open(['alpha', 'beta']); await T.skipFirstRun();
+  const own = await T.ctx.newPage(); await own.goto(await T.sw.evaluate(() => chrome.runtime.getURL('sweep.html')));
+  for (const n of ['t1', 't2', 't3']) { await b.bringToFront(); await b.goto(T.url(n)); await sleep(800); }
+  const mine = async () => (await stepsOf(own)).filter((x) => /^(beta|t\d)\.html$/.test(x.u));
+  const f = () => T.frame(a);
+  const openTrails = async () => { if (await T.isOpen(a)) { await a.keyboard.press('Escape'); await sleep(300); } await a.bringToFront(); await T.tap(a); await sleep(500); await mode(f(), 'trails'); await sleep(1200); };
+  await openTrails();
+  await f().evaluate(() => [...document.querySelectorAll('#open-grid .gsec.trail .card.closed')].find((c) => c.querySelector('.title').textContent === 't1 page').click());
+  await sleep(1500);
+  let st = await mine();
+  T.log('clicking t1 in the trail sends its tab back there: no new page (beta > t1 > t2 > t3)', b.url().endsWith('t1.html') && st.map((x) => x.u).join() === 'beta.html,t1.html,t2.html,t3.html', JSON.stringify({ at: b.url(), st }));
+  await openTrails();
+  let secs = await sections(f());
+  T.log('…the trail is unchanged and its tab is on t1 now', secs.some((x) => x.cards.join() === 'beta page:gone,t1 page:open,t2 page:gone,t3 page:gone'), JSON.stringify(secs));
+  // the same page again and again (reloads, the same link clicked 10 times) is one step
+  await a.keyboard.press('Escape'); await sleep(300);
+  for (let k = 0; k < 10; k++) { await b.reload(); await sleep(150); }
+  for (let k = 0; k < 5; k++) { await b.goto(T.url('t1')); await sleep(150); }
+  await sleep(600);
+  T.log('10 reloads and 5 more visits of the same page add nothing', (await mine()).length === 4, JSON.stringify(await mine()));
+  // from t1, reaching t3 another way (a link, typed): a new step, as if 10 > 2 (t2 would be "forward", not new)
+  await b.goto(T.url('t3')); await sleep(800);
+  st = await mine();
+  T.log('going to a page some other way is a new step (beta > t1 > t2 > t3 > t3)', st.length === 5 && st[4].u === 't3.html', JSON.stringify(st));
+  // the tab closed: clicking a page opens it in a new tab that joins the trail
+  await b.close(); await sleep(800);
+  await openTrails();
+  // Closed shows the trails none of whose tabs is open; Open the others
+  await f().evaluate(() => document.querySelector('#tshow button[data-w="closed"]').click()); await sleep(400);
+  const closedOnly = (await sections(f())).map((x) => x.name);
+  await f().evaluate(() => document.querySelector('#tshow button[data-w="open"]').click()); await sleep(400);
+  const openOnly = (await sections(f())).map((x) => x.name);
+  await f().evaluate(() => document.querySelector('#tshow button[data-w="all"]').click()); await sleep(400);
+  T.log('trails filter: Closed = the beta trail (its tab is closed), Open = alpha (still open)', closedOnly.includes('beta page') && !closedOnly.includes('alpha page') && openOnly.includes('alpha page') && !openOnly.includes('beta page'), JSON.stringify({ closedOnly, openOnly }));
+  await f().evaluate(() => [...document.querySelectorAll('#open-grid .gsec.trail .card.closed')].find((c) => c.querySelector('.title').textContent === 't1 page').click());
+  await sleep(1500);
+  await openTrails();
+  secs = await sections(f());
+  const tr = secs.find((x) => x.cards.some((c) => c.startsWith('beta page')));
+  T.log('with its tab closed, the page opens in a new tab that joins the same trail', !!tr && tr.cards.filter((c) => c.startsWith('t1 page')).length === 2 && tr.cards.some((c) => /^t1 page:open/.test(c)) && secs.filter((x) => x.cards.some((c) => c.startsWith('t1 page'))).length === 1, JSON.stringify(secs));
+  // ⋯ → Remove this trail (2 Nov: it said "That didn't work. Chrome said no.": the redraw read a tab from a page card)
+  await f().evaluate(() => [...document.querySelectorAll('#open-grid .gsec.trail')].find((s) => s.querySelector('.gname').textContent === 'beta page').querySelector('.hrow .more').click()); await sleep(300);
+  for (let k = 0; k < 2; k++) { await f().evaluate(() => [...document.querySelectorAll('.menu button')].find((x) => /Remove this trail|Click again/.test(x.textContent)).click()); await sleep(500); }
+  const said = await f().evaluate(() => document.getElementById('toast')?.textContent || '');
+  T.log('⋯ Remove this trail removes it and says so (no "Chrome said no")', /pages removed from your trails/.test(said) && !(await sections(f())).some((x) => x.name === 'beta page'), said);
   await T.close();
 }
