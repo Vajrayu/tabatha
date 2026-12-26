@@ -5,17 +5,20 @@
 // keyed by URL, deleted after 7 days) and are never sent anywhere.
 
 import { LIMITS, PREVIEW_PREFIX } from './constants.js';
-import { savePreview, isOverlayTab, noteCapture, getPrefs } from './store.js';
+import { savePreview, isOverlayTab, noteCapture, getPrefs, getPreviewTime } from './store.js';
 import { isOwnUrl, normalizeUrl, onSites } from './ext.js';
 
 let lastCaptureAt = 0;
 const timers = new Map(); // windowId -> timeout id (debounce per window)
 
-export function scheduleCapture(windowId, delay = 350) {
+// `ifStale` (a tab switch, 1.3.10): no screenshot when this page's preview is younger than CAPTURE_FRESH_MS. A screenshot
+// and its resize are the most expensive thing Tabatha does in the background, and going back and forth between two tabs
+// took one on every switch. A page that finishes loading is always taken.
+export function scheduleCapture(windowId, delay = 350, { ifStale = false } = {}) {
   cancelCapture(windowId);
   timers.set(windowId, setTimeout(() => {
     timers.delete(windowId);
-    captureWindow(windowId).catch(() => {});
+    captureWindow(windowId, { ifStale }).catch(() => {});
   }, delay));
 }
 
@@ -26,10 +29,10 @@ export function cancelCapture(windowId) {
 
 // `force` waits out the rate limit instead of rescheduling (used right
 // before opening the switcher so the current tab's preview is fresh).
-export async function captureWindow(windowId, { force = false } = {}) {
+export async function captureWindow(windowId, { force = false, ifStale = false } = {}) {
   const wait = lastCaptureAt + LIMITS.CAPTURE_GAP_MS - Date.now();
   if (wait > 0) {
-    if (!force) return scheduleCapture(windowId, wait + 10);
+    if (!force) return scheduleCapture(windowId, wait + 10, { ifStale });
     await new Promise((r) => setTimeout(r, wait + 10));
   }
 
@@ -43,6 +46,7 @@ export async function captureWindow(windowId, { force = false } = {}) {
   if (!tab || !tab.url || isOwnUrl(tab.url)) return noteCapture('skip', 'no page to capture');
   if (win.type !== 'normal' || win.state === 'minimized' || win.incognito) return noteCapture('skip', 'window is minimized or not a normal window');
   if (await isOverlayTab(tab.id)) return noteCapture('skip', 'Tabatha was open over this tab');
+  if (ifStale && Date.now() - (await getPreviewTime(tab.url).catch(() => 0)) < LIMITS.CAPTURE_FRESH_MS) return; // fresh enough
   return captureTab(windowId, tab);
 }
 

@@ -12,15 +12,18 @@
 // Everything here must be safe to run more than once: the worker can be
 // suspended and restarted at any moment, and install/reload re-runs setup.
 
-import { MSG, KEY, FRAME_MSG, LIMITS, NUDGE, FLIP_TIP, SWITCHER_PAGE, WINDOW_STATES, CLOSE_REASONS, SPACES_ON, uninstallUrl, welcomeUrl } from './lib/constants.js';
+import { injectOverlay, removeOverlay } from './lib/overlay.js';
+import { MSG, KEY, FRAME_MSG, LIMITS, NUDGE, SWITCHER_PAGE, WINDOW_STATES, CLOSE_REASONS, SPACES_ON, WELCOME_PAGE, SHOW_PRO, uninstallUrl, siteUrl, priceNow } from './lib/constants.js';
+import { nudgeDue, withNudge, withNudgeOff } from './lib/promo-rules.js';
 import {
   touchMru, removeFromMru, replaceInMru, seedMru, getPreview, cleanupPreviews, markBoot,
   markDiscarded, moveDiscarded, ensureBoot,
   rememberTab, rememberTabs, forgetTabMeta, logClosedTab, cleanupClosedLog,
   setOverlayTab, clearOverlayTab, createLaunch, getOnboard, updateOnboard, isCovered, addCovered,
-  updateNudge, getReview, getPrefs, updatePrefs, noteUpdatedFrom, setSwept,
+  updateNudge, getReview, updateReview, getPrefs, updatePrefs, forgetTrailSettings, noteUpdatedFrom, setSwept,
   clearOverlayTabIf, getStartupWait, setStartupWait, clearStartupWait, openedSinceBoot,
-  ownOpenNow, isOwnTab, getDupes, updateDupes, getWinNames, getMru, setMru, addOwnTabs, markOwnOpen,
+  ownOpenNow, isOwnTab, getDupes, updateDupes, getWinNames, getMru, addOwnTabs, markOwnOpen,
+  getPromo, updatePromo, getWnFrom, clearWnFrom,
 } from './lib/store.js';
 import { addressUrl, isEmptyTab } from './lib/websearch.js';
 import { dayOf } from './lib/review.js';
@@ -28,7 +31,7 @@ import { t, loadLang, uiLang } from './lib/i18n.js';
 import { syncGroups, hasGroupsApi } from './lib/groups.js';
 import { runSweep, cancelSweep, skipSweepTab, isSweeping, sweepJobs } from './lib/sweep.js';
 import { scheduleCapture, cancelCapture, captureWindow } from './lib/capture.js';
-import { isOwnUrl, normalizeUrl, isCapturableUrl } from './lib/ext.js';
+import { isOwnUrl, normalizeUrl, cmpVersion } from './lib/ext.js';
 import { injectDupeNote } from './lib/dupenote.js';
 import { planInfo, saveLicence, clearLicence, limits } from './lib/plan.js';
 import { snapshotOf, getLastSession, setLastSession, getPrevSession, rotateSession, holdSnapshots, releaseSnapshots, snapshotState,
@@ -39,9 +42,8 @@ import { peekRows, PALETTE } from './lib/ybit.js';
 import { noteCount, noteSeen } from './lib/tabstats.js';
 import { getSpaces, followSpaces } from './lib/spaces.js';
 import { followNames } from './lib/winnames.js';
-import { addStep, titleStep, stepOf, jumpTo, continuationFor, closedStepFor, pruneTrails, forgetTrails, forgetSteps, getTrails, sameish } from './lib/trails.js';
 import { count, sendIfDue, getUsage, weekOf } from './lib/usage.js';
-import { savePage, pageSavedAt, prunePages, isSensitive, searchPages, forgetPages, forgetPagesOn, countPages, PAGE_MAX, PAGE_READ_MS, PAGE_FRESH_MS } from './lib/pagetext.js';
+import { savePage, pageSavedAt, pagesSavedAt, prunePages, isSensitive, searchPages, forgetPages, forgetPagesOn, countPages, MAIL_FIXED_1311, PAGE_MAX, PAGE_EXTRA_MAX, PAGE_READ_MS, PAGE_FRESH_MS } from './lib/pagetext.js';
 
 // With use_dynamic_url this is a per-session random origin, so pages can't
 // probe for the extension's permanent id.
@@ -138,11 +140,10 @@ chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
   clearOverlayTab();
   let tab;
   try { tab = await chrome.tabs.get(tabId); } catch { return; }
-  if (isOwnUrl(tab.url) || isOwnUrl(tab.pendingUrl)) return;
+  if (ownNotWelcome(tab)) return;
   touchMru(tabId);
-  scheduleCapture(windowId);
+  scheduleCapture(windowId, 350, { ifStale: true });
   watchCycling(tab);
-  watchFlips(tab);
   dupeOnActivate(tab).catch(() => {});
 });
 
@@ -160,7 +161,7 @@ async function windowLabel(otherWin, thisWin) {
 }
 async function maybeDupeNote(tab, { activated = false } = {}) {
   if (!tab || !INJECTABLE.test(tab.url || '') || tab.incognito || isOwnUrl(tab.url)) return;
-  if (!(await getPrefs().catch(() => ({ dupeNote: true }))).dupeNote) return; // turned off ("Don't show again" or Settings)
+  if (!(await getPrefs().catch(() => ({ dupeNote: false }))).dupeNote) return; // turned off ("Don't show again" or Settings)
   const st = await getDupes();
   if (st.shown.includes(tab.id)) return;
   if (await ownOpenNow() || await isOwnTab(tab.id)) return void updateDupes((d) => ({ ...d, shown: [...d.shown, tab.id] }));
@@ -214,7 +215,7 @@ chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
     offerFlyout(tab);
   }
   if ((info.status === 'complete' || (info.url && tab.status === 'complete')) && !isSweeping()) maybeDupeNote(tab).catch(() => {});
-  if (info.groupId !== undefined || (tab.groupId >= 0 && (info.url || info.title))) groupsChanged();
+  if (info.groupId !== undefined || (tab.groupId >= 0 && info.url)) groupsChanged(); // (not on title changes: some pages change theirs every second)
 });
 chrome.tabs.onAttached.addListener(groupsChanged);
 chrome.tabs.onDetached.addListener(groupsChanged);
@@ -240,123 +241,7 @@ chrome.tabs.onReplaced.addListener((addedId, removedId) => {
   forgetTabMeta(removedId).catch(() => {});
   moveDiscarded(removedId, addedId).catch(() => {});
   chrome.tabs.get(addedId).then((t) => rememberTab(t)).catch(() => {});
-  tidOf(removedId).then((tid) => trailAlias.set(addedId, tid)).catch(() => {}); // the trail goes on in the new tab
 });
-
-// ------------------------------------------------------------- trails (1.3.9, Pro; lib/trails.js)
-// Each new address a tab moves to is a step; a tab opened from another starts a branch from the step its opener was on.
-// Kept for everyone while Settings → "Keep trails" is on (checked at most every 5 s): Free sees each trail's first and last
-// page, Pro all of it; 7 days Free, 90 Pro. Steps of one tab are written in order.
-const trailAlias = new Map(); // a tab Chrome replaced (prerendering) → the trail id it had
-const trailFrom = new Map(); // a new tab → where it was opened from ({ tid, i }), until its first step is written
-const trailQueue = new Map(); // tid → the last write, so a tab's steps never race each other
-// Going to a trail's page from Tabatha (1 Nov): its tab moves there like the back button (no new step); a trail with no
-// tab open gets a new tab that joins it as a copy of that page. Kept for TRAIL_JUMP_MS, used once.
-const TRAIL_JUMP_MS = 8000;
-const trailJumps = new Map(); // tid → { i, u, until } for a trail tab sent back to one of its pages
-let trailJoin = null;         // { u, from: { tid, i }, until } for a new tab opened on a trail's page
-let trailCheck = { at: 0, on: false };
-async function trailing() {
-  if (Date.now() - trailCheck.at > 5e3) trailCheck = { at: Date.now(), on: (await getPrefs().catch(() => ({}))).trails !== false };
-  return trailCheck.on;
-}
-// After a restart (2 Nov): a tab Chrome brings back goes on with the trail its page was on (lib/trails.js
-// continuationFor), in Chrome's first CONT_MS; kept in storage.session (`trailCont`, tab id → trail id) for this session.
-const CONT_MS = 180000;
-const trailCont = new Map();
-const contLoaded = chrome.storage.session.get('trailCont').then((o) => { for (const [k, v] of Object.entries(o.trailCont || {})) if (typeof v === 'string') trailCont.set(+k, v); }).catch(() => {});
-const saveCont = () => chrome.storage.session.set({ trailCont: Object.fromEntries(trailCont) }).catch(() => {});
-const contAsked = new Map(); // tab → its answer (the first step can be written from onCreated and onUpdated at once)
-// Any time (2 Nov): a tab whose first page is a page of a trail none of whose tabs is open goes on with that trail from
-// that page (lib/trails.js closedStepFor; the page lights up in the trail instead of a new trail starting).
-// Answers { tid, i? }: `i` = the step to go back to, taken by the first caller (`take`).
-function continueTrail(tabId, u) {
-  if (!/^https?:/.test(u || '')) return Promise.resolve(null); // (a new tab starts on about:blank: ask with its first real page)
-  if (!contAsked.has(tabId)) contAsked.set(tabId, (async () => {
-    const boot = await bootId();
-    if (trailAlias.has(tabId) || trailCont.has(tabId) || (await stepOf(`${boot}:${tabId}`).catch(() => null))) return null;
-    let c = null;
-    if (Date.now() - boot <= CONT_MS) { const tid = await continuationFor(u, boot).catch(() => null); if (tid) c = { tid }; }
-    if (!c) {
-      const live = new Set(await Promise.all((await chrome.tabs.query({}).catch(() => [])).filter((x) => x.id !== tabId).map((x) => tidOf(x.id))));
-      const hit = await closedStepFor(u, live).catch(() => null);
-      if (hit) c = { tid: hit.tid, i: hit.i };
-    }
-    if (c) { trailCont.set(tabId, c.tid); saveCont(); }
-    return c;
-  })());
-  return contAsked.get(tabId);
-}
-// Write a tab's page into the trail it continues: back to the matched step the first time, a step after that.
-const take = (c) => { const i = c.i; delete c.i; return i; };
-function contStep(c, tabId, u, fallback) {
-  const i = take(c);
-  return trailWrite(c.tid, async () => (Number.isInteger(i) ? jumpTo(c.tid, i, u, await titleNow(tabId, fallback)) : null) || addStep(c.tid, u, await titleNow(tabId, fallback)));
-}
-// The tab's title when a step is written, not when its address changed: the title event can be handled first (the step's
-// write waits behind the restart check) and finds no step to put it on.
-const titleNow = async (tabId, fallback) => (await chrome.tabs.get(tabId).catch(() => null))?.title ?? fallback;
-// A tab Chrome had unloaded, loading again: address changes until it has loaded are the same page (no new step)
-const WAKE_MS = 15000;
-const waking = new Map(); // tab → until
-const tidOf = async (tabId) => { await contLoaded; return trailAlias.get(tabId) || trailCont.get(tabId) || `${await bootId()}:${tabId}`; };
-// Trails are pruned at start-up and every TRAIL_PRUNE_EVERY steps (Chrome can stay open for weeks: 90 days and TRAIL_MAX
-// would otherwise wait for a restart).
-const TRAIL_PRUNE_EVERY = 500;
-let trailWrites = 0;
-function trailWrite(tid, fn) {
-  if (++trailWrites % TRAIL_PRUNE_EVERY === 0) limits().then((lim) => pruneTrails(lim.trailDays)).catch(() => {});
-  const next = (trailQueue.get(tid) || Promise.resolve()).then(fn).catch(() => {});
-  trailQueue.set(tid, next);
-  next.then(() => { if (trailQueue.get(tid) === next) trailQueue.delete(tid); });
-  return next;
-}
-chrome.tabs.onCreated.addListener(async (tab) => {
-  // opened from a trail in Tabatha: noted before anything is awaited (Chrome's address change for this tab can be handled
-  // first, and it reads trailFrom)
-  if (trailJoin && Date.now() < trailJoin.until && sameish(trailJoin.u, tab.url || tab.pendingUrl)) { trailFrom.set(tab.id, Promise.resolve(trailJoin.from)); trailJoin = null; }
-  if (tab.incognito || !(await trailing())) return;
-  if (tab.openerTabId && !trailFrom.has(tab.id)) trailFrom.set(tab.id, tidOf(tab.openerTabId).then((tid) => stepOf(tid)).catch(() => null));
-  // A tab that starts with its address (a duplicated tab, one opened with a link's address) gets its first step now:
-  // Chrome may send no address change for it later.
-  const u = tab.url || tab.pendingUrl;
-  if (/^https?:/.test(u || '')) {
-    const tid = await tidOf(tab.id);
-    let from = trailFrom.has(tab.id) ? await trailFrom.get(tab.id) : null;
-    trailFrom.delete(tab.id);
-    // A copy of a tab (Chrome's Duplicate gives the active tab as the opener, not the source): link it to the open tab in
-    // its window that shows the same page, so the trail draws it as a copy of that page. (A page opened from a trail
-    // carries no address in `from`, and keeps its link.)
-    if (!from || (from.u && !sameish(from.u, u))) {
-      const twins = (await chrome.tabs.query({ windowId: tab.windowId }).catch(() => [])).filter((x) => x.id !== tab.id && sameish(x.url, u));
-      const twin = twins.find((x) => x.id === tab.openerTabId) || twins[0];
-      if (twin) from = (await stepOf(await tidOf(twin.id)).catch(() => null)) || from;
-    }
-    if (!from) { const c = await continueTrail(tab.id, u); if (c) { contStep(c, tab.id, u, tab.title); return; } } // a tab Chrome restored, or back on a closed trail's page
-    trailWrite(tid, async () => addStep(tid, u, await titleNow(tab.id, tab.title), { from }));
-  }
-});
-chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
-  if (info.discarded === false) waking.set(tabId, Date.now() + WAKE_MS);
-  if (info.status === 'complete') waking.delete(tabId);
-  if ((!info.url && !info.title) || tab.incognito || isOwnUrl(tab.url || '') || !(await trailing())) return;
-  let tid = await tidOf(tabId);
-  if (info.url) {
-    let from = trailFrom.has(tabId) ? await trailFrom.get(tabId) : null;
-    trailFrom.delete(tabId);
-    const jump = trailJumps.get(tid);
-    if (jump && Date.now() < jump.until && sameish(jump.u, info.url)) { // sent back to one of its pages from Tabatha
-      trailJumps.delete(tid);
-      trailWrite(tid, () => jumpTo(tid, jump.i, info.url, tab.title));
-      return;
-    }
-    if (!from && trailJoin && Date.now() < trailJoin.until && sameish(trailJoin.u, info.url)) { from = trailJoin.from; trailJoin = null; }
-    if (!from) { const c = await continueTrail(tabId, info.url); if (c) { if (Number.isInteger(c.i)) return void contStep(c, tabId, info.url, tab.title); tid = c.tid; } } // a tab Chrome restored, or back on a closed trail's page
-    const replace = (waking.get(tabId) || 0) > Date.now(); // still loading after being unloaded: the same page
-    trailWrite(tid, async () => addStep(tid, info.url, await titleNow(tabId, tab.title), { from, replace }));
-  } else trailWrite(tid, () => titleStep(tid, tab.url, info.title));
-});
-chrome.tabs.onRemoved.addListener((tabId) => { trailFrom.delete(tabId); trailAlias.delete(tabId); waking.delete(tabId); contAsked.delete(tabId); if (trailCont.delete(tabId)) saveCont(); });
 
 // ------------------------------------------------------------- bringing windows back (1.3.7)
 // The open windows are written down (lastSession) at most every 3 s after a change, so after a restart Tabatha knows
@@ -366,9 +251,12 @@ chrome.tabs.onRemoved.addListener((tabId) => { trailFrom.delete(tabId); trailAli
 const bootId = async () => { await ensureBoot().catch(() => {}); return (await chrome.storage.session.get(KEY.BOOT_AT))[KEY.BOOT_AT] || 1; };
 let snapTimer = null;
 let snapDue = 0;
+let lastSnap = ''; // the last session written, without its times
 function queueSnapshot(ms = LIMITS.SNAPSHOT_MS) {
   const due = Date.now() + ms;
-  if (snapTimer && snapDue >= due) return; // one is coming anyway (a later one, after a window closed, stays later)
+  // One is coming anyway: a normal one is not put off by every new change (a busy page would put it off for ever), and a
+  // later one, after a window closed, stays later.
+  if (snapTimer && (ms <= LIMITS.SNAPSHOT_MS || snapDue >= due)) return;
   clearTimeout(snapTimer);
   snapDue = due;
   snapTimer = setTimeout(() => { snapTimer = null; writeSnapshot().catch(() => {}); }, ms);
@@ -391,7 +279,10 @@ async function writeSnapshot() {
   if (hasGroupsApi()) for (const g of await chrome.tabGroups.query({}).catch(() => [])) groups.set(g.id, g);
   const focused = await chrome.windows.getLastFocused().then((w) => w.id).catch(() => null);
   const snap = snapshotOf(wins, { boot: await bootId(), groups, focused });
+  const same = JSON.stringify(snap.map((w) => ({ ...w, t: 0 })));
+  if (same === lastSnap) return; // nothing changed since the last write: no disk write
   await setLastSession(snap);
+  lastSnap = same; // (only once written: a failed write, a full disk, must not make the next same snapshot skip)
   if (SPACES_ON) await followSpaces(snap).catch(() => {}); // workspaces follow their windows (lib/spaces.js)
   if ((await limits()).keepNames) await followNames(snap).catch(() => {}); // Pro: window names find their windows again
 }
@@ -404,9 +295,13 @@ async function windowClosed(id) {
   queueSnapshot(LIMITS.SNAPSHOT_CLOSE_MS);
 }
 chrome.tabs.onCreated.addListener(() => queueSnapshot());
-chrome.tabs.onUpdated.addListener((tabId, info) => { if (info.url || info.title || info.pinned !== undefined || info.groupId !== undefined) queueSnapshot(); });
+// (Not on title changes: a page whose title ticks kept this writing every few seconds. Titles are written with the next
+// real change.)
+chrome.tabs.onUpdated.addListener((tabId, info) => { if (info.url || info.pinned !== undefined || info.groupId !== undefined) queueSnapshot(); });
 chrome.tabs.onRemoved.addListener((tabId, info) => queueSnapshot(info && info.isWindowClosing ? LIMITS.SNAPSHOT_CLOSE_MS : LIMITS.SNAPSHOT_MS));
-for (const ev of [chrome.tabs.onMoved, chrome.tabs.onAttached, chrome.tabs.onDetached, chrome.tabs.onActivated, chrome.windows.onCreated]) ev.addListener(() => queueSnapshot());
+// (Not on tab switches: which tab is shown is written with the next real change. With hundreds of tabs every switch wrote
+// the whole session again.)
+for (const ev of [chrome.tabs.onMoved, chrome.tabs.onAttached, chrome.tabs.onDetached, chrome.windows.onCreated]) ev.addListener(() => queueSnapshot());
 
 // Usage reports (1.3.9, opt-in; lib/usage.js): a week that has ended is sent with the version, language, Free/Pro, the
 // kind of computer, and counts read now: which settings are on, roughly how many tabs and windows, how many workspaces.
@@ -424,7 +319,7 @@ async function usageSend() {
   const n = tabs.length;
   const extra = {
     pref_startup: +prefs.startup, pref_restore: +prefs.restoreOffer, pref_closed: +prefs.showClosed, pref_dupe: +prefs.dupeNote,
-    pref_nudge: +prefs.nudge, pref_flip: +prefs.flipTip, pref_pages: +prefs.pageText, groups_on: +hasGroupsApi(),
+    pref_nudge: +prefs.nudge, pref_flip: 0, pref_pages: +prefs.pageText, groups_on: +hasGroupsApi(),
     history_on: +(await chrome.permissions.contains({ permissions: ['history'] }).catch(() => false)),
     [n <= 10 ? 'tabs_1_10' : n <= 50 ? 'tabs_11_50' : n <= 200 ? 'tabs_51_200' : 'tabs_201']: 1,
     ...(wins.length >= 5 ? { windows_5: 1 } : wins.length >= 2 ? { windows_2: 1 } : {}), spaces: spaces.length,
@@ -502,17 +397,79 @@ async function readShownPage() {
   if (await readTab(tab)) if (++pageReads % 40 === 0) prunePagesNow().catch(() => {});
 }
 // Read one awake tab's visible text and keep it. True when kept.
+// Pages that had nothing Tabatha could read (a PDF viewer, a page that blocks scripts, an empty or error page): left out
+// of "N open tabs haven't been read yet" for PAGE_FRESH_MS, so "Read them and search" can bring the count to zero.
+// storage.session (memory only): the worker may restart between reads.
+const NOREAD_KEY = 'ptNoRead';
+async function unreadableSince() {
+  const v = (await chrome.storage.session.get(NOREAD_KEY).catch(() => ({})))[NOREAD_KEY];
+  return v && typeof v === 'object' ? v : {};
+}
+async function noteUnreadable(url) {
+  const k = normalizeUrl(url || '');
+  if (!k) return;
+  const now = Date.now(), all = await unreadableSince(), keep = {};
+  for (const [u, at] of Object.entries(all)) if (now - at < PAGE_FRESH_MS) keep[u] = at;
+  keep[k] = now;
+  const keys = Object.keys(keep);
+  if (keys.length > 500) for (const u of keys.slice(0, keys.length - 500)) delete keep[u];
+  await chrome.storage.session.set({ [NOREAD_KEY]: keep }).catch(() => {});
+}
 async function readTab(tab) {
   // (cut in the page: a huge page's whole text needn't cross over when only PAGE_MAX characters are kept)
-  const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: (max) => (document.body ? document.body.innerText.slice(0, max) : ''), args: [PAGE_MAX * 2] }).catch(() => []);
-  const text = r && typeof r.result === 'string' ? r.result : '';
-  if (text.trim().length < 40) return false;
+  const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readPageText, args: [PAGE_MAX * 2, PAGE_EXTRA_MAX] }).catch(() => []);
+  const got = r && r.result && typeof r.result === 'object' ? r.result : {};
+  const text = typeof got.text === 'string' ? got.text : '';
+  const extra = typeof got.extra === 'string' ? got.extra : '';
+  if (text.trim().length < 40) { noteUnreadable(tab.url); return false; } // nothing to read (a PDF, a blocked or empty page)
   const still = await chrome.tabs.get(tab.id).catch(() => null);
   if (!still || still.url !== tab.url) return false; // moved on to another page meanwhile
   const now = await getPrefs(); // the switch or the site list may have changed while the page was read
   if (!now.pageText || isSensitive(tab.url, now.pageSkip)) return false;
-  await savePage(tab.url, still.title || tab.title, text);
+  await savePage(tab.url, still.title || tab.title, text, extra);
   return true;
+}
+// Runs in the page (self-contained). Its visible text, and (1.3.10) what the page says about itself without showing it as
+// text: its description, its pictures' descriptions (alt text) and a shop's product details (name, colour, brand, kind),
+// so a half-remembered "black shoe" finds the shop page whose photo was one. Nothing else: no form fields, no hidden text.
+function readPageText(max, extraMax) {
+  const text = document.body ? document.body.innerText.slice(0, max) : '';
+  const bits = [], seen = new Set();
+  const add = (v) => {
+    const s = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '';
+    if (s.length < 3 || s.length > 400 || seen.has(s.toLowerCase()) || text.includes(s)) return;
+    seen.add(s.toLowerCase()); bits.push(s);
+  };
+  try {
+    for (const n of ['description', 'og:description', 'og:title', 'twitter:description', 'keywords']) {
+      const m = document.querySelector(`meta[name="${n}"], meta[property="${n}"]`);
+      if (m) add(m.getAttribute('content'));
+    }
+    let n = 0;
+    for (const img of document.images) {
+      if (++n > 300) break;
+      if (img.width && img.width < 48) continue; // icons and spacers say nothing
+      add(img.getAttribute('alt')); add(img.getAttribute('title'));
+    }
+    const wanted = ['name', 'color', 'colour', 'category', 'material', 'description'];
+    const walk = (o, depth) => {
+      if (!o || typeof o !== 'object' || depth > 4) return;
+      if (Array.isArray(o)) { o.slice(0, 20).forEach((x) => walk(x, depth + 1)); return; }
+      const type = [].concat(o['@type'] || []).join(' ');
+      if (/Product|Offer|Article|Recipe|Event|Place|Book|Movie|Course|Hotel|Restaurant/i.test(type)) {
+        for (const k of wanted) add(o[k]);
+        if (o.brand) add(typeof o.brand === 'string' ? o.brand : o.brand.name);
+      }
+      for (const k of ['@graph', 'itemListElement', 'item', 'hasVariant', 'isVariantOf', 'mainEntity']) walk(o[k], depth + 1);
+    };
+    let budget = 1000000; // characters of product data parsed at most (a page can carry hundreds of these blocks)
+    for (const sc of document.querySelectorAll('script[type="application/ld+json"]')) {
+      if (bits.join(' ').length > extraMax || budget <= 0) break;
+      budget -= Math.min(sc.textContent.length, 200000);
+      try { walk(JSON.parse(sc.textContent.slice(0, 200000)), 0); } catch {}
+    }
+  } catch {}
+  return { text, extra: bits.join(' · ').slice(0, extraMax) };
 }
 // Open tabs that could be read but have no text yet (awake, loaded, web pages, not sensitive or on the user's list):
 // "N open tabs haven't been read yet · Read them and search". Sleeping tabs are left out (reading them would reload them).
@@ -520,9 +477,10 @@ async function unreadTabs() {
   const prefs = await getPrefs();
   if (!prefs.pageText) return [];
   const tabs = (await chrome.tabs.query({ windowType: 'normal' })).filter((x) => !x.incognito && !x.discarded && x.status === 'complete' && /^https?:/.test(x.url || '') && !isSensitive(x.url, prefs.pageSkip));
-  const out = [];
-  for (const x of tabs) if (!(await pageSavedAt(x.url))) out.push(x);
-  return out;
+  const skip = await unreadableSince(), now = Date.now();
+  const left = tabs.filter((x) => { const at = skip[normalizeUrl(x.url)]; return !(at && now - at < PAGE_FRESH_MS); }); // tried, nothing to read
+  const saved = await pagesSavedAt(left.map((x) => x.url));
+  return left.filter((x, i) => !saved[i]);
 }
 let readingAll = null; // one "read them" at a time (a second ask waits for the first)
 function readUnread() {
@@ -544,7 +502,6 @@ async function prunePagesNow() {
 chrome.storage.onChanged.addListener((c, area) => {
   if (area !== 'local' || !c[KEY.PREFS]) return;
   const was = c[KEY.PREFS].oldValue || {}, now = c[KEY.PREFS].newValue || {};
-  if (was.trails !== false && now.trails === false) { trailCheck = { at: 0, on: false }; forgetTrails().catch(() => {}); }
   if (was.pageText === true && now.pageText !== true) return void forgetPages().catch(() => {});
   const before = new Set(Array.isArray(was.pageSkip) ? was.pageSkip : []);
   for (const site of Array.isArray(now.pageSkip) ? now.pageSkip : []) if (typeof site === 'string' && !before.has(site)) forgetPagesOn(site).catch(() => {});
@@ -612,7 +569,7 @@ async function watchCycling(tab) {
   const now = Date.now();
   const prev = steps.get(tab.windowId);
   let n = 0;
-  // (back to the tab just left is going back and forth, not cycling: that is the Alt+Q Q tip's, watchFlips)
+  // (back to the tab just left is going back and forth, not cycling: Alt+Q's own job)
   if (prev && now - prev.t < NUDGE.STEP_MS && now - quietAt > NUDGE.QUIET_AFTER_EVENT_MS && tab.index !== prev.index && tab.id !== prev.back) {
     const d = Math.abs(tab.index - prev.index);
     let adjacent = d === 1;
@@ -639,7 +596,7 @@ async function onCyclingRun(tab) {
   const now = Date.now();
   const today = dayOf(now);
   const nd = await updateNudge((x) => ({ ...x, day: today, runs: x.day === today ? x.runs + 1 : 1 }));
-  if (!(await getPrefs().catch(() => ({ nudge: true }))).nudge) return; // turned off ("Don't show again" or Settings)
+  if (!(await getPrefs().catch(() => ({ nudge: false }))).nudge) return; // turned off ("Don't show again" or Settings)
   if (nd.never || nd.shown >= NUDGE.MAX || now - nd.last < NUDGE.GAP_MS || nd.runs < NUDGE.RUNS_BEFORE) return;
   const [rv, onb, lo] = await Promise.all([getReview(), getOnboard(), chrome.storage.session.get(KEY.LAST_OPEN)]);
   if (rv.opens >= NUDGE.HABIT_OPENS) return updateNudge((x) => ({ ...x, never: true }));
@@ -696,54 +653,6 @@ function injectNudge(type, showMs, text, key) {
   (document.body || document.documentElement).append(host);
 }
 
-// ---- The Alt+Q Q tip (1.3.9): back and forth between the same two tabs (A, B, A, B) in one window, each switch within
-// FLIP_TIP.STEP_MS of the last, however it was done. Not after Tabatha itself switched, opened or closed a tab (quietAt),
-// not soon after Tabatha was opened or a real Alt+Q Q, never on the first day, once a day, three times ever.
-const flips = new Map(); // windowId -> { a, b, n, t }: the last two tabs and how many switches between them
-function watchFlips(tab) {
-  const now = Date.now();
-  const f = flips.get(tab.windowId);
-  if (!f || tab.id !== f.b) clearTimeout(flipTimer); // any other switch: the tip waits until the switching stops again
-  if (!f || now - f.t > FLIP_TIP.STEP_MS || now - quietAt < NUDGE.QUIET_AFTER_EVENT_MS) { flips.set(tab.windowId, { a: null, b: tab.id, n: 0, t: now }); return; }
-  if (tab.id === f.b) return;
-  const n = tab.id === f.a ? f.n + 1 : 1; // back to the one before: the back-and-forth goes on; else a new pair starts
-  flips.set(tab.windowId, { a: f.b, b: tab.id, n, t: now });
-  if (n >= FLIP_TIP.FLIPS) { // once the switching stops, on the tab the user landed on
-    clearTimeout(flipTimer);
-    const win = tab.windowId;
-    flipTimer = setTimeout(async () => {
-      const [cur] = await chrome.tabs.query({ active: true, windowId: win }).catch(() => []);
-      if (cur) onFlipRun(cur.id).catch(() => {});
-    }, NUDGE.SETTLE_MS);
-  }
-}
-let flipTimer = null;
-async function getFlipTip() {
-  const v = (await chrome.storage.local.get(KEY.FLIP_NUDGE))[KEY.FLIP_NUDGE] || {};
-  const n = (x) => (Number.isFinite(x) && x >= 0 ? x : 0);
-  return { shown: n(v.shown), last: n(v.last), never: v.never === true };
-}
-const setFlipTip = async (patch) => chrome.storage.local.set({ [KEY.FLIP_NUDGE]: { ...(await getFlipTip()), ...patch } });
-async function onFlipRun(tabId) {
-  const now = Date.now();
-  const tab = await chrome.tabs.get(tabId).catch(() => null);
-  if (!tab || !tab.active || !INJECTABLE.test(tab.url || '') || tab.incognito) return;
-  if (!(await getPrefs().catch(() => ({ flipTip: true }))).flipTip) return; // turned off ("Don't show again" or Settings)
-  const ft = await getFlipTip();
-  if (ft.never || ft.shown >= FLIP_TIP.MAX || now - ft.last < FLIP_TIP.GAP_MS) return;
-  const [onb, lo] = await Promise.all([getOnboard(), chrome.storage.session.get(KEY.LAST_OPEN)]);
-  if (onb.at && now - onb.at < FLIP_TIP.FIRST_DAY_MS) return;
-  if (now - (lo[KEY.LAST_OPEN] || 0) < FLIP_TIP.AFTER_USE_MS || now - flipAt < FLIP_TIP.AFTER_USE_MS) return;
-  const mac = await chrome.runtime.getPlatformInfo().then((p) => p.os === 'mac').catch(() => false);
-  await loadLang();
-  const key = mac ? 'Option+Q Q' : 'Alt+Q Q';
-  const text = { title: t('flipTitle'), body: t('flipBody', key), tryIt: '', ok: t('nudgeOk'), never: t('nudgeNever'), close: t('dismiss') };
-  await chrome.storage.session.set({ flipTipLast: { tab: tab.id, ...text } }); // what was shown (for tests; memory only)
-  await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: injectNudge, args: [MSG.FLIP_TIP, FLIP_TIP.SHOW_MS, text, key] });
-  await setFlipTip({ shown: ft.shown + 1, last: now });
-  count('tip_flip');
-}
-
 chrome.windows.onFocusChanged.addListener(async (windowId) => {
   if (windowId === chrome.windows.WINDOW_ID_NONE || isSweeping()) return;
   try {
@@ -766,6 +675,13 @@ async function checkShortcut() {
   } catch {}
 }
 
+// Trails (1.3.9 to 1.3.10) kept the pages each tab went through in a database of its own. Looked for after an update and at
+// each browser start, so a delete that didn't finish is tried again; nothing waits for it, and no other data is touched.
+async function dropTrails() {
+  await forgetTrailSettings();
+  if (!(await globalThis.indexedDB.databases()).some((x) => x.name === 'tabatha-trails')) return;
+  globalThis.indexedDB.deleteDatabase('tabatha-trails');
+}
 async function setup({ fresh = false } = {}) {
   checkShortcut();
   // After an install/update every tab already exists, so it's safe to expire old previews now.
@@ -776,7 +692,7 @@ async function setup({ fresh = false } = {}) {
   prunePast().catch(() => {}); // Pro's past sessions (none without Pro)
   // search inside pages: drop what is too old; while the switch is off, all of it (if there is a database at all)
   getPrefs().then(async (p) => (p.pageText ? prunePagesNow() : (await globalThis.indexedDB.databases()).some((x) => x.name === 'tabatha-pages') && forgetPages())).catch(() => {});
-  Promise.all([limits(), getPrefs()]).then(([lim, p]) => (p.trails ? pruneTrails(lim.trailDays) : forgetTrails())).catch(() => {}); // trails: 7 days Free, 90 Pro; none while "Keep trails" is off
+  dropTrails().catch(() => {}); // (Trails is gone since 1.3.11: what older versions stored goes too)
   usageSend().catch(() => {}); // usage reports (opt-in): a week that ended goes out
   flushWeek().catch(() => {}); weekLook(); // "Your week": write what waits (this also drops days past 56) and start timing
   chrome.tabs.query({ windowType: 'normal' }).then(rememberTabs).catch(() => {}); // what each open tab is, for the log
@@ -845,7 +761,7 @@ async function startupGo() {
   try { await startupDecide(); } finally { startupGoing = false; }
 }
 async function startupDecide() {
-  const prefs = await getPrefs().catch(() => ({ startup: false, restoreOffer: true }));
+  const prefs = await getPrefs().catch(() => ({ startup: false, restoreOffer: false }));
   // "Open Tabatha when Chrome starts" off means nothing opens at start, the restore card included (uninstall answers,
   // 31 Oct and 1 Nov: Chrome set to open a New Tab page leaves every window "missing", so the card came at every start
   // with that switch off). Missing windows still go to the Closed windows list.
@@ -915,6 +831,15 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   // An update: the next open walks through what changed since this version (see WALK in switcher.js).
   if (details.reason === 'update' && details.previousVersion && details.previousVersion !== chrome.runtime.getManifest().version)
     await noteUpdatedFrom(details.previousVersion).catch(() => {});
+  // 1.3.10: the restore card after a restart and the notes Tabatha draws on pages are off unless turned on (Settings),
+  // for everyone once: it was on by default,
+  // so a stored "on" can't tell a choice from the old default. Closed windows stay in the left list either way.
+  if (details.reason === 'update' && details.previousVersion && cmpVersion(details.previousVersion, '1.3.10') < 0)
+    await updatePrefs({ restoreOffer: false, dupeNote: false, nudge: false }).catch(() => {}); // (and the notes on pages: "too many pop-ups")
+  // Before 1.3.11, "Search inside pages" could save the text of Outlook mail on these two hosts: it goes now.
+  if (details.reason === 'update' && details.previousVersion && cmpVersion(details.previousVersion, '1.3.11') < 0)
+    for (const site of MAIL_FIXED_1311) forgetPagesOn(site).catch(() => {});
+  if (details.reason === 'update') chrome.storage.local.remove('flipTip').catch(() => {}); // the Alt+Q Q tip's counters (tip gone in 1.3.10)
   // Tabs that were open before install/reload don't have the content script
   // yet. hotkey.js guards itself, so injecting twice is harmless.
   const tabs = await chrome.tabs.query({ url: ['http://*/*', 'https://*/*', 'file://*/*'] });
@@ -926,64 +851,26 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 let opening = null;   // { t, extra } while a switcher is loading (dedupes rapid presses)
 let watchdog = null;  // { token, timer } for an overlay that hasn't reported READY yet
 let lastTrigger = 0;
+let quickChain = Promise.resolve();
 
-// Alt+Q twice, fast (1.3.7): the first press opened the switcher, a second one within DOUBLE_TAP_MS flips to the previous
-// tab and the switcher never shows (it is closed if it already started). Only when the first press opened it: in a
-// switcher that has been open for a while, fast taps cycle as always. Slower taps cycle too.
-let tapOpen = null;   // { t, dir } while a press that opened the switcher is still young enough to be half of a double tap
-let flipUntil = 0;    // right after a flip, presses are ignored (the second tap's key-up or a third tap)
-let flipAt = 0;       // when the last flip happened
-
-function trigger(dir, tab, via = 'key') {
+function trigger(dir, tab, via = 'key', extra = {}) {
   // Both Chrome's shortcut and the in-page listener may see the same press;
   // this also rate-limits a misbehaving sender.
   const now = Date.now();
   if (now - lastTrigger < 120) return;
   lastTrigger = now;
-  setTimeout(() => usageSend().catch(() => {}), 2000); // (opt-in; after the switcher is up; at most once an hour, only when a week has ended)
-  if (now < flipUntil) return;
-  if (via === 'key' && dir === 1 && tapOpen && tapOpen.dir === 1 && now - tapOpen.t < LIMITS.DOUBLE_TAP_MS) {
-    flip(tapOpen.src, tab).catch((e) => console.warn('[Tabatha] could not flip:', e && e.message));
+  if (via === 'quick') {
+    // One at a time: the next press must see the order of use this one left (A, B, A, B, however fast).
+    quickChain = quickChain.then(() => quickSwitch(tab)).catch((e) => console.warn('[Tabatha] could not switch:', e && e.message));
     return;
   }
-  // This press may be the first half of a double tap; openSwitcher withdraws that if it only cycled a switcher that was open already.
-  const mine = via === 'key' && dir === 1 ? { t: now, dir, src: tab && tab.active ? tab.id : undefined } : null;
-  tapOpen = mine;
-  openSwitcher(dir, tab, via, mine).catch((e) => {
+  setTimeout(() => usageSend().catch(() => {}), 2000); // (opt-in; after the switcher is up; at most once an hour, only when a week has ended)
+  openSwitcher(dir, tab, via, extra).catch((e) => {
     opening = null; // a failed open must not swallow the next presses for OPENING_LOCK_MS
     console.warn('[Tabatha] could not open the switcher:', e && e.message);
   });
 }
 
-async function flip(srcId, fromTab) {
-  tapOpen = null;
-  flipAt = Date.now();
-  count('double_taps');
-  flipUntil = Date.now() + LIMITS.FLIP_QUIET_MS;
-  if (opening) opening.flipped = true; // still loading: it closes the moment it reports READY
-  chrome.runtime.sendMessage({ type: MSG.FLIP }).catch(() => {}); // already on screen: close it now
-  const curId = Number.isInteger(srcId) ? srcId : (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id; // the tab it flips away from
-  const lesson = await getLesson();
-  if (Number.isInteger(curId) && !lesson) welcomeEvent('flipped', curId); // (during the tour's lesson the page hears it when the tour ends)
-  const tab = await prevTab(curId);
-  if (tab) await goTo(tab);
-  if (lesson && tab) lessonFlipped(lesson, curId, tab).catch(() => {});
-}
-
-// ---- The tour's double-tap lesson (1.3.7, round 3): taught on a page, with real presses. The switcher asks for it (MSG.TOUR_LESSON)
-// and closes; a small card on that page ("home") says what to press. A real Alt+Q Q (flip) to the previous tab moves the card
-// there ("again"), a second one back home ("now press Alt+Q once"), and the next switcher that really shows ends the lesson and
-// the tour goes on at its last card. Closing the card (×) or pressing Alt+Q early leaves the lesson, and the tour picks up at the
-// double-tap task next time (onb.step stays 'tap'). Kept in storage.session (memory only).
-async function getLesson() {
-  const v = (await chrome.storage.session.get(KEY.LESSON))[KEY.LESSON];
-  return v && Number.isInteger(v.home) && ['tap', 'back', 'open'].includes(v.stage) && Date.now() - v.at < 30 * 60e3 ? v : null;
-}
-const setLesson = (v) => chrome.storage.session.set({ [KEY.LESSON]: { ...v, at: Date.now() } });
-async function endLesson(v) {
-  await chrome.storage.session.remove(KEY.LESSON);
-  for (const id of new Set([v.home, ...(v.shown || [])])) chrome.scripting.executeScript({ target: { tabId: id }, func: removeLessonCard }).catch(() => {});
-}
 // ---- Search the web (1.3.7; moved here in 1.3.8). An address opens in a tab, anything else goes to the user's own Chrome
 // search engine: next to the tab Tabatha was over, or in it when it is empty (a New Tab page or a blank page). It used to run
 // in the switcher, which opened about:blank and then asked Chrome to search in it; in real Chrome the new tab hides the page
@@ -1011,105 +898,14 @@ async function webSearch(q, tabId, windowId) {
   try { await chrome.search.query({ text: q, tabId: tab.id }); }
   catch (e) { chrome.tabs.remove(tab.id).catch(() => {}); throw e; } // no blank tab left behind
 }
-async function startLesson(tabId, replay) {
-  const tab = await chrome.tabs.get(tabId);
-  if (!INJECTABLE.test(tab.url || '')) return { ok: false };
-  // The double tap goes to the most recently used other tab, and the card has to follow it there: that tab must be an
-  // ordinary web page. Started from a Chrome page (New Tab, chrome://extensions), it would be that page, where no card can
-  // be drawn and the lesson stalled. So the most recent ordinary page is lined up as the previous tab; with none, the
-  // tour plays the double tap inside Tabatha instead ({ ok: false }).
-  const away = await lessonAway(tab.id);
-  if (!away) return { ok: false };
-  const v = { home: tab.id, stage: 'tap', replay: replay === true, shown: [tab.id] };
-  await setLesson(v);
-  if (!tab.active) await goTo(tab);
-  await lineUpPrevious(tab.id, away.id);
-  await showLessonCard(tab.id, 'tap');
-  return { ok: true };
-}
-const lessonable = (x) => !!x && !x.incognito && !x.discarded && !isOwnUrl(x.url) && (/^file:/.test(x.url || '') || isCapturableUrl(x.url || ''));
-// The tab the lesson's double tap should land on: the previous tab if it can show the card, else the most recent ordinary page.
-async function lessonAway(homeId) {
-  const prev = await prevTab(homeId);
-  if (lessonable(prev)) return prev;
-  const mru = await getMru();
-  const tabs = (await chrome.tabs.query({ windowType: 'normal' })).filter((x) => x.id !== homeId && lessonable(x));
-  const rank = (x) => { const i = mru.indexOf(x.id); return i < 0 ? mru.length + 1e6 - (x.lastAccessed || 0) / 1e9 : i; };
-  return tabs.sort((a, b) => rank(a) - rank(b))[0] || null;
-}
-// Make `awayId` the tab a double tap from `homeId` goes to. Going to the home tab just put it first in the MRU (or will,
-// once onActivated runs), so wait for that, then put `awayId` right after it.
-async function lineUpPrevious(homeId, awayId) {
-  for (let i = 0; i < 20 && (await getMru())[0] !== homeId; i++) await new Promise((r) => setTimeout(r, 50));
-  const mru = await getMru();
-  if (mru[1] === awayId) return;
-  await setMru([homeId, awayId, ...mru.filter((id) => id !== homeId && id !== awayId)]);
-}
-async function lessonFlipped(v, fromId, to) {
-  if (v.stage === 'tap' && fromId === v.home) {
-    const next = { ...v, stage: 'back', shown: [...new Set([...(v.shown || []), to.id])] };
-    await setLesson(next);
-    chrome.scripting.executeScript({ target: { tabId: v.home }, func: removeLessonCard }).catch(() => {});
-    await showLessonCard(to.id, 'back'); // on a page Chrome won't let us draw on, there is no card: the home card already said "do it again"
-  } else if (v.stage === 'back' && to.id === v.home) {
-    await setLesson({ ...v, stage: 'open' });
-    chrome.scripting.executeScript({ target: { tabId: fromId }, func: removeLessonCard }).catch(() => {});
-    if (!v.replay) await updateOnboard({ step: 'end' }).catch(() => {}); // the next Tabatha opens on the tour's last card
-    await showLessonCard(v.home, 'open');
-  }
-}
-async function showLessonCard(tabId, stage) {
-  await loadLang();
-  const k = /mac/i.test((await chrome.runtime.getPlatformInfo().catch(() => ({}))).os || '') ? 'Option' : 'Alt';
-  const n = { tap: 1, back: 2, open: 3 }[stage];
-  await chrome.scripting.executeScript({
-    target: { tabId }, func: injectLessonCard,
-    args: [MSG.LESSON_CLOSE, { title: t('lsnTitle' + n, k), body: t('lsnBody' + n, k), close: t('lsnClose'), keys: stage === 'open' ? [k, '+', 'Q'] : [k, '+', 'Q', 'Q'], step: n }],
-  }).catch(() => {});
-}
-// Runs inside the page (isolated world), like the first-run flyout: a closed shadow root, text set with textContent only.
-function injectLessonCard(closeType, text) {
-  const old = window.__tabathaLesson;
-  if (old) old.host.remove();
-  const host = document.createElement('div');
-  host.style.cssText = 'all:initial;position:fixed;top:16px;right:16px;z-index:2147483646';
-  const root = host.attachShadow({ mode: 'closed' });
-  const css = `
-    .c{font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1B2A4A;background:#EBFFA6;width:300px;padding:16px 18px 18px;position:relative;
-       box-shadow:0 -3px 0 #1B2A4A,0 3px 0 #1B2A4A,-3px 0 0 #1B2A4A,3px 0 0 #1B2A4A,7px 7px 0 #1B2A4A;animation:in .25s steps(4) both}
-    @keyframes in{from{transform:translateY(-10px);opacity:0}to{transform:none;opacity:1}}
-    .d{display:flex;gap:5px;margin:0 0 10px}.d i{width:18px;height:5px;background:#1B2A4A33}.d i.on{background:#1B2A4A}.d i.done{background:#6E8C00}
-    .t{font-weight:800;font-size:18px;margin:0 26px 6px 0;line-height:1.2}.p{margin:0 0 12px}
-    .k{display:flex;align-items:center;gap:10px}
-    kbd{font:700 15px ui-monospace,Menlo,monospace;background:#FFF8E7;color:#1B2A4A;padding:6px 11px;min-width:30px;text-align:center;
-        box-shadow:0 -2px 0 #1B2A4A,0 2px 0 #1B2A4A,-2px 0 0 #1B2A4A,2px 0 0 #1B2A4A,3px 5px 0 #1B2A4A}
-    .plus{font-weight:800}
-    button{position:absolute;top:6px;right:8px;border:0;background:none;font-size:20px;line-height:1;cursor:pointer;color:#1B2A4A}`;
-  try { const sheet = new CSSStyleSheet(); sheet.replaceSync(css); root.adoptedStyleSheets = [sheet]; }
-  catch { const style = document.createElement('style'); style.textContent = css; root.append(style); }
-  const box = document.createElement('div'); box.className = 'c'; box.setAttribute('role', 'status');
-  const d = document.createElement('div'); d.className = 'd';
-  for (let i = 1; i <= 3; i++) { const x = document.createElement('i'); x.className = i < text.step ? 'done' : i === text.step ? 'on' : ''; d.append(x); }
-  const tt = document.createElement('p'); tt.className = 't'; tt.textContent = text.title;
-  const p = document.createElement('p'); p.className = 'p'; p.textContent = text.body;
-  const k = document.createElement('div'); k.className = 'k';
-  for (const x of text.keys) { const e = document.createElement(x === '+' ? 'span' : 'kbd'); if (x === '+') e.className = 'plus'; e.textContent = x; k.append(e); }
-  const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', text.close); b.textContent = '\u00d7';
-  b.addEventListener('click', () => { host.remove(); delete window.__tabathaLesson; chrome.runtime.sendMessage({ type: closeType }).catch(() => {}); });
-  box.append(d, tt, p, k, b); root.append(box);
-  window.__tabathaLesson = { host };
-  (document.body || document.documentElement).append(host);
-}
-function removeLessonCard() {
-  const old = window.__tabathaLesson;
-  if (old) { old.host.remove(); delete window.__tabathaLesson; }
-}
-// The tab a double tap goes to: the most recently used one other than `curId`.
+// Tabatha's own pages are not tabs to go back to, except the welcome page: Alt+Shift+Q's "try it here" comes back to it.
+const ownNotWelcome = (tab) => [tab.url, tab.pendingUrl].some((u) => isOwnUrl(u) && !isOwnUrl(u, WELCOME_PAGE));
+// The tab Alt+Shift+Q (and the tour's double tap) goes to: the most recently used one other than `curId`.
 async function prevTab(curId) {
   for (const id of await getMru()) {
     if (id === curId) continue;
     const tab = await chrome.tabs.get(id).catch(() => null);
-    if (!tab || tab.incognito || isOwnUrl(tab.url) || isOwnUrl(tab.pendingUrl)) continue;
+    if (!tab || tab.incognito || ownNotWelcome(tab)) continue;
     return tab;
   }
   return null;
@@ -1124,32 +920,29 @@ async function goTo(tab) {
 async function tourFlip(srcId, step, replay) {
   const tab = await prevTab(srcId);
   if (!tab) return { ok: false };
-  tapOpen = null;
-  flipUntil = Date.now() + LIMITS.FLIP_QUIET_MS; // the second tap's key-up, a third tap
   chrome.runtime.sendMessage({ type: MSG.FLIP }).catch(() => {}); // the switcher that asked closes without a fuss
   await goTo(tab);
   opening = null;
-  openSwitcher(1, await chrome.tabs.get(tab.id).catch(() => tab), 'tour', null, { tour: { step, replay } })
+  openSwitcher(1, await chrome.tabs.get(tab.id).catch(() => tab), 'tour', { tour: { step, replay } })
     .catch((e) => { opening = null; console.warn('[Tabatha] could not reopen for the tour:', e && e.message); });
   return { ok: true };
 }
 
-async function openSwitcher(dir, fromTab, via = 'key', mine = null, extra = {}) {
+async function openSwitcher(dir, fromTab, via = 'key', extra = {}) {
   // 1. Already open anywhere, and in use? Just move its selection. A copy nobody is using (it opened without ever
   //    getting focus) doesn't answer and closes itself (lib/stale.js), so a fresh one opens below. Not waited for
   //    long: an answer that never comes must not leave Alt+Q dead.
   try {
     const r = await Promise.race([
-      chrome.runtime.sendMessage({ type: MSG.CYCLE, dir }),
+      chrome.runtime.sendMessage({ type: MSG.CYCLE, dir, cmd: !!extra.cmd, search: via === 'search' }),
       new Promise((res) => setTimeout(() => res(null), LIMITS.CYCLE_ANSWER_MS)),
     ]);
-    if (r && r.ok) { if (tapOpen === mine) tapOpen = null; return; } // it only moved the selection of one that was open: not a first tap
+    if (r && r.ok) return; // it only moved the selection of one that was open
   } catch { /* no switcher open */ }
 
   // 2. Still loading from a press a moment ago? Queue the move for it.
   if (opening && Date.now() - opening.t < LIMITS.OPENING_LOCK_MS) {
-    opening.extra += dir;
-    if (tapOpen === mine) tapOpen = null;
+    if (via !== 'search') opening.extra += dir; // (Alt+S while it loads: it opens for searching anyway)
     return;
   }
   opening = { t: Date.now(), extra: 0 };
@@ -1159,7 +952,8 @@ async function openSwitcher(dir, fromTab, via = 'key', mine = null, extra = {}) 
   let tab = fromTab;
   if (!tab || !tab.active) [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   if (!tab || tab.incognito) { opening = null; return; }
-  if (mine && tapOpen === mine) mine.src = tab.id; // the tab a double tap will flip away from
+
+  const keys = null; // (the overlay reads its own frame's key times: lib/overlay.js)
 
   let win = {};
   try { win = await chrome.windows.get(tab.windowId); } catch {}
@@ -1167,7 +961,7 @@ async function openSwitcher(dir, fromTab, via = 'key', mine = null, extra = {}) 
   // 3. Refresh the current tab's screenshot before anything covers it.
   cancelCapture(tab.windowId);
   const prev = await getPreview(tab.url);
-  if (!prev || Date.now() - prev.t > 1500) {
+  if (!prev || Date.now() - prev.t > LIMITS.PRE_CAPTURE_STALE_MS) {
     await Promise.race([
       captureWindow(tab.windowId, { force: true }).catch(() => {}),
       new Promise((r) => setTimeout(r, LIMITS.PRE_CAPTURE_MS)),
@@ -1175,7 +969,7 @@ async function openSwitcher(dir, fromTab, via = 'key', mine = null, extra = {}) 
   }
 
   const ctx = {
-    src: tab.id, win: tab.windowId, dir, via, at: mine ? mine.t : 0,
+    src: tab.id, win: tab.windowId, dir, via,
     state: WINDOW_STATES.includes(win.state) ? win.state : 'normal', ...extra,
   };
 
@@ -1184,7 +978,22 @@ async function openSwitcher(dir, fromTab, via = 'key', mine = null, extra = {}) 
   //    A site that filtered or covered the overlay before (dark-mode extensions) goes straight to the window:
   //    drawing the overlay first, waiting for Chrome to call it visible and then moving costs a second or two.
   // The restore card is its own window: it must not vanish when the user goes to another tab before answering.
-  if (via !== 'restore' && INJECTABLE.test(tab.url || '') && !(await isCovered(originOf(tab.url)))) {
+  // Tabatha's own welcome page: Chrome can't inject into an extension page, so the page draws the overlay itself when asked
+  // (welcome.js). It teaches Alt+Q, and the first try shouldn't land in the small window.
+  if (via !== 'restore' && isOwnUrl(tab.url || '', WELCOME_PAGE)) {
+    try {
+      const token = await createLaunch({ ...ctx, mode: 'overlay' });
+      await setOverlayTab(tab.id);
+      armWatchdog(token, tab.id, win, ctx);
+      const res = await Promise.race([
+        chrome.runtime.sendMessage({ type: MSG.WELCOME_OVERLAY, tabId: tab.id, token, src: SWITCHER_URL, origin: EXT_REAL_ORIGIN, frame: FRAME_MSG }),
+        new Promise((r) => setTimeout(() => r(null), 1000)),
+      ]);
+      if (res && res.ok) return;
+    } catch {}
+    disarmWatchdog();
+    await clearOverlayTab();
+  } else if (via !== 'restore' && INJECTABLE.test(tab.url || '') && !(await isCovered(originOf(tab.url)))) {
     try {
       const token = await createLaunch({ ...ctx, mode: 'overlay' });
       await setOverlayTab(tab.id);
@@ -1192,7 +1001,7 @@ async function openSwitcher(dir, fromTab, via = 'key', mine = null, extra = {}) 
       const [res] = await chrome.scripting.executeScript({
         target: { tabId: tab.id },
         func: injectOverlay,
-        args: [SWITCHER_URL, token, EXT_REAL_ORIGIN, FRAME_MSG],
+        args: [SWITCHER_URL, token, EXT_REAL_ORIGIN, FRAME_MSG, keys],
       });
       if (!res || res.result !== 'filtered') return;
       addCovered(originOf(tab.url)).catch(() => {});
@@ -1256,76 +1065,34 @@ async function openPopupWindow(win, token, max = { w: 1440, h: 900 }) {
 // the page swaps the frame for something else, the token isn't delivered);
 // and the switcher refuses clicks while it's hidden or covered.
 // Re-running it replaces the previous overlay cleanly.
-function injectOverlay(src, token, extOrigin, FRAME) {
-  const prev = window.__tabathaOverlay;
-  if (prev) prev.cleanup();
-  // A colour filter or transparency on the page (Dark Reader's filter mode, other dark-mode extensions) is a
-  // visual effect on every element in it, so Chrome could never confirm the overlay as visible and its clicks
-  // would stay blocked. Say so instead of drawing it: the worker opens Tabatha as its own window.
-  for (const n of [document.documentElement, document.body]) {
-    if (!n) continue;
-    const cs = getComputedStyle(n);
-    if (cs.filter !== 'none' || +cs.opacity < 1) return 'filtered';
-  }
-
-  const prevFocus = document.activeElement;
-  // The blur sits on a separate element *behind* the iframe. Putting it on
-  // the iframe itself would make Chrome report the frame as "not visible"
-  // (a visual effect on an ancestor), which disables the switcher's
-  // clickjacking guard.
-  const base = [
-    'all:initial', 'display:block', 'position:fixed', 'inset:0', 'width:100vw', 'height:100vh',
-    'border:0', 'margin:0', 'padding:0', 'z-index:2147483647', 'opacity:0', 'pointer-events:none',
-    'transition:opacity .12s ease',
-  ];
-  const shade = document.createElement('div');
-  shade.style.cssText = [...base,
-    'backdrop-filter:blur(18px) brightness(.45) saturate(1.2)',
-    '-webkit-backdrop-filter:blur(18px) brightness(.45) saturate(1.2)',
-  ].join(';');
-  const frame = document.createElement('iframe');
-  frame.src = src;
-  frame.setAttribute('allowtransparency', 'true');
-  frame.setAttribute('allow', 'clipboard-write'); // "Copy links" (the page's own policy can still refuse; the switcher falls back)
-  frame.setAttribute('aria-label', 'Tabatha tab switcher');
-  // Invisible and click-through until the switcher reports it has rendered,
-  // so a page that blocks it is never left covered by an empty frame.
-  frame.style.cssText = [...base, 'background:transparent', 'color-scheme:normal'].join(';');
-
-  const onMsg = (e) => {
-    if (e.source !== frame.contentWindow || !e.data || typeof e.data.tabatha !== 'string') return;
-    if (e.data.tabatha === FRAME.READY) {
-      shade.style.opacity = '1';
-      frame.style.opacity = '1';
-      frame.style.pointerEvents = 'auto';
-    } else if (e.data.tabatha === FRAME.CLOSE) {
-      cleanup();
-    }
-  };
-  const onVis = () => { if (document.hidden) cleanup(); };
-  function cleanup() {
-    window.removeEventListener('message', onMsg, true);
-    document.removeEventListener('visibilitychange', onVis, true);
-    frame.remove();
-    shade.remove();
-    if (window.__tabathaOverlay && window.__tabathaOverlay.frame === frame) delete window.__tabathaOverlay;
-    try { if (prevFocus && prevFocus.focus) prevFocus.focus({ preventScroll: true }); } catch {}
-  }
-
-  window.addEventListener('message', onMsg, true);
-  document.addEventListener('visibilitychange', onVis, true);
-  frame.addEventListener('load', () => {
-    frame.focus();
-    try { frame.contentWindow.postMessage({ tabatha: FRAME.LAUNCH, token }, extOrigin); } catch {}
-  });
-  (document.body || document.documentElement).append(shade, frame);
-  frame.focus();
-  window.__tabathaOverlay = { frame, cleanup };
+// Is the first-run tour or an update's walkthrough waiting? Then a quick Alt+Q opens Tabatha after all: the switcher keeps
+// those cards open when Alt is let go (switcher.js whenTapMode hold), and a straight switch would never show them.
+// (1.3.11: an update no longer waits with a walkthrough, so only the first-run tour counts. Its news line and Pro ask
+// wait for an open that stays.)
+// Alt+Shift+Q (1.3.11): to the tab used before the one in front, at once. Tabatha open: the tour's played step takes the press
+// (the tour teaches this key), otherwise Tabatha closes and the switch is made from the tab it was open over.
+async function quickSwitch(fromTab) {
+  const r = await Promise.race([
+    chrome.runtime.sendMessage({ type: MSG.CYCLE, quick: true }),
+    new Promise((res) => setTimeout(() => res(null), LIMITS.CYCLE_ANSWER_MS)),
+  ]).catch(() => null);
+  if (r && r.ok) return;
+  // The tab in front; in Tabatha's own small window (Chrome's own pages), the tab that window was opened over.
+  let [cur] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (cur && isOwnUrl(cur.url || '', SWITCHER_PAGE) && r && Number.isInteger(r.src)) cur = await chrome.tabs.get(r.src).catch(() => null);
+  if (!cur && fromTab) cur = fromTab;
+  if (!cur || cur.incognito) return;
+  const to = await prevTab(cur.id);
+  if (!to) return; // one tab: nothing to go to
+  await touchMru(to.id); // now, not when Chrome says the tab changed: a press right after this one must come back here
+  count('switches');
+  await goTo(to);
+  // A use of Tabatha too: it counts in the number the Pro card shows. (Only `opens`: the day stays for the switcher's own
+  // first-open-today logic.)
+  await updateReview((x) => ({ ...x, opens: x.opens + 1 })).catch(() => {});
+  afterSwitch().catch(() => {});
 }
 
-function removeOverlay() {
-  if (window.__tabathaOverlay) window.__tabathaOverlay.cleanup();
-}
 
 // ------------------------------------------------------------ closing the switcher
 // Windows treats Alt+Esc as "send this window to the back", so pressing Esc
@@ -1348,12 +1115,18 @@ async function restoreWindow(windowId, state) {
 // flyout takes over: a small "Press Alt+Q" card on the page. Pages extensions can't touch (the Web Store, chrome://)
 // can't show it, so it is offered again on the next ordinary page the user loads, for a short while. It goes away
 // when dismissed, after 20 s, or as soon as the switcher has been opened once.
+// 1.3.11: a new install opens Tabatha's own welcome page (welcome.html, see WELCOME_PAGE) instead of the website's. It needs
+// no network, so it always answers: onb.wel is set at once and the flyout stays for the case where the tab couldn't open.
 async function openWelcome() {
   await loadLang(); // the page's language is Tabatha's
   const [cur] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
-  const tab = await chrome.tabs.create({ url: welcomeUrl(), active: true, ...(cur && cur.windowId !== undefined && !cur.incognito ? { windowId: cur.windowId, index: cur.index + 1 } : {}) });
-  addOwnTabs([tab.id]).catch(() => {}); // Tabatha opened it, not the user (only this tab: nothing else is hushed)
-  setTimeout(async () => { // still no answer: the flyout, on whatever page is in front now
+  const tab = await chrome.tabs.create({ url: chrome.runtime.getURL(WELCOME_PAGE) + '?first=1', active: true, ...(cur && cur.windowId !== undefined && !cur.incognito ? { windowId: cur.windowId, index: cur.index + 1 } : {}) }).catch(() => null);
+  if (tab) {
+    addOwnTabs([tab.id]).catch(() => {}); // Tabatha opened it, not the user (only this tab: nothing else is hushed)
+    await updateOnboard({ wel: true }).catch(() => {});
+    return;
+  }
+  setTimeout(async () => { // no welcome tab: the flyout, on whatever page is in front now
     const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
     if (t) offerFlyout(t);
   }, LIMITS.WELCOME_WAIT_MS + 500);
@@ -1425,9 +1198,17 @@ function injectFlyout(doneType, showMs, text) {
 // logs a warning, and chrome://extensions/shortcuts shows it); (2) managed browsers can
 // restrict extension shortcuts by policy; (3) hotkey.js is the fallback and retries once
 // (see send() there). A keep-alive alarm would need the `alarms` permission: last resort.
+// The keys (1.3.11). Alt+Q opens Tabatha and it stays open; holding Alt and pressing Q again moves the selection, and letting
+// go then goes there (as up to 1.3.9). Alt+Shift+Q goes straight to the tab used before this one, on the press itself, so
+// pressing it again comes back (A, B, A, B); nothing is drawn and no let-go is waited for. (The command keeps its old id,
+// open-switcher-reverse, so whatever key Chrome or the user gave it stays.) Alt+S opens Tabatha to search; with Tabatha
+// already open it stars the selected card, as Alt+S always did inside it.
+// `cmd`: the press came through Chrome's own shortcut (Chrome then keeps the key-up of Alt from the page, on a Mac at least:
+// with Alt+Q that only means a move made by holding Alt and pressing Q again waits for Enter).
 chrome.commands.onCommand.addListener((command, tab) => {
-  if (command === 'open-switcher') trigger(1, tab);
-  else if (command === 'open-switcher-reverse') trigger(-1, tab);
+  if (command === 'open-switcher') trigger(1, tab, 'key', { cmd: true });
+  else if (command === 'open-switcher-reverse') trigger(1, tab, 'quick');
+  else if (command === 'open-search') trigger(1, tab, 'search');
 });
 
 chrome.action.onClicked.addListener((tab) => trigger(1, tab, 'icon'));
@@ -1455,7 +1236,7 @@ async function reopenOver(tabId) {
   } catch {}
 }
 
-const fromContentScript = (s) => !!s.tab && Number.isInteger(s.tab.id) && !isOwnUrl(s.url);
+const fromContentScript = (s) => !!s.tab && Number.isInteger(s.tab.id) && (!isOwnUrl(s.url) || isOwnUrl(s.url, WELCOME_PAGE)); // (the welcome page loads hotkey.js too)
 const fromSwitcher = (s) => isOwnUrl(s.url, SWITCHER_PAGE);
 
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
@@ -1463,11 +1244,9 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   switch (msg.type) {
     case MSG.HOTKEY:
       // The only thing a page's content script may ask for.
-      if (fromContentScript(sender)) trigger(msg.dir === -1 ? -1 : 1, sender.tab);
-      return;
-    case MSG.DOUBLE_TAP:
-      // The switcher itself saw Alt+Q come again right after it opened (Chrome's shortcut was not what delivered the keys).
-      if (fromSwitcher(sender) && Date.now() >= flipUntil) flip(Number.isInteger(msg.src) ? msg.src : undefined).catch(() => {});
+      // (Alt+Shift+Q pressed inside Tabatha itself, when Chrome has no shortcut for it, comes from the switcher.)
+      if (msg.quick === true && (fromContentScript(sender) || fromSwitcher(sender))) trigger(1, sender.tab, 'quick');
+      else if (fromContentScript(sender)) msg.search === true ? trigger(1, sender.tab, 'search') : trigger(1, sender.tab);
       return;
     case MSG.TOUR_FLIP:
       if (!fromSwitcher(sender) || !Number.isInteger(msg.src) || !['tapback', 'end'].includes(msg.step)) return;
@@ -1482,32 +1261,14 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     case MSG.READY: {
       if (!fromSwitcher(sender)) return;
       disarmWatchdog();
-      const r = { extra: opening ? Math.max(-20, Math.min(20, opening.extra)) : 0, close: !!(opening && opening.flipped) };
+      respond({ extra: opening ? Math.max(-20, Math.min(20, opening.extra)) : 0 });
       opening = null;
-      if (r.close) { respond(r); return; } // the first half of a double tap: not a real open
-      const pressed = tapOpen ? tapOpen.t : 0;
-      getLesson().then(async (v) => { // a Tabatha that really shows ends the page lesson (done, or left half way)
-        if (!v) return respond(r);
-        // During the lesson this may be the first half of a double tap that is still coming: wait out the double-tap time.
-        const left = pressed ? LIMITS.DOUBLE_TAP_MS - (Date.now() - pressed) : 0;
-        if (left > 0) await new Promise((res) => setTimeout(res, left + 30));
-        if (flipAt >= pressed && pressed) return respond({ ...r, close: true }); // it was: the flip has moved the lesson on
-        await endLesson(v);
-        respond({ ...r, lesson: { step: v.stage === 'open' ? 'end' : 'tap', replay: v.replay } });
-      }, () => respond(r));
-      return true;
+      return;
     }
     case MSG.WEB_SEARCH:
       if (!fromSwitcher(sender) || typeof msg.q !== 'string' || !msg.q.trim()) return;
       webSearch(msg.q.trim().slice(0, 2000), msg.tabId, msg.windowId).then(() => respond({ ok: true }), (e) => respond({ ok: false, error: String(e && e.message) }));
       return true;
-    case MSG.TOUR_LESSON:
-      if (!fromSwitcher(sender) || !Number.isInteger(msg.tabId)) return;
-      startLesson(msg.tabId, msg.replay).then(respond, () => respond({ ok: false }));
-      return true;
-    case MSG.LESSON_CLOSE:
-      if (fromContentScript(sender)) getLesson().then((v) => v && endLesson(v)).catch(() => {});
-      return;
     case MSG.SWEEP: {
       // Answer first (how many tabs need a picture), so the switcher can say "nothing to capture"
       // instead of closing for nothing; then run, and open the switcher again over the tab it came from.
@@ -1522,6 +1283,24 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
           .catch((e) => console.warn('[Tabatha] preview sweep failed:', e && e.message)), 150);
       }, () => respond({ n: 0 }));
       return true;
+    }
+    case MSG.MOVE_WINDOW: {
+      // 5 Nov: done here, not in the switcher. The new window takes focus, the switcher closes on that, and it never
+      // got to move the rest: only the first ticked tab went to the new window. Created unfocused, filled, then focused.
+      if (!fromSwitcher(sender) || !Array.isArray(msg.tabIds)) return;
+      const ids = msg.tabIds.filter(Number.isInteger).slice(0, 500);
+      if (!ids.length) return;
+      (async () => {
+        const [first, ...rest] = ids;
+        const w = await chrome.windows.create({ tabId: first, focused: false });
+        if (rest.length) await chrome.tabs.move(rest, { windowId: w.id, index: -1 }).catch(async () => {
+          for (const id of rest) await chrome.tabs.move(id, { windowId: w.id, index: -1 }).catch(() => {});
+        });
+        await chrome.tabs.update(first, { active: true }).catch(() => {});
+        await chrome.windows.update(w.id, { focused: true }).catch(() => {});
+      })().catch((e) => console.warn('[Tabatha] move to new window failed:', e && e.message));
+      respond({ ok: true });
+      return;
     }
     case MSG.SLEEP: {
       // Tabs the user put to sleep in the switcher: unloaded once it has closed, so the switcher stays smooth.
@@ -1548,16 +1327,6 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       })().catch(() => {});
       return;
     }
-    case MSG.TRAILS:
-      // The map's trails, read here: the switcher drawn over a page may get a storage of its own (partitioned by that page).
-      if (!fromSwitcher(sender)) return;
-      getTrails({ since: Number(msg.since) || 0, min: msg.min === 1 ? 1 : 2 }).then(async (trails) => {
-        await contLoaded;
-        const live = new Map([...trailAlias, ...trailCont].map(([tabId, tid]) => [tid, tabId])); // trail tabs going on in a tab under an older id
-        for (const tr of trails) for (const tb of tr.tabs) if (live.has(tb.tid)) tb.tab = live.get(tb.tid);
-        respond({ ok: true, trails });
-      }, () => respond({ ok: false, trails: [] }));
-      return true;
     case MSG.STALE_PAGE: // Tabatha's window came back with no launch (Ctrl+Shift+T): close it, reopen the closed tab before it
       if (!fromSwitcher(sender) || !sender.tab) return;
       (async () => {
@@ -1572,15 +1341,6 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
         if (next && !msg.reload && Date.now() - boot > 30000) await chrome.sessions.restore((next.tab || next.window).sessionId).catch(() => {});
       })();
       return;
-    case MSG.TRAIL_JUMP: // the switcher is about to send a tab to a trail's page (or open one): see trailJumps
-      if (!fromSwitcher(sender) || typeof msg.tid !== 'string' || !Number.isInteger(msg.i) || typeof msg.url !== 'string') return;
-      if (Number.isInteger(msg.tabId)) tidOf(msg.tabId).then((tid) => { if (tid === msg.tid) trailJumps.set(tid, { i: msg.i, u: msg.url, until: Date.now() + TRAIL_JUMP_MS }); respond({ ok: tid === msg.tid }); });
-      else { trailJoin = { u: msg.url, from: { tid: msg.tid, i: msg.i }, until: Date.now() + TRAIL_JUMP_MS }; respond({ ok: true }); }
-      return true;
-    case MSG.TRAILS_FORGET:
-      if (!fromSwitcher(sender) || !Array.isArray(msg.steps)) return;
-      forgetSteps(msg.steps.slice(0, 5000)).then((n) => respond({ ok: true, n }), () => respond({ ok: false }));
-      return true;
     case MSG.PAGES:
       if (!fromSwitcher(sender) || typeof msg.q !== 'string') return;
       searchPages(msg.q.slice(0, 200), { exact: msg.exact === true }).then((found) => respond({ ok: true, found }), () => respond({ ok: false, found: [] }));
@@ -1645,10 +1405,6 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     case MSG.DUPE:
       if (fromContentScript(sender)) dupeAnswer(msg, sender).catch(() => {});
       return;
-    case MSG.FLIP_TIP:
-      if (!fromContentScript(sender)) return;
-      if (msg.act === 'never') { setFlipTip({ never: true }).catch(() => {}); updatePrefs({ flipTip: false }).catch(() => {}); }
-      return;
     case MSG.NUDGE:
       if (!fromContentScript(sender)) return;
       if (msg.act === 'try') trigger(1, sender.tab);
@@ -1673,9 +1429,100 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       } else if (!CLOSE_REASONS.includes(msg.reason)) {
         console.warn('[Tabatha] unexpected close reason');
       }
+      if (msg.reason === 'switch') afterSwitch().catch(() => {});
+      return;
+    case MSG.PAGE_CARD:
+      if (!fromContentScript(sender)) return;
+      pageCardAnswer(msg, sender.tab).catch(() => {});
       return;
   }
 });
+
+// ------------------------------------------------------- cards on the page after a switch (1.3.11)
+// Most people use Alt+Q as a quick switch and never stay in Tabatha, so what Tabatha has to say goes on the page they land on:
+// a small card in the bottom-right corner that takes no focus (keys and clicks keep going to the page) and leaves after 20 s.
+// One card per switch, at most: first the news of an update (Alt+S, once), then, for Free users, the occasional Pro card
+// (promo-rules nudgeDue: 50+ opens, 14+ days of use, a month apart, never after "Don't mention this again").
+// Not on pages extensions can't touch (chrome://, the Web Store), not in incognito, not during a new install's tour.
+async function afterSwitch() {
+  const VER = chrome.runtime.getManifest().version;
+  const [plan, p, rv, onb, from] = await Promise.all([planInfo(), getPromo(), getReview(), getOnboard(), getWnFrom().catch(() => '')]);
+  if (!onb.tour) return;
+  let kind = '';
+  if (from && cmpVersion(from, '1.3.11') < 0 && cmpVersion(from, VER) < 0 && onb.news !== VER) kind = 'news';
+  else if (SHOW_PRO && !plan.pro && nudgeDue(p, rv)) kind = 'pro';
+  if (!kind) return;
+  await new Promise((r) => setTimeout(r, 700)); // the new tab first: the card comes in after the page is in front
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (!tab || !INJECTABLE.test(tab.url || '') || tab.incognito || isOwnUrl(tab.url || '')) return;
+  const mac = await chrome.runtime.getPlatformInfo().then((x) => x.os === 'mac').catch(() => false);
+  await loadLang();
+  const alt = mac ? 'Option' : 'Alt';
+  let text;
+  if (kind === 'news') {
+    text = { title: t('pcNewsT', alt), lines: [t('pcNewsB', alt)], go: t('pcTry'), later: t('pcGotIt'), never: '', close: t('dismiss') };
+  } else {
+    const when = new Date(rv.since).toLocaleDateString(uiLang(), { day: 'numeric', month: 'long', ...(Date.now() - rv.since > 300 * 864e5 ? { year: 'numeric' } : {}) });
+    text = { title: t('ucTitle'), lines: [t('ucUsed', rv.opens.toLocaleString(uiLang()), when), t('ucPro', priceNow())], go: t('getPro'), later: t('ucLater'), never: t('ucNever'), close: t('dismiss') };
+  }
+  await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: injectPageCard, args: [MSG.PAGE_CARD, kind, LIMITS.PAGE_CARD_SHOW_MS, text] });
+  // Shown: the news never again; the Pro card not for another month, whatever the answer.
+  if (kind === 'news') await updateOnboard({ news: VER });
+  else await updatePromo((x) => withNudge(x));
+}
+async function pageCardAnswer(msg, tab) {
+  if (msg.kind === 'pro') {
+    if (msg.act === 'go') await chrome.tabs.create({ url: siteUrl('/pro', 'page-card'), index: tab ? tab.index + 1 : undefined, windowId: tab ? tab.windowId : undefined });
+    else if (msg.act === 'never') await updatePromo((x) => withNudgeOff(x));
+  } else if (msg.kind === 'news') {
+    await clearWnFrom(); // answered here: no news line inside Tabatha as well
+    if (msg.act === 'go' && tab) trigger(1, tab); // Try it: Alt+Q's Tabatha, which now stays open
+  }
+}
+
+// Runs inside the page (isolated world), like the first-run flyout: closed shadow root, textContent only, real clicks only.
+function injectPageCard(type, kind, showMs, text) {
+  if (window.__tabathaCard) return;
+  const host = document.createElement('div');
+  host.style.cssText = 'all:initial;position:fixed;bottom:20px;right:20px;z-index:2147483646';
+  const root = host.attachShadow({ mode: 'closed' });
+  const css = `
+    .c{position:relative;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1B2A4A;background:#FFF8E7;width:330px;box-sizing:border-box;
+       padding:16px 18px 12px;border:3px solid #1B2A4A;border-radius:4px;box-shadow:5px 5px 0 #6E8C00;animation:in .25s steps(4) both}
+    @keyframes in{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+    @media (prefers-reduced-motion: reduce){.c{animation:none}}
+    .t{font-weight:800;font-size:15px;margin:0 22px 8px 0}.p{margin:0 0 8px}
+    .r{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+    .b{font:inherit;font-weight:700;font-size:13px;border:2px solid #1B2A4A;border-radius:3px;background:#fff;color:#1B2A4A;padding:5px 12px;cursor:pointer}
+    .b.go{background:#D2FF3C;box-shadow:2px 2px 0 #1B2A4A}
+    .n{display:block;margin:10px 0 0 auto;border:0;background:none;padding:2px 0;font:inherit;font-size:12px;color:#44506b;cursor:pointer}
+    .n:hover{color:#1B2A4A}
+    .x{position:absolute;top:6px;right:8px;border:0;background:none;font-size:20px;line-height:1;cursor:pointer;color:#1B2A4A}`;
+  try { const sheet = new CSSStyleSheet(); sheet.replaceSync(css); root.adoptedStyleSheets = [sheet]; }
+  catch { const style = document.createElement('style'); style.textContent = css; root.append(style); }
+  const box = document.createElement('div'); box.className = 'c'; box.setAttribute('role', 'status');
+  const h = document.createElement('p'); h.className = 't'; h.textContent = text.title;
+  box.append(h);
+  for (const line of text.lines) { const p = document.createElement('p'); p.className = 'p'; p.textContent = line; box.append(p); }
+  const btn = (label, cls, act) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = label;
+    b.addEventListener('click', (e) => { if (!e.isTrusted) return; done(); chrome.runtime.sendMessage({ type, kind, act }).catch(() => {}); });
+    return b;
+  };
+  const row = document.createElement('div'); row.className = 'r';
+  row.append(btn(text.later, 'b', 'later'), btn(text.go, 'b go', 'go'));
+  box.append(row);
+  if (text.never) box.append(btn(text.never, 'n', 'never'));
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.setAttribute('aria-label', text.close); x.textContent = '\u00d7';
+  x.addEventListener('click', (e) => { if (!e.isTrusted) return; done(); chrome.runtime.sendMessage({ type, kind, act: 'later' }).catch(() => {}); });
+  box.append(x); root.append(box);
+  const esc = (e) => { if (e.key === 'Escape') done(); };
+  const timer = setTimeout(() => done(), showMs);
+  function done() { clearTimeout(timer); window.removeEventListener('keydown', esc, true); host.remove(); delete window.__tabathaCard; }
+  window.addEventListener('keydown', esc, true);
+  window.__tabathaCard = { host, root }; // (isolated world: the page can't see it)
+  (document.body || document.documentElement).append(host);
+}
 
 // ------------------------------------------------------- the website <-> the extension (1.3.7)
 // Only viewtabatha.com (and the old address) may talk to Tabatha, and only about three things: is it installed and

@@ -17,7 +17,7 @@
 //     action keys close it instead of acting on something you can't see;
 //   - all page-provided text (titles, URLs) is rendered with textContent.
 
-import { MSG, KEY, FRAME_MSG, LIMITS, EARLY_BIRD_UNTIL, COFFEE_URL, REVIEW_URL, feedbackUrl, HELP_URL, SHOW_COFFEE, SHOW_PRO, SPACES_ON, siteUrl } from './lib/constants.js';
+import { MSG, KEY, FRAME_MSG, LIMITS, EARLY_BIRD_UNTIL, isEarlyBird, PRICE_FULL, priceNow, COFFEE_URL, REVIEW_URL, feedbackUrl, SHOW_COFFEE, WELCOME_PAGE, SHOW_PRO, SPACES_ON, siteUrl } from './lib/constants.js';
 import { ybit, icon as offerIcon } from './lib/ybit.js';
 import { getNoCapture, getMru, getPreviews, forgetPreviewsOn, getClosedLog, getSlept, consumeLaunch, updateReview, getOnboard, updateOnboard, getCaptureNote, getStars, toggleStar, getView, updateView, setResume, takeResume, getPrefs, updatePrefs, updateNudge, getWnFrom, clearWnFrom, peekSwept, clearSwept, getWinNames, setWinName, markOwnOpen, getPromo, updatePromo, TOUR_STEPS } from './lib/store.js';
 import { cycleVerdict, hiddenTooLong } from './lib/stale.js';
@@ -32,11 +32,9 @@ import { picker as pickerOf } from './lib/picker.js';
 import { getPrevSession, getClosedWins, removeClosedWins, snapshotState, missingWindows, openKeysOf, isBack, tabCount, winKey, getPastSessions } from './lib/session.js';
 import { staleTabs } from './lib/filters.js';
 import { proTag, proLink, priceTag, peekIcon, upgradeBtn, freeNote } from './lib/promo.js';
-import { mentionAllowed, withMention, withPeek, peekDue, stepDue, withStepShown, withQuiet, isQuiet, dayKey } from './lib/promo-rules.js';
+import { mentionAllowed, withMention, withPeek, peekDue, stepDue, updateAskDue, withStepShown, withQuiet, isQuiet, dayKey } from './lib/promo-rules.js';
 import { getWeek, hostOf as weekHost, stretchSeconds } from './lib/week.js';
 import { searchPages, forgetPages, countPages, forgetPagesOn } from './lib/pagetext.js';
-import { getTrails } from './lib/trails.js';
-import { trailSections, openTabsOf, pagesOf } from './lib/trailview.js';
 import { count as countUse, getUsage, setUsageOn, markAsked, USAGE_ASK_DAYS, USAGE_ASK_OPENS, USAGE_ASK_GAP_MS } from './lib/usage.js';
 import { getSpaces, addSpace, renameSpace, removeSpace, spaceOf, SPACES_FREE } from './lib/spaces.js';
 import { getKeptNames, keepName, keptNameOf } from './lib/winnames.js';
@@ -53,7 +51,7 @@ const el = {
   openGrid: $('open-grid'), openEmpty: $('open-empty'),
   closedSection: $('closed-section'), closedGrid: $('closed-grid'),
   winHint: $('hint-win'), coffee: $('coffee'), pro: $('pro'),
-  feedbackBtn: $('feedback-btn'), helpBtn: $('help-btn'), tourBtn: $('tour-btn'), groupsBtn: $('groups-btn'), sweepBtn: $('sweep-btn'),
+  feedbackBtn: $('feedback-btn'), helpBtn: $('help-btn'), groupsBtn: $('groups-btn'), sweepBtn: $('sweep-btn'),
   dupesBtn: $('dupes-btn'), dupesText: $('dupes-text'),
   sale: $('sale'), saleText: $('sale-text'), saleGo: $('sale-go'), saleX: $('sale-x'),
   alert: $('alert'), alertText: $('alert-text'), alertBtn: $('alert-btn'), alertLater: $('alert-later'),
@@ -83,7 +81,9 @@ const state = {
   openCount: 0,
   sel: 0,
   holding: true,   // Alt still held since the shortcut that opened us?
-  cycled: false,   // Q pressed again while holding: releasing Alt then switches
+  stay: false,     // the user did something besides Q while holding (a key, a click): letting go of Alt keeps Tabatha open
+  cycled: false,   // Q pressed again while holding: letting go of Alt then switches
+  released: false, // Alt was let go before this copy could act on it (the page heard it first): handled after the first draw
   done: false,
   mouseReady: false,
   cardW: 320,      // current open-card width (px), set by render()
@@ -96,7 +96,6 @@ const state = {
   savedCount: 0,
   hostOk: true,   // does Tabatha have access to all sites (not withheld by Chrome's Site access setting)?
   armed: null,     // key of a saved group waiting for a second Delete / click on x
-  qSeen: false,    // Alt+Q has been pressed in this switcher already (only the first, soon after it opened, can be a double tap)
   modal: null,     // 'tour' | 'ask' while a dialog is open
   sort: 'recent',  // 'recent' | 'newest' | 'oldest' | 'name' | 'time' (Pro) (Alt+Q always cycles by recent use)
   metrics: false,  // the metrics strip is on (25 Oct; remembered in view)
@@ -112,14 +111,8 @@ const state = {
   ptCounted: false, // this open's page search was counted toward Free's daily searches
   ptLimited: false, // Free has used today's page searches
   spaces: [],      // 1.3.9: workspaces (lib/spaces.js)
-  mode: 'tabs',    // 1.3.9: what the cards show: 'tabs' or 'trails' (lib/trailview.js); Tabs on every open
-  trailSort: 'recent', // the Trails view's order: recent, longest (most pages), open (most tabs still open), name
-  trailShow: 'all',    // which trails: all, open (a tab still open), closed (every tab closed)
   closedFold: false,   // "Recently closed" folded to its header (view.closedFold); closedFolded: folded this draw
   moved: false,        // the user has moved the selection since this open (until then a redraw doesn't scroll to it)
-  trails: null,    // the trails loaded for the Trails view (null: not yet)
-  trailThumbs: {}, // normalized url → preview, for trail pages no tab shows now
-  trailRange: '7', // the Trails view's range: 'today', '7' or '30' days (remembered)
   usageOn: false,  // 1.3.9: the user shares usage counts (lib/usage.js)
   boot: 0,         // this browser session (bootAt): a workspace follows window wid of session b
   histRecent: null, // "Show more" past the closed-tab log: recent pages from Chrome's history (Pro, when histOn), read on demand
@@ -223,9 +216,6 @@ async function load() {
     state.metrics = view.metrics;
     state.trange = view.trange;
     state.ptExact = view.ptExact;
-    state.trailRange = view.trailRange;
-    state.trailSort = view.trailSort;
-    state.trailShow = view.trailShow;
     state.closedFold = view.closedFold;
     state.group = view.group;
     state.collapsed = new Set(view.collapsed);
@@ -448,7 +438,7 @@ function clearPageHits() { state.ptHits = []; state.ptOpen = new Set(); state.sn
 function findInPages() {
   clearTimeout(pageTimer);
   const q = state.query.trim();
-  if (!state.ptOn || q.length < 3 || state.mode === 'trails') return drawPageLine();
+  if (!state.ptOn || q.length < 3) return drawPageLine();
   drawPageLine();
   pageTimer = setTimeout(async () => {
     const lim = await limits().catch(() => LIMITS_FREE);
@@ -481,7 +471,8 @@ function findInPages() {
       state.ptHits.push({ id: 'p' + hashOf(p.k), kind: 'tab', url: p.u, title: p.ti || hostOf(p.u), ts: p.t, count: 1, session: null, fields: [[p.ti, p.u]], preview: null, page: true });
       if (state.ptHits.length >= 24) break;
     }
-    if (!state.ptCounted && (state.ptOpen.size || state.ptHits.length || state.ptGo)) { state.ptCounted = true; state.ptLeft = Math.max(0, (state.ptLeft ?? 1) - 1); bumpPageDay().catch(() => {}); useCount('page_searches'); }
+    // A Free search counts only when it finds something (4 Nov: a search that found nothing used up a try)
+    if (!state.ptCounted && (state.ptOpen.size || state.ptHits.length)) { state.ptCounted = true; state.ptLeft = Math.max(0, (state.ptLeft ?? 1) - 1); bumpPageDay().catch(() => {}); useCount('page_searches'); }
     state.ptNone = !found.length;
     state.ptFound = found.length;
     if (state.ptUnread == null) state.ptUnread = (await chrome.runtime.sendMessage({ type: MSG.PAGES_UNREAD }).catch(() => null) || {}).n || 0;
@@ -503,7 +494,7 @@ async function bumpPageDay() { const v = await getPageDay(); await chrome.storag
 // After: how many pages, and how many open tabs haven't been read yet ("Read them and search"). "Match case" sits in the
 // search box (off: case, accents and punctuation don't matter).
 function drawPageLine() {
-  const q = state.mode === 'trails' ? '' : state.query.trim(); // (the Trails view searches its own pages)
+  const q = state.query.trim();
   if (!el.ptBar) { el.ptBar = h('div', 'ptbar'); el.ptBar.hidden = true; $('metrics').after(el.ptBar); }
   const bar = el.ptBar;
   const mc = $('match-case');
@@ -681,7 +672,6 @@ function sectionsFor(open, noPins = false) {
 
 function derive() {
   const q = state.query.trim().toLowerCase();
-  if (state.mode === 'trails') return deriveTrails(q);
   if (state.scope !== 'all' && !state.windows.some((w) => w.id === state.scope)) state.scope = 'all';
 
   const now = Date.now();
@@ -703,12 +693,16 @@ function derive() {
     open.splice(0, open.length, ...open.filter((e) => !byText(e)), ...open.filter(byText));
   }
 
-  const all = sectionsFor(open);
+  // Alt still held from the shortcut (and nothing else done yet): one flat list in order of use, like Alt+Tab, so each Q
+  // moves one card on. Groups, sites and the sort come back once Tabatha stays open (stayOpen).
+  state.flat = false; // (1.3.10's flat most-recent grid while Alt was held; 1.3.11's Alt+Q shows the usual view, as up to 1.3.9)
+  if (state.flat) open.splice(0, open.length, ...state.mruOrder);
+  const all = state.flat ? [{ key: 'u', group: null, entries: open.map((e) => ((e.sec = 'u'), e)) }] : sectionsFor(open);
   // A collapsed section keeps its header and hides its cards, except while searching.
   for (const sec of all) sec.collapsed = !q && state.collapsed.has(sec.key) && !state.peek.has(sec.key);
   // One plain list (no headers) when there's nothing to group by.
   // Tab groups or no grouping with a single ungrouped section: one plain list, no header. Site and Last used keep their headers.
-  const headed = state.group === 'site' || state.group === 'recent';
+  const headed = !state.flat && (state.group === 'site' || state.group === 'recent');
   state.sections = all.length === 1 && !all[0].group && !headed ? [{ ...all[0], plain: true, collapsed: false }] : all;
   const shown = state.sections.flatMap((x) => (x.collapsed ? [] : x.entries));
 
@@ -736,173 +730,6 @@ function derive() {
   // Ticked tabs that closed, or that the filters now hide, stay ticked only if they still exist.
   const ids = new Set(state.tabs.map((x) => x.id));
   for (const id of state.picked) if (!ids.has(id)) state.picked.delete(id);
-}
-
-// The Trails view: a section per trail (lib/trailview.js), no closed section. Pro sees every page; Free each trail's first
-// and last page. A search finds pages anywhere in any trail.
-function deriveTrails(q) {
-  const full = state.proOn;
-  state.sections = trailSections(state.trails || [], { tabs: state.tabs, boot: state.boot, q, matches, norm: normalizeUrl, urlOf, previews: state.trailThumbs, tabPreviews: state.previews, full, here: CTX.srcTab, sort: state.trailSort, show: state.trailShow });
-  for (const sec of state.sections) { for (const e of sec.entries) e.sec = sec.key; sec.collapsed = !q && state.collapsed.has(sec.key) && !state.peek.has(sec.key); }
-  const shown = state.sections.flatMap((x) => (x.collapsed ? [] : x.entries));
-  state.entries = shown;
-  state.openCount = shown.length;
-  state.matchCount = shown.length;
-  state.matches = shown.filter((e) => e.kind === 'tab');
-}
-const TRAIL_SINCE = { today: () => new Date().setHours(0, 0, 0, 0), 7: () => Date.now() - 7 * 86400e3, 30: () => Date.now() - 30 * 86400e3 };
-// Only the latest load counts: an answer for a range the user has already left is dropped. True when this one landed.
-let trailLoad = 0;
-async function loadTrails() {
-  const my = ++trailLoad;
-  const range = !state.proOn && state.trailRange === '30' ? '7' : state.trailRange; // Free keeps 7 days
-  const got = await askWorker({ type: MSG.TRAILS, since: TRAIL_SINCE[range](), min: 1 }, 'trails', () => getTrails({ since: TRAIL_SINCE[range](), min: 1 }));
-  const urls = [...new Set(got.flatMap((tr) => tr.tabs.flatMap((tb) => tb.steps.map((x) => x.u))))].slice(0, 2000);
-  const thumbs = urls.length ? await getPreviews(urls).catch(() => ({})) : {};
-  if (my !== trailLoad) return false;
-  state.trailThumbs = thumbs;
-  state.trails = got;
-  return true;
-}
-async function setMode(mode) {
-  if (mode === state.mode) return;
-  state.mode = mode;
-  document.body.classList.toggle('trails', mode === 'trails');
-  for (const b of document.querySelectorAll('#mode button')) b.setAttribute('aria-checked', String(b.dataset.mode === mode));
-  $('trange').hidden = mode !== 'trails';
-  $('tsort').hidden = mode !== 'trails';
-  $('tshow').hidden = mode !== 'trails';
-  drawRange();
-  document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
-  state.picked.clear();
-  if (mode === 'trails') {
-    useCount('map');
-    state.trails = null;
-    refresh({ follow: false });
-    if (!(await loadTrails()) || state.done || state.mode !== 'trails') return;
-    refresh({ keepKey: 't' + CTX.srcTab }); // start on where you are (the first card when this tab has no trail)
-    el.search.focus({ preventScroll: true });
-    return;
-  }
-  refresh();
-  el.search.focus({ preventScroll: true });
-}
-function drawTrailSort() {
-  for (const b of document.querySelectorAll('#tsort button')) b.setAttribute('aria-checked', String(b.dataset.s === state.trailSort));
-  for (const b of document.querySelectorAll('#tshow button')) b.setAttribute('aria-checked', String(b.dataset.w === state.trailShow));
-}
-for (const b of document.querySelectorAll('#tshow button')) b.addEventListener('click', (e) => {
-  e.stopPropagation();
-  if (!pointerAllowed()) return;
-  state.trailShow = b.dataset.w;
-  updateView({ trailShow: state.trailShow }).catch(() => {});
-  drawTrailSort();
-  refresh({ keepKey: '-' });
-  toTop();
-});
-for (const b of document.querySelectorAll('#tsort button')) b.addEventListener('click', (e) => {
-  e.stopPropagation();
-  if (!pointerAllowed()) return;
-  state.trailSort = b.dataset.s;
-  updateView({ trailSort: state.trailSort }).catch(() => {});
-  drawTrailSort();
-  refresh({ keepKey: '-' });
-  toTop();
-});
-function drawRange() {
-  drawTrailSort();
-  for (const b of document.querySelectorAll('#trange button')) {
-    const locked = b.dataset.r === '30' && !state.proOn;
-    b.setAttribute('aria-checked', String(b.dataset.r === state.trailRange && !locked));
-    b.classList.toggle('locked', locked);
-    b.title = locked ? t('trRangePro') : '';
-  }
-}
-for (const b of document.querySelectorAll('#mode button')) b.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) setMode(b.dataset.mode); });
-for (const b of document.querySelectorAll('#trange button')) b.addEventListener('click', async (e) => {
-  e.stopPropagation();
-  if (!pointerAllowed()) return;
-  if (b.dataset.r === '30' && !state.proOn) return goPro('trails-range');
-  state.trailRange = b.dataset.r;
-  updateView({ trailRange: state.trailRange }).catch(() => {});
-  drawRange();
-  state.trails = null;
-  if (state.mode === 'trails') refresh({ follow: false });
-  if ((await loadTrails()) && !state.done && state.mode === 'trails') refresh();
-});
-// Pages leave their trails (× on a page, Del, "Remove from trails"): in the worker, then the view redraws.
-async function forgetTrailSteps(steps) {
-  if (!steps.length) return;
-  await chrome.runtime.sendMessage({ type: MSG.TRAILS_FORGET, steps }).catch(() => null);
-  const gone = new Set(steps.map((x) => x.tid + ':' + x.i));
-  for (const tr of state.trails || []) for (const tb of tr.tabs) tb.steps = tb.steps.filter((x) => !gone.has(tb.tid + ':' + x.i));
-  for (const tr of state.trails || []) tr.tabs = tr.tabs.filter((tb) => tb.steps.length);
-  state.trails = (state.trails || []).filter((tr) => tr.tabs.length);
-  toast(tn('trForgot', steps.length));
-  refresh({ keepKey: state.entries[state.sel] ? state.entries[state.sel].key : '-', follow: false });
-}
-// A trail's ⋯ (Pro): open its pages as tabs, make them a tab group, bookmark them, save them as a workspace, close its
-// tabs, copy them as a list, or remove it. Free: what these are, and Pro.
-function trailMenu(sec, anchor) {
-  if (!state.proOn) {
-    if (closeIfOpen(anchor)) return;
-    document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
-    const pop = h('div', 'pop trpro');
-    pop._anchor = anchor;
-    pop.append(h('b', '', t('trProTitle')), h('p', 'pfine', t('trProText')));
-    const line = h('div', 'pickpro'); line.append(proTag(), proLink(t('mapProLink'), () => goPro('trails'))); pop.append(line);
-    pop.addEventListener('click', (e) => e.stopPropagation());
-    el.app.append(pop);
-    const r = anchor.getBoundingClientRect();
-    pop.style.left = Math.max(12, Math.min(window.innerWidth - 302, r.left - 240)) + 'px';
-    pop.style.top = (r.bottom + 6) + 'px';
-    return;
-  }
-  const pages = pagesOf(sec, normalizeUrl);
-  const openTabs = openTabsOf(sec, { tabs: state.tabs, boot: state.boot, norm: normalizeUrl, urlOf });
-  const asTabs = pages.map((x) => ({ url: x.u, title: x.ti }));
-  menu(anchor, [
-    { label: t('trOpenTabs', pages.length), fn: () => openTrailPages(pages, false) },
-    { label: t('trMakeGroup'), fn: () => openTrailPages(pages, true, sec.title, openTabs) },
-    { label: t('smBookmark'), fn: () => bookmarkTabs(asTabs, sec.title.slice(0, 60)) },
-    ...(SPACES_ON ? [{ label: t('trWorkspace'), fn: () => trailWorkspace(sec, pages) }] : []),
-    { label: t('actCopy'), fn: () => copyLinks(asTabs, 'plain') },
-    null,
-    ...(openTabs.length ? [{ label: tn('trCloseTabs', openTabs.length), danger: true, sure: tn('trCloseTabs', openTabs.length), fn: async () => { await chrome.tabs.remove(openTabs.map((x) => x.id)).catch(() => {}); toast(tn('closedN', openTabs.length)); reload(); } }] : []),
-    { label: t('trForget'), danger: true, sure: t('trForgetSure'), fn: () => forgetTrailSteps(sec.steps.map((x) => ({ tid: x.tid, i: x.i }))) },
-  ]);
-}
-// Its pages as tabs in this window: the ones not open now are opened (in the background), in the order visited. As a tab
-// group: those, and the trail's open tabs (moved here), become one group named after the trail.
-async function openTrailPages(pages, group, title = '', openTabs = []) {
-  if (group && !state.groupsOn && !(await enableGroups())) return;
-  const have = new Set(state.tabs.map((x) => normalizeUrl(urlOf(x))));
-  asking = true;
-  await markOwnOpen().catch(() => {});
-  const made = [];
-  for (const p of pages) {
-    if (have.has(normalizeUrl(p.u))) continue;
-    try { made.push((await chrome.tabs.create({ url: p.u, windowId: CTX.srcWin, active: false })).id); } catch {}
-  }
-  if (group) {
-    const move = openTabs.filter((x) => x.windowId !== CTX.srcWin).map((x) => x.id);
-    if (move.length) await chrome.tabs.move(move, { windowId: CTX.srcWin, index: -1 }).catch(() => {});
-    const ids = [...openTabs.map((x) => x.id), ...made];
-    try { const gid = await chrome.tabs.group({ tabIds: ids, createProperties: { windowId: CTX.srcWin } }); await chrome.tabGroups.update(gid, { title: title.slice(0, 40), color: 'blue' }); } catch { toast(t('actFailed')); }
-  }
-  setTimeout(() => { asking = false; }, 400);
-  toast(group ? t('trGrouped', title.slice(0, 40)) : tn('trOpened', made.length));
-  reload();
-}
-// A workspace from a trail: its pages, not tied to a window (opening it brings them back in a new window).
-async function trailWorkspace(sec, pages) {
-  const max = (await limits().catch(() => LIMITS_FREE)).spaces || SPACES_FREE;
-  const rec = { wid: Date.now() % 1e9, b: 1, t: Date.now(), k: 1, tabs: pages.slice(0, 500).map((x) => ({ u: x.u, ti: (x.ti || '').slice(0, 200) })), active: pages.length - 1 };
-  const r = await addSpace(rec, sec.title.slice(0, 40), max).catch(() => null);
-  if (!r || r.full) return toast(t('wsFull', max), true);
-  toast(t('wsSaved', r.name));
-  useCount('spaces_saved');
-  reload();
 }
 
 // ------------------------------------------------------------------ render
@@ -1183,7 +1010,7 @@ async function renameWindow(w, anchor) {
     try {
       await setWinName(w.id, name.value);
       if (name.value.trim()) useCount('win_named');
-      if (state.proOn) await keepName({ b: state.boot, wid: w.id, tabs: state.tabs.filter((x) => x.windowId === w.id).map((x) => ({ u: urlOf(x) })) }, name.value);
+      if (state.proOn) await keepName({ b: state.boot, wid: w.id, tabs: state.tabs.filter((x) => x.windowId === w.id).sort((x, y) => x.index - y.index).map((x) => ({ u: urlOf(x) })) }, name.value);
       await reload();
     } catch (err) { toast(t('actFailed'), err); }
     el.search.focus({ preventScroll: true });
@@ -1349,32 +1176,14 @@ function renderCard(entry, index) {
     head.append(fav, h('span', 'title', title));
     if (ago && entry.kind === 'closed') head.append(h('span', 'tag', ago));
     if (c.kind !== 'window') head.append(starButton(entry));
-    if (c.trail && state.proOn) { // Trails: a page no tab shows now can leave its trail
-      const x = h('button', 'x');
-      x.type = 'button';
-      x.title = t('trRemovePage');
-      x.setAttribute('aria-label', t('trRemovePage'));
-      x.innerHTML = ICON.close;
-      x.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) forgetTrailSteps([{ tid: entry.step.tid, i: entry.step.i }]); });
-      head.append(x);
-    }
     card.title = t('reopenTip', title) + (c.kind !== 'window' ? '\n' + c.url : '');
     const th = entry.kind === 'star'
       ? thumbFor(entry, { label: t('starred'), sub: hostOf(entry.url), icon: ICON.star })
-      : thumbFor(entry, { label: entry.item && entry.item.page ? t('ptLabel') : entry.item && entry.item.hist ? t('histLabel') : entry.item && entry.item.trail ? t('trEarlier') : t('closedLabel'), sub: hostOf(entry.url), icon: ICON.history });
+      : thumbFor(entry, { label: entry.item && entry.item.page ? t('ptLabel') : entry.item && entry.item.hist ? t('histLabel') : t('closedLabel'), sub: hostOf(entry.url), icon: ICON.history });
     addSnip(th, entry.url);
     card.append(head, th);
   }
 
-  if (entry.you) card.append(h('span', 'trmark you', '● ' + t('trHere'))); // Trails: where you are now
-  // Trails: a page a tab shows now gets a lime frame, the one you are on an amber one (seen at a glance in a long trail)
-  if (entry.step && entry.kind === 'tab') card.classList.add(entry.you ? 'tryou' : 'tropen');
-  if (entry.hit) card.classList.add('trhit'); // Trails, searching: a page that matches (the rest of its trail stays, dimmed)
-  if (entry.mark) { // Trails: a tab opened from the trail, or a copy of one of its pages
-    const m = h('span', 'trmark ' + entry.mark, entry.mark === 'copy' ? '⧉ ' + t('mapCopy') : '↳ ' + t('trNewTab'));
-    card.classList.add('marked');
-    card.append(m);
-  }
   card.addEventListener('click', (e) => {
     e.stopPropagation();
     if (!pointerAllowed()) return;
@@ -1400,24 +1209,9 @@ function renderCard(entry, index) {
   return card;
 }
 
-// Free, Trails view: the pages between a trail's first and last, kept back: a blurred stack, how many, and Pro.
-function trailLock(sec) {
-  const box = h('div', 'trlock');
-  const stack = h('div', 'trstack');
-  stack.setAttribute('aria-hidden', 'true');
-  for (const x of sec.steps.slice(1, 4)) { const c = h('span', 'trfake'); const im = h('img'); im.src = favicon(x.u); im.alt = ''; c.append(im, h('i'), h('i')); stack.append(c); }
-  const txt = h('div', 'trlocktx');
-  txt.append(h('b', '', tn('trLocked', sec.locked)), h('span', 'pfine', t('trLockedBody')));
-  const line = h('div', 'pickpro'); line.append(proTag(), proLink(t('mapProLink'), () => goPro('trails')));
-  txt.append(line);
-  box.append(stack, txt);
-  box.addEventListener('click', (e) => e.stopPropagation());
-  return box;
-}
-
 // A section: a header you can click to collapse it (remembered between opens), then its cards.
 function renderSection(sec, startIndex) {
-  const box = h('div', 'gsec' + (sec.group ? ' grouped' : '') + (sec.trail ? ' trail' : '') + (sec.pin ? ' pinned' : '') + (sec.collapsed ? ' collapsed' : ''));
+  const box = h('div', 'gsec' + (sec.group ? ' grouped' : '') + (sec.pin ? ' pinned' : '') + (sec.collapsed ? ' collapsed' : ''));
   box.setAttribute('role', 'group');
   if (!sec.plain) {
     box.setAttribute('aria-label', sec.title);
@@ -1443,8 +1237,7 @@ function renderSection(sec, startIndex) {
       fav.alt = '';
       head.append(fav);
     }
-    head.append(h('span', 'gname', sec.title), h('span', 'n', String(sec.trail ? sec.pages : sec.entries.length)));
-    if (sec.trail) head.append(h('span', 'trmeta', [timeAgo(sec.t1 / 1000), sec.pages > 1 ? dur(Math.max(60, Math.round((sec.t1 - sec.t0) / 1000))) : '', sec.open ? tn('trOpenN', sec.open) : ''].filter(Boolean).join(' · ')));
+    head.append(h('span', 'gname', sec.title), h('span', 'n', String(sec.entries.length)));
     if (sec.collapsed) { // a peek at what's inside
       const peek = h('span', 'peek');
       for (const e of sec.entries.slice(0, 8)) { const i = h('img'); i.src = favicon(urlOf(e.tab)); i.alt = ''; peek.append(i); }
@@ -1453,8 +1246,7 @@ function renderSection(sec, startIndex) {
     head.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) toggleSection(sec.key); });
     const hrow = h('div', 'hrow');
     hrow.append(head);
-    if (sec.trail) hrow.append(panelBtn('more', 'more', t('trMenu'), (ev) => trailMenu(sec, ev.currentTarget)));
-    else if (sec.gid !== undefined && state.groupInfo.has(sec.gid)) hrow.append(panelBtn('more', 'more', t('groupMenu'), (ev) => liveGroupMenu(sec.gid, ev.currentTarget)));
+    if (sec.gid !== undefined && state.groupInfo.has(sec.gid)) hrow.append(panelBtn('more', 'more', t('groupMenu'), (ev) => liveGroupMenu(sec.gid, ev.currentTarget)));
     else if (sec.gid === undefined && sec.entries.length) hrow.append(panelBtn('more', 'more', t('sectionMenu'), (ev) => sectionMenu(sec, ev.currentTarget))); // site, last used, ungrouped
     box.append(hrow);
   }
@@ -1462,7 +1254,6 @@ function renderSection(sec, startIndex) {
     const grid = h('div', 'grid');
     grid.style.setProperty('--w', state.cardW + 'px');
     grid.append(...sec.entries.map((e, i) => renderCard(e, startIndex + i)));
-    if (sec.locked) grid.insertBefore(trailLock(sec), grid.children[1] || null); // Free: the pages between first and last
     box.append(grid);
   }
   return box;
@@ -1692,7 +1483,7 @@ async function goToTab(tab) {
   } catch {}
   finish('switch');
 }
-// Trails and page text live in the worker's IndexedDB. The switcher asks the worker for them: drawn over a page, its own
+// Page text lives in the worker's IndexedDB. The switcher asks the worker for it: drawn over a page, its own
 // storage may be partitioned by that page (an empty database). Read directly only if the worker can't answer.
 async function askWorker(msg, key, direct) {
   try { const r = await chrome.runtime.sendMessage(msg); if (r && r.ok) return key ? r[key] ?? [] : true; } catch {}
@@ -1791,11 +1582,7 @@ function render({ follow = true } = {}) {
     });
     el.closedH.append(hide);
   }
-  el.openEmpty.textContent = state.mode === 'trails' ? (state.trails === null ? t('mapLoading') : state.query.trim() ? t('noMatch') : t('trNone'))
-    : state.starOnly && !state.query ? t('noStarredOpen') : t('noMatch');
-  $('open-h').textContent = state.mode === 'trails' ? t('mapTitle') : t('openTabs');
-  if (state.mode === 'trails') $('open-h').append(h('span', 'trhint', t('trHint'))); // what the view is, at a glance
-  el.openGrid.classList.toggle('trsearch', state.mode === 'trails' && !!state.query.trim());
+  el.openEmpty.textContent = state.starOnly && !state.query ? t('noStarredOpen') : t('noMatch');
   el.openEmpty.hidden = state.matchCount > 0;
   el.closedSection.hidden = closed.length === 0 && !state.closedFolded;
   drawClosedCrumb();
@@ -2046,7 +1833,7 @@ function refresh({ keepKey, follow = true } = {}) {
   const prevKey = keepKey || (state.entries[state.sel] || {}).key;
   derive();
   const i = state.entries.findIndex((e) => e.key === prevKey);
-  state.sel = i >= 0 ? i : state.mode === 'trails' && state.query ? Math.max(0, state.entries.findIndex((e) => e.hit)) : 0; // (Trails: the first matching page)
+  state.sel = i >= 0 ? i : 0;
   render({ follow });
 }
 
@@ -2234,8 +2021,6 @@ async function choose(i) {
   const entry = state.entries[i];
   if (state.done || !entry) return;
   await useCount(entry.kind === 'tab' ? 'switches' : 'reopens'); // (written before Tabatha closes; nothing to wait for when off)
-  // The tour's double-tap task, on a page Tabatha can't draw on: opening an ordinary page takes the lesson there.
-  if (onbTour && onbTour.step === 'tap' && onbTour.lesson !== false && entry.kind === 'tab' && entry.tab.id !== CTX.srcTab && lessonable(entry.tab) && lessonPlan() && !lessonPlan().here) return lessonGo(entry.tab.id);
   try {
     if (entry.kind === 'star') { // a starred page that isn't open: open it
       if (CTX.mode === 'window') await chrome.windows.update(CTX.srcWin, { focused: true }).catch(() => {});
@@ -2251,17 +2036,6 @@ async function choose(i) {
         await chrome.windows.update(tab.windowId, { focused: true });
       }
       return finish('switch');
-    }
-    // Trails: a page its tab moved on from. That tab, if still open, goes back to it (the trail stays as it is and the
-    // tab is there now, like the back button); with the tab closed, a new tab opens it and joins the same trail.
-    if (entry.item && entry.item.trail && entry.step) {
-      const tab = entry.step.tab != null ? state.tabs.find((x) => x.id === entry.step.tab) : null; // (the trail tab's open tab, also after a restart)
-      await chrome.runtime.sendMessage({ type: MSG.TRAIL_JUMP, tid: entry.step.tid, i: entry.step.i, url: entry.item.url, ...(tab ? { tabId: tab.id } : {}) }).catch(() => null);
-      if (tab) {
-        await chrome.tabs.update(tab.id, { url: entry.item.url, active: true });
-        if (CTX.mode === 'window' || tab.windowId !== CTX.srcWin) await chrome.windows.update(tab.windowId, { focused: true });
-        return finish('switch');
-      }
     }
     // Recently closed: restore into the window the user came from.
     if (CTX.mode === 'window') await chrome.windows.update(CTX.srcWin, { focused: true }).catch(() => {});
@@ -2513,10 +2287,11 @@ async function copyLinks(tabs, fmt) {
   toast((await copyText(text)) ? tn('copiedN', tabs.length) : t('copyFailed'));
 }
 
+// The worker moves them (MSG.MOVE_WINDOW): the new window takes focus and this page closes on that, so moving them
+// from here stopped after the first tab (5 Nov).
 async function moveToWindow(tabs) {
-  const [first, ...rest] = tabs;
-  const w = await chrome.windows.create({ tabId: first.id, focused: true });
-  if (rest.length) await chrome.tabs.move(rest.map((x) => x.id), { windowId: w.id, index: -1 });
+  if (!tabs.length) return;
+  await chrome.runtime.sendMessage({ type: MSG.MOVE_WINDOW, tabIds: tabs.map((x) => x.id) });
   state.picked.clear();
   finish('switch');
 }
@@ -3243,7 +3018,9 @@ function closeDialog() {
   el.search.focus({ preventScroll: true });
   if (onbTour && !state.done) onbShow(); // a dialog opened during the first-run tour (Settings, say): its card comes back
 }
-function whenTapMode(fn) {
+// `hold`: a card that must be seen (the tour, what's new): letting go of Alt then keeps Tabatha open instead of switching.
+function whenTapMode(fn, { hold = false } = {}) {
+  if (hold) stayOpen();
   const t0 = performance.now();
   const tick = () => {
     if (state.done || state.modal || el.search.value) return; // closed, or already busy: don't interrupt
@@ -3281,27 +3058,28 @@ const keyRows = (...rows) => { const d = h('div', 'keys'); rows.forEach(([keys, 
 const WALK = [
   { id: 'press', since: '1.3.0', title: () => t('tour1Title', IS_MAC ? 'Option+Q' : 'Alt+Q'), hl: '.card[aria-selected="true"]', say: () => t('tour1Say'), body: () => [para(t('tour1Body'))] },
   // Played: the step waits for the user to do it (keycaps push in), then moves on by itself.
-  { id: 'tap', since: '1.3.7', play: true, title: () => t('walkTapTitle'), body: () => [para(t('walkTapBody', altName())), tapKeys()] },
+  { id: 'tap', since: '1.3.7', changed: '1.3.11', play: true, title: () => t('walkTapTitle'), body: () => [para(t('walkTapBody', altName())), tapKeys()] },
   { id: 'move', since: '1.3.0', title: () => t('tour2Title'), hl: '.card[aria-selected="true"]', body: () => [keyRows([[K('←'), K('→'), K('↑'), K('↓')], t('keyPick')], [[K('Enter')], t('keyOpen')], [[K('Del', '⌘⌫')], t('keyClose')], [[K('Esc')], t('keyLeave')])] },
   { id: 'search', since: '1.3.0', title: () => t('tour3Title'), hl: '.search', body: () => [para(t('tour3Body')), keyRows([[K('Ctrl+F', '⌘F')], t('keySearch')])] },
   { id: 'websearch', since: '1.3.7', title: () => t('walkWebTitle'), hl: '.search', body: () => [para(t('walkWebBody'))] },
   // 1.3.9: search inside pages is off until turned on, so the walkthrough offers the switch itself (shown only while off).
   { id: 'pages', since: '1.3.9', title: () => t('walkPagesTitle'), hl: '.search', when: () => !state.ptOn, body: () => [para(t('walkPagesBody')), pagesSwitch()] },
   { id: 'view', since: '1.3.5', title: () => t('walkViewTitle'), hl: '#group-by', body: () => [para(t('walkViewBody'))] },
-  { id: 'filters', since: '1.3.7', title: () => t('walkFiltTitle'), hl: '#filters-btn', body: () => [para(t('walkFiltBody'))] },
-  { id: 'windows', since: '1.3.3', changed: '1.3.5', title: () => t('tourWinTitle'), hl: '#wins', when: () => state.windows.length > 1, body: () => [para(t('tourWinBody'))] },
+  { id: 'filters', since: '1.3.7', title: () => t('walkFiltTitle'), hl: '#filters-btn', body: () => [para(t('walkFiltBody')), ...(state.proOn ? [para(t('walkDatesBody'))] : [])] },
+  { id: 'windows', since: '1.3.3', changed: '1.3.5', title: () => t('tourWinTitle'), hl: '#wins', when: () => state.windows.length > 1, body: () => [para(t('tourWinBody')), ...(state.proOn ? [para(t('walkWinNamesBody'))] : [])] },
   { id: 'restore', since: '1.3.7', title: () => t('walkRestoreTitle'), hl: () => (document.querySelector('#wins .cwin') ? '#wins .cwin' : '#settings-btn'), body: () => [para(t('walkRestoreBody'))] },
   { id: 'many', since: '1.3.3', changed: '1.3.4', moved: true, title: () => t('tourManyTitle'), hl: '.card[aria-selected="true"] .head', body: () => [para(t('tourManyBody'))] },
   { id: 'panel', since: '1.3.3', changed: '1.3.5', title: () => t('tourPanelTitle'), hl: () => (state.panel ? '#panel' : '#panel-btn'), say: () => t('tour4Say'), body: () => [
     para(t('tourPanelBody')), ...(state.groupsOn ? [para(t('tour4On'))] : [])] },
   // 1.3.9: shown open (from uninstall answers: people didn't find the switches for the restore offer and the notes).
-  { id: 'settings', since: '1.3.3', changed: '1.3.9', title: () => t('tourSetTitle'), hl: '#settings-btn', open: () => openSettings($('settings-btn'), { redraw: true }), shows: '.pop.settings', body: () => [para(t('tourSetBody'))] },
+  { id: 'settings', since: '1.3.3', changed: '1.3.9', title: () => t('tourSetTitle'), hl: '#settings-btn', open: () => openSettings($('settings-btn'), { redraw: true }), shows: '.pop.settings', body: () => [para(t('tourSetBody')), para(t('walkSitesBody'))] },
   { id: 'tell', since: '1.3.2', title: () => t('tour5Title'), hl: '#feedback-btn', say: () => t('tour5Say'), body: () => [para(t('tour5Body'))] },
 ];
 // What was fixed in each version, for "Also fixed since you last looked": [string, the version the bug first shipped in].
 // A fix is listed only to someone who had a version with the bug (from >= that version) and not yet the fix. Bugs that
 // never reached a released version are never listed. Delete a line when it stops being true.
 const FIXES = {
+  '1.3.10': [['fix1310Battery', '1.3.7'], ['fix1310Quiet', '1.3.7'], ['fix1310Slow', '1.3.9'], ['fix1310MoveWin', '1.3.3'], ['fix1310PageTry', '1.3.9']],
   '1.3.9': [['fix139WebSearch', '1.3.7']],
   '1.3.8': [['fix138ProStep', '1.3.7']],
   '1.3.6': [['fix136ColdBoot', '1.3.3'], ['fix136ListText', '1.3.5'], ['fix136ProButton', '1.3.5']],
@@ -3334,8 +3112,6 @@ function walkSteps(from) {
 }
 let TOUR = [];
 let tourAt = 0;
-// Steps a tour that has just run already taught (an update tour started before 2 Nov can still be finishing).
-const TAUGHT = ['press', 'tap', 'move', 'search', 'pages'];
 // 2 Nov: one walkthrough. From 1.3.8 an update from before 1.3.7 first played the tour's tasks (type to find,
 // the double tap) and then the walkthrough: people met two in a row. Now it is the walkthrough alone, and its own steps
 // cover typing and the double tap (played in place).
@@ -3431,15 +3207,18 @@ function endTour({ pro = false } = {}) {
   if (pro) maybeProStep();
 }
 
-// ---- The Pro step (1.3.7 part L): once in a user's life, Free only, at the end of the first-run tour or of an update
-// walkthrough gone through to its end (Done). What Pro adds, the early-bird price, and a promise that what is free stays free.
+// ---- The Pro step (1.3.7 part L): Free only, at the end of the first-run tour or of an update walkthrough gone through
+// to its end (Done). First once in a user's life; from 1.3.11 also once in every new version (Yuvaraj, 1 Dec 2026): at the
+// end of that version's walkthrough, or, if it was skipped or had nothing to show, on the next ordinary open (firstRun). What Pro adds, the early-bird price, and a promise that what is free stays free.
 // "Not right now" (or Esc) closes it, points at the Pro button, and keeps Pro quiet for 14 days. Every Get Pro opens the site.
-const PRO_OFFERS = [['memory', 'psMemT', 'psMemS'], ['windows', 'psWinT', 'psWinS'], ['bin', 'psBinT', 'psBinS'], ['spaces', 'psSpaceT', 'psSpaceS']];
+// Only what Pro does today (1.3.11: the Bin and project spaces aren't built, so they're off this list).
+const PRO_OFFERS = [['memory', 'psMemT', 'psMemS'], ['windows', 'psWinT', 'psWinS'], ['search', 'psPagesT', 'psPagesS']];
 // True when the step is on screen (the first-run tour then leaves Tabatha open behind it: the pointer needs the Pro button).
 async function maybeProStep() {
   const p = await getPromo().catch(() => null);
-  if (state.done || state.proOn || !p || !stepDue(p) || state.modal) return false;
-  updatePromo((x) => withStepShown(x)).catch(() => {}); // shown: never again, whatever the answer
+  if (state.done || state.proOn || !SHOW_PRO || !p || !stepDue(p, VERSION) || state.modal) return false;
+  const again = p.stepShown; // seen in an earlier version: this is the update's ask
+  updatePromo((x) => withStepShown(x, VERSION)).catch(() => {}); // shown: not again in this version, whatever the answer
   const yb = h('span', 'psyb');
   yb.append(peekSprite(false, 3));
   const grid = h('div', 'offers');
@@ -3449,7 +3228,7 @@ async function maybeProStep() {
     const tx = h('div'); tx.append(h('b', '', t(tt)), h('span', '', t(ss)));
     o.append(io, tx); grid.append(o);
   });
-  const more = h('button', 'offer more'); more.type = 'button'; more.style.setProperty('--i', 4);
+  const more = h('button', 'offer more'); more.type = 'button'; more.style.setProperty('--i', PRO_OFFERS.length);
   more.append(h('b', '', t('psMoreT')), h('span', '', t('psMoreS')));
   more.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) goPro('pro-step'); });
   grid.append(more);
@@ -3461,7 +3240,7 @@ async function maybeProStep() {
   x.type = 'button';
   x.setAttribute('aria-label', t('psClose'));
   x.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) proLater(); });
-  showDialog('prostep', [x, yb, h('p', 'kicker', t('psKicker')), title, h('p', 'lead', t('psLead')), grid, price, freeNote(later)]);
+  showDialog('prostep', [x, yb, h('p', 'kicker', again ? t('psKickerUpd', VERSION) : t('psKicker')), title, h('p', 'lead', t('psLead')), grid, price, freeNote(later)]);
   el.modal.classList.add('tour');
   el.dialog.classList.add('manual', 'prostep');
   return true;
@@ -3499,40 +3278,27 @@ const altName = () => (IS_MAC ? 'Option' : 'Alt');
 const TASK_DOTS = ['arrows', 'type', 'pages', 'window', 'capture', 'tap']; // the progress bar: the round trip is all "tap"
 const keycaps = (labels) => { const d = h('div', 'onbkeys'); for (const k of labels) d.append(h('kbd', 'big', k)); return d; };
 
-// Alt + Q Q as pixel keycaps that push in as they're pressed (tapPress / tapAlt).
+// Alt + Shift + Q as pixel keycaps that push in when pressed (tapPress). (Up to 1.3.10 the step taught Alt+Q.)
 function tapKeys() {
-  const keys = { alt: h('kbd', 'big', altName()), q1: h('kbd', 'big', 'Q'), q2: h('kbd', 'big', 'Q') };
+  const keys = { alt: h('kbd', 'big', altName()), shift: h('kbd', 'big', 'Shift'), q1: h('kbd', 'big', 'Q') };
   const box = h('div', 'onbkeys');
-  box.append(keys.alt, h('span', 'plus', '+'), keys.q1, keys.q2);
+  box.append(keys.alt, h('span', 'plus', '+'), keys.shift, h('span', 'plus', '+'), keys.q1);
   tapCard = { keys, say: null, t0: 0, done: false, onDone: () => {} };
   return box;
 }
-// Alt+Q while a played double tap is on screen, from Chrome's shortcut (the background's "cycle") or from the key itself.
-// Two presses within DOUBLE_TAP_MS, the same speed the real double tap needs, do it. True: the press was used here.
+// Alt+Shift+Q while a played step is on screen, from Chrome's shortcut (the background's "cycle") or from the key itself: done.
+// True: the press was used here.
 function tapPress() {
   const c = tapCard;
   if (!c || !c.keys.q1.isConnected) { tapCard = null; return false; }
   if (c.done) return true;
-  const now = performance.now();
-  if (c.t0 && now - c.t0 < LIMITS.DOUBLE_TAP_MS) {
-    c.done = true;
-    c.keys.q2.classList.add('down');
-    el.dialog.classList.add('tapwin'); // (not 'win': that is the window list's row class)
-    c.onDone();
-    return true;
-  }
-  c.t0 = now;
+  c.done = true;
   c.keys.q1.classList.add('down');
-  if (c.say) c.say.textContent = t('onbTapAgain');
-  setTimeout(() => {
-    if (tapCard !== c || c.done || c.t0 !== now) return;
-    c.t0 = 0;
-    c.keys.q1.classList.remove('down');
-    if (c.say) c.say.textContent = t('onbTapFaster', altName());
-  }, LIMITS.DOUBLE_TAP_MS);
+  el.dialog.classList.add('tapwin'); // (not 'win': that is the window list's row class)
+  c.onDone();
   return true;
 }
-const tapAlt = (down) => { if (tapCard && tapCard.keys.alt.isConnected) tapCard.keys.alt.classList.toggle('down', down); };
+const tapAlt = (key, down) => { const k = tapCard && (key === 'Shift' ? tapCard.keys.shift : tapCard.keys.alt); if (k && k.isConnected) k.classList.toggle('down', down); };
 
 // Up to three words to suggest for the search task: from the user's own tab titles (5+ letters, any alphabet), one per tab,
 // not from the tab Tabatha is open over. Only suggestions: any search that finds a tab does the task.
@@ -3545,8 +3311,6 @@ function pickWords(n = 3) {
   }
   return out;
 }
-// A tab the page lesson can run on: an ordinary web page (Chrome lets no extension draw on its own pages or the Web Store).
-const lessonable = (x) => !!x && !x.discarded && (/^file:/.test(x.url || '') || isCapturableUrl(x.url || ''));
 
 function startTour(step = 'arrows', { replay = false, update = false } = {}) {
   if (state.done) return;
@@ -3628,17 +3392,6 @@ function onbShow() {
     row = h('div', 'row');
     capChoices(plan).forEach(([label, tabs], i) => row.append(button(label, i ? '' : 'primary', () => onbCapture(tabs))));
     row.append(h('span', 'grow'), button(t('later'), 'quiet', () => { if (!T.replay) updateOnboard({ cap: VERSION }).catch(() => {}); onbNext(); }));
-  } else if (s === 'tap' && T.lesson !== false && lessonPlan()) { // taught on a page (lessonGo); played in here only when no tab can show it
-    const plan = lessonPlan();
-    title = t('onbTapTitle');
-    if (plan.here) body = t('onbTapPage');
-    else {
-      body = plan.welcome ? t('onbTapChrome', plan.tab.title || '') : t('onbTapChromeAny');
-      const e = state.entries.find((x) => x.kind === 'tab' && x.tab.id === plan.tab.id);
-      if (e) { selectKey(e.key); target = document.getElementById('opt-' + e.key); }
-    }
-    row = h('div', 'row');
-    row.append(h('span', 'grow'), button(t(plan.here ? 'onbTapGo' : 'onbTapTakeMe'), 'primary', () => lessonGo(plan.tab.id)));
   } else if (s === 'tap' || s === 'tapback') {
     title = t(s === 'tap' ? 'onbTapTitle' : 'onbBackTitle'); body = t(s === 'tap' ? 'onbTapBody' : 'onbBackBody', altName()); keys = tapKeys();
   } else { // end
@@ -3680,27 +3433,7 @@ async function onbCapture(tabs) {
   if (!T.replay) await updateOnboard({ cap: VERSION, step: 'tap' }).catch(() => {});
   runCapture(tabs.map((x) => x.id), { tour: { step: 'tap', replay: T.replay } });
 }
-// The double-tap task, taught on a page (1.3.7 round 3): on the page Tabatha was opened over when it is an ordinary web page,
-// else on the welcome page (if open) or another ordinary page the user goes to. null: no tab can show it (it is played in here).
-function lessonPlan() {
-  if (state.tabs.length < 2) return null; // no other tab to jump to: played in here
-  const here = state.tabs.find((x) => x.id === CTX.srcTab);
-  if (lessonable(here)) return { tab: here, here: true };
-  const welcome = state.tabs.find((x) => /^https:\/\/viewtabatha\.com\/welcome/.test(x.url || '') && lessonable(x));
-  const any = welcome || state.tabs.find((x) => x.id !== CTX.srcTab && lessonable(x));
-  return any ? { tab: any, here: false, welcome: !!welcome } : null;
-}
-async function lessonGo(tabId) {
-  const T = onbTour;
-  if (!T || state.done) return;
-  asking = true; // the page takes the focus: not the user leaving
-  const r = await chrome.runtime.sendMessage({ type: MSG.TOUR_LESSON, tabId, replay: T.replay }).catch(() => null);
-  asking = false;
-  if (r && r.ok) return finish(tabId === CTX.srcTab ? 'cancel' : 'switch'); // the card on the page leads from here
-  T.lesson = false; // that page refused: play it in here instead
-  onbShow();
-}
-// The double tap was done: really jump to the previous tab; the background opens Tabatha there at `next`. With no other
+// The jump was done: really jump to the previous tab; the background opens Tabatha there at `next`. With no other
 // tab to go to, the tour carries on here.
 async function onbFlip(next) {
   const T = onbTour;
@@ -3730,13 +3463,7 @@ function tourOver({ skipped = false } = {}) {
   closeDialog();
   el.pro.hidden = !SHOW_PRO;
   if (T.replay) return;
-  // After an update, the walkthrough of what's new comes next (it ends with the Pro step). The double tap's round trip
-  // reopened Tabatha on another tab, so the pending update is read back from storage, not from T.
-  getWnFrom().catch(() => '').then((from) => {
-    if (state.done) return;
-    if (from && cmpVersion(from, VERSION) < 0) return startWalk(from, { skip: TAUGHT });
-    proAfterTour(skipped);
-  });
+  if (!state.done) proAfterTour(skipped); // (1.3.11: updates no longer get a walkthrough after it)
 }
 function proAfterTour(skipped) {
   // Done or Skip: a Free user meets the Pro step (once) and Tabatha stays open behind it. With none to show, Done closes Tabatha and Skip leaves it open.
@@ -3744,7 +3471,7 @@ function proAfterTour(skipped) {
 }
 // What the user does in the switcher that a task waits for.
 function onbWatchKey(e) {
-  if (e.key === 'Alt') tapAlt(e.type === 'keydown');
+  if (e.key === 'Alt' || e.key === 'Shift') tapAlt(e.key, e.type === 'keydown');
   const T = onbTour;
   if (e.type !== 'keydown' || !T || T.step !== 'arrows' || state.modal || e.altKey || e.ctrlKey || e.metaKey) return;
   if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
@@ -3934,7 +3661,7 @@ async function requestHostAccess() {
 }
 // Tabs the current view shows (window, star filter, search) that have no preview yet.
 function missingPreviews() {
-  return state.sections.flatMap((x) => x.entries).filter((e) => e.kind === 'tab').map((e) => e.tab) // (Trails: pages a tab moved on from have no tab)
+  return state.sections.flatMap((x) => x.entries).filter((e) => e.kind === 'tab').map((e) => e.tab)
     .filter((x) => !x.active && canCapture(x) && !state.previews[x.id]);
 }
 function updateSweepButton() {
@@ -3998,10 +3725,10 @@ function renderProButton() {
   b.classList.toggle('is-pro', isP);
   const full = b.querySelector('.full');
   full.replaceChildren(isP ? t('proName') : t('getPro'));
-  if (!isP) { const pr = h('span', 'btnprice'); pr.append(h('b', '', '$12'), h('s', '', '$19')); full.append(pr); }
+  if (!isP) { const pr = h('span', 'btnprice'); pr.append(h('b', '', priceNow())); if (isEarlyBird()) pr.append(h('s', '', PRICE_FULL)); full.append(pr); }
   const tip = isP ? t('proTitlePro', state.email || '') : t('proTitleFree');
   b.title = tip;
-  b.setAttribute('aria-label', isP ? t('proTitlePro', state.email || '') : t('getPro') + ' $12');
+  b.setAttribute('aria-label', isP ? t('proTitlePro', state.email || '') : t('getPro') + ' ' + priceNow());
   const svg = b.querySelector('svg g');
   if (svg) svg.setAttribute('fill', isP ? '#D2FF3C' : '#1B2A4A');
 }
@@ -4025,7 +3752,8 @@ function showPeek() {
 async function saleStrip() {
   if (state.proOn || !SHOW_PRO || Date.now() >= EARLY_BIRD_UNTIL) return;
   const p = await getPromo().catch(() => null);
-  if (!p || isQuiet(p) || state.done) return;
+  if (!p || isQuiet(p) || state.done || !el.sale.hidden) return; // (the news line is using the strip)
+  el.sale.dataset.kind = 'sale';
   el.saleText.textContent = t('saleText');
   el.saleGo.textContent = t('saleGo');
   el.saleX.setAttribute('aria-label', t('saleClose'));
@@ -4038,6 +3766,39 @@ function saleHide() {
   el.sale.hidden = true;
   updatePromo((x) => withQuiet(x)).catch(() => {});
   setTop();
+}
+// ---- What's new after an update (1.3.11, replaces the walkthrough). One line per version that changed something people
+// need to know, shown in the strip under the toolbar on every open until × or "How it works" (which opens the help page).
+// An update with no line for it shows nothing. Keys: the version; values: the line's string key.
+const NEWS = { '1.3.11': 'news1311' };
+const newsFor = (from) => Object.keys(NEWS).filter((v) => cmpVersion(v, from) > 0 && cmpVersion(v, VERSION) <= 0).sort(cmpVersion).map((v) => NEWS[v]);
+function newsStrip(from) {
+  const keys = newsFor(from);
+  if (!keys.length || state.done) return;
+  el.sale.dataset.kind = 'news';
+  el.saleText.textContent = keys.map((k) => t(k, altName())).join(' ');
+  el.saleGo.textContent = t('newsGo');
+  el.saleX.setAttribute('aria-label', t('newsClose'));
+  el.saleX.title = t('newsClose');
+  el.sale.hidden = false;
+  setTop();
+}
+function newsHide() {
+  el.sale.hidden = true;
+  clearWnFrom().catch(() => {});
+  setTop();
+}
+// The help page (welcome.html): the tab already showing it, else a new one. `from` is only for reading the code.
+async function openHelp(from) {
+  if (from === 'news' || el.sale.dataset.kind === 'news') clearWnFrom().catch(() => {}); // read: the news line has done its job
+  const base = chrome.runtime.getURL(WELCOME_PAGE);
+  const open = await chrome.tabs.query({}).then((ts) => ts.find((x) => (x.url || '').startsWith(base))).catch(() => null);
+  if (!open) return openUrl(base);
+  try {
+    await chrome.tabs.update(open.id, { active: true });
+    await chrome.windows.update(open.windowId, { focused: true });
+  } catch {}
+  finish('switch');
 }
 async function weeklyPeek() {
   if (state.proOn) return;
@@ -4139,10 +3900,12 @@ async function openSettings(anchor, { redraw = false } = {}) {
   if (!redraw && closeIfOpen(anchor)) return; // the gear again closes Settings
   if (!redraw) useCount('settings');
   document.querySelectorAll('.pop, .menu').forEach((x) => x.remove());
-  const [prefs, plan, keys] = await Promise.all([
-    getPrefs().catch(() => ({ lang: 'auto', startup: false, restoreOffer: true, showClosed: true, dupeNote: true, nudge: true, flipTip: true, pageText: false, pageSkip: [], trails: true })),
+  const [prefs, plan, keys, searchKeys, backKeys] = await Promise.all([
+    getPrefs().catch(() => ({ lang: 'auto', startup: false, restoreOffer: false, showClosed: true, dupeNote: false, nudge: false, pageText: false, pageSkip: [] })),
     planInfo().catch(() => ({ pro: false, email: '' })),
     chrome.commands.getAll().then((cs) => (cs.find((c) => c.name === 'open-switcher') || {}).shortcut || '').catch(() => ''),
+    chrome.commands.getAll().then((cs) => (cs.find((c) => c.name === 'open-search') || {}).shortcut || '').catch(() => ''),
+    chrome.commands.getAll().then((cs) => (cs.find((c) => c.name === 'open-switcher-reverse') || {}).shortcut || '').catch(() => ''),
   ]);
   const pop = h('div', 'pop settings');
   pop.setAttribute('role', 'dialog');
@@ -4207,7 +3970,6 @@ async function openSettings(anchor, { redraw = false } = {}) {
   // The notes Tabatha draws on pages (1.3.8): each has "Don't show again" there, and comes back from here.
   const dupeRow = check('set-dupe', t('setDupe'), prefs.dupeNote, 'dupeNote');
   const nudgeRow = check('set-nudge', t('setNudge'), prefs.nudge, 'nudge');
-  const flipRow = check('set-flip', t('setFlip'), prefs.flipTip, 'flipTip');
   // 1.3.9: usage reports (opt-in). Not a pref: lib/usage.js keeps the answer with the counts.
   const useRow = h('label', 'check', t('setUsage'));
   const useBox = h('input'); useBox.type = 'checkbox'; useBox.id = 'set-usage';
@@ -4222,6 +3984,16 @@ async function openSettings(anchor, { redraw = false } = {}) {
   sc.id = 'set-keys';
   sc.append(h('span', '', t('setKeys')), h('kbd', '', keys || t('setKeysNone')), h('span', 'chev', '›'));
   sc.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) openUrl('chrome://extensions/shortcuts'); });
+  // 1.3.11: Alt+S opens Tabatha to search (its own Chrome shortcut; shown so people find it)
+  const sc2 = h('button', 'setrow');
+  sc2.type = 'button';
+  sc2.append(h('span', '', t('cmdSearch')), h('kbd', '', searchKeys || t('setKeysNone')), h('span', 'chev', '›'));
+  sc2.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) openUrl('chrome://extensions/shortcuts'); });
+  // 1.3.11: Alt+Shift+Q, straight back to the last tab
+  const sc3 = h('button', 'setrow');
+  sc3.type = 'button';
+  sc3.append(h('span', '', t('cmdReverse')), h('kbd', '', backKeys || t('setKeysNone')), h('span', 'chev', '›'));
+  sc3.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) openUrl('chrome://extensions/shortcuts'); });
   // 1.3.9: no shortcut is easy to miss (Alt+Q still works on websites through hotkey.js): say what it costs.
   const scNote = keys ? [] : [h('p', 'pfine warnline', t('setKeysWarn', IS_MAC ? 'Option+Q' : 'Alt+Q'))];
   // Two columns: the switches, grouped; the shortcut, language and Pro on the right.
@@ -4229,8 +4001,8 @@ async function openSettings(anchor, { redraw = false } = {}) {
   const left = h('div', 'scol');
   left.append(sub('setGStart'), info(check('set-startup', t('setStartup'), prefs.startup, 'startup'), t('setStartupNote')),
     check('set-restore', t('setRestore'), prefs.restoreOffer, 'restoreOffer'), closedRow,
-    sub('setGSearch'), ptRow, forget, info(check('set-trails', t('setTrails'), prefs.trails !== false, 'trails'), t(state.proOn ? 'setTrailsNotePro' : 'setTrailsNote')), ...(!!pro && plan.pro ? historyRow() : []),
-    sub('setGNotes'), dupeRow, nudgeRow, flipRow,
+    sub('setGSearch'), ptRow, forget, ...(!!pro && plan.pro ? historyRow() : []),
+    sub('setGNotes'), dupeRow, nudgeRow,
     sub('setGHelp'), useRow);
   const right = h('div', 'scol');
   // 1.3.9: Settings → Sites: no previews, or no page text, for the sites the user lists.
@@ -4240,7 +4012,7 @@ async function openSettings(anchor, { redraw = false } = {}) {
   const nSites = new Set([...prefs.noPreview, ...prefs.pageSkip].map(siteHost)).size;
   sitesBtn.append(h('span', '', t('setSites')), h('kbd', '', nSites ? String(nSites) : t('setSitesNone')), h('span', 'chev', '›'));
   sitesBtn.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) sitesView(pop, anchor); });
-  right.append(h('label', 'ssub', t('setLang')), lang, sc, ...scNote, sitesBtn, settingsProCard(!!pro && plan.pro, plan.email));
+  right.append(h('label', 'ssub', t('setLang')), lang, sc, sc3, sc2, ...scNote, sitesBtn, settingsProCard(!!pro && plan.pro, plan.email));
   const cols = h('div', 'scols');
   cols.append(left, right);
   pop.append(h('h4', '', t('settings')), cols);
@@ -4459,12 +4231,25 @@ async function firstRun() {
   if (CTX.via === 'restore') useCount('restore_card');
   el.pro.hidden = !SHOW_PRO || !onb.tour; // the waitlist button appears once the tour has been seen
   // A new install: the tour, from the task it was on (capturing previews is one of its tasks).
-  if (!onb.tour) return whenTapMode(() => startTour(onb.step || 'arrows'));
-  // An update: what changed since the version it came from, once (the capture card first if most previews are missing).
+  // An Alt+S open keeps the cursor in search: no tour and no card on top of it (the tour waits for the next open).
+  if (!onb.tour && CTX.via !== 'search') return whenTapMode(() => startTour(onb.step || 'arrows'), { hold: true });
+  // An update (1.3.11): no walkthrough any more. What's new is one line under the toolbar (newsStrip) until it is hidden or
+  // Help is opened; the rest lives on the help page. Nothing waits for Alt here, so a quick Alt+Q still just switches.
   const from = await getWnFrom().catch(() => '');
-  if (from && cmpVersion(from, VERSION) >= 0) clearWnFrom().catch(() => {}); // nothing newer to show (a downgrade, or a reload)
-  else if (from) { // that's enough for this open: no peek, no question
-    return whenTapMode(() => { if (onb.cap === VERSION || !mostlyBare() || !offerCapture({ first: true, walk: from })) startUpdate(from); });
+  const updated = !!from && cmpVersion(from, VERSION) < 0;
+  if (from && (!updated || !newsFor(from).length)) clearWnFrom().catch(() => {}); // nothing to say
+  else if (from) newsStrip(from);
+  if (CTX.via === 'search') return;
+  // Right after an update, most previews missing (1.3.5's capture card, kept: "previews missing or blank" was an uninstall
+  // reason): offered once for this version. It is this open's one card.
+  if (updated && onb.cap !== VERSION && mostlyBare()) return whenTapMode(() => { if (mostlyBare()) offerCapture({ first: true }); }, { hold: true });
+  // The Pro step on an ordinary open: the per-update ask (once in each new version), or, right after an update, the
+  // first-ever step for someone who never met it (it used to follow the update walkthrough). Waits for Alt to be let go,
+  // so a quick Alt+Q still just switches. That's this open's one card.
+  if (!state.proOn && SHOW_PRO) {
+    const p = await getPromo().catch(() => null);
+    if (p && (updateAskDue(p, VERSION) || (updated && stepDue(p, VERSION)))) return whenTapMode(() => { maybeProStep(); });
+    // (The occasional Pro card is shown on the page after a switch now, by the worker: afterSwitch in background.js.)
   }
   weeklyPeek();
   saleStrip();
@@ -4510,7 +4295,7 @@ function usageAnswer(on) {
 // everything else (Tab, Enter, typing in the feedback box) works on the dialog itself.
 function dialogKey(e) {
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return state.modal === 'tour' ? endTour({ pro: true }) : state.modal === 'prostep' ? proLater() : state.modal === 'cap' ? state.capLater() : state.modal === 'restore' ? finish('cancel') : state.modal === 'usage' ? usageAnswer(false) : askLater(); }
-  if (tapCard && e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyQ') { e.preventDefault(); if (!e.repeat) tapPress(); return; } // the played step
+  if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyQ') { e.preventDefault(); if (!e.repeat) quickPress(); return; } // the played step, or the switch
   if (state.modal === 'tour' && !e.altKey && !e.ctrlKey && !e.metaKey) {
     if (e.key === 'ArrowRight') { e.preventDefault(); tourAt < TOUR.length - 1 ? tourStep(tourAt + 1) : endTour(); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); tourStep(tourAt - 1); }
@@ -4564,6 +4349,7 @@ function onKeyDown(e) {
   // A fresh modifier press, or any key without a modifier, means the user
   // had already let go of the shortcut: from now on it's "tap" mode.
   if ((MODIFIERS.has(k) && !e.repeat) || (!e.altKey && !e.ctrlKey && !e.metaKey)) state.holding = false;
+  if (!MODIFIERS.has(k) && k !== 'Shift' && !(altOnly && e.code === 'KeyQ')) stayOpen(); // an arrow, typing, Alt+W...: Tabatha stays
 
   // Close the selected tab: Del, or Cmd+Backspace on a Mac (its "delete"
   // key is Backspace, which the search box needs).
@@ -4579,21 +4365,12 @@ function onKeyDown(e) {
     e.preventDefault();
     if (e.repeat) return;
     const cur = state.entries[state.sel];
-    if (cur && cur.kind === 'closed' && cur.step && state.proOn) return forgetTrailSteps([{ tid: cur.step.tid, i: cur.step.i }]); // Trails: the page leaves its trail
     return closeTab(cur);
   }
   if (altOnly && e.code === 'KeyQ') {
     e.preventDefault();
-    // Alt+Q again within 400 ms of the press that opened this switcher (and nothing else done yet): a double tap, straight
-    // back to the previous tab. Chrome's own shortcut is handled by the background; this is for when the keys come here.
-    if (!e.repeat && !e.shiftKey && !state.qSeen && CTX.via === 'key' && CTX.at && Date.now() - CTX.at < LIMITS.DOUBLE_TAP_MS) {
-      state.qSeen = true;
-      chrome.runtime.sendMessage({ type: MSG.DOUBLE_TAP, src: CTX.srcTab }).catch(() => {});
-      return finish('switch');
-    }
-    state.qSeen = true;
-    if (tapCard && e.repeat) return; // a held key is not a second tap
-    return qPress(e.shiftKey ? -1 : 1);
+    if (e.repeat && (tapCard || e.shiftKey)) return; // a held key is not a second press
+    return e.shiftKey ? quickPress() : qPress(1);
   }
   if (altOnly && e.code === 'KeyW') { e.preventDefault(); return cycleScope(e.shiftKey ? -1 : 1); }
   if (altOnly && e.code === 'KeyS') { e.preventDefault(); if (!e.repeat) star(state.entries[state.sel]); return; }
@@ -4631,13 +4408,38 @@ function onKeyDown(e) {
   }
 }
 
-// Alt+Q is only a trigger: tap it and the switcher stays open for arrows,
-// typing, the mouse, Enter and Esc. Holding Alt and pressing Q again cycles
-// like Alt+Tab, and then releasing Alt opens the selection.
+// Alt+Q (1.3.11, as up to 1.3.9): Tabatha opens and stays. Holding Alt and pressing Q again moves the selection (most
+// recent first), and letting go of Alt then goes to the selected tab. With nothing moved, letting go does nothing.
+// (Through Chrome's own shortcut, on a Mac, Chrome can keep that let-go from Tabatha: the selection has moved and Enter
+// goes there. No timer guesses at it: a guess switched while the keys were still held.)
 function qPress(d) {
-  if (tapPress()) return; // a played double tap is waiting for exactly this
   if (state.holding) state.cycled = true;
   cycle(d);
+}
+// Alt+Shift+Q inside Tabatha: the tour's played step when it is on screen, otherwise the worker goes to the previous tab
+// (and closes this copy: see the CYCLE message below).
+function quickPress() {
+  if (tapPress()) return;
+  chrome.runtime.sendMessage({ type: MSG.HOTKEY, quick: true }).catch(() => {});
+}
+// Something besides Q while Alt is held: Tabatha stays open, and the flat most-recent list it shows while held becomes
+// the usual one (groups, sites, sort), with the same card selected.
+function stayOpen() {
+  if (state.stay) return;
+  state.stay = true;
+  if (!state.flat || state.done) return;
+  const cur = state.entries[state.sel];
+  if (!cur) return refresh();
+  derive();
+  if (!state.entries.some((e) => e.key === cur.key)) { const e = state.mruOrder.find((x) => x.key === cur.key); if (e && e.sec) state.peek.add(e.sec); } // in a collapsed section: open it for this visit
+  refresh({ keepKey: cur.key });
+}
+// Alt let go: go to the selected tab if Q moved it while Alt was held and nothing was typed.
+function onRelease() {
+  if (!state.holding || state.done) return;
+  state.holding = false;
+  if (!state.cycled || el.search.value || state.modal || !state.entries.length) return;
+  keysAllowed() ? choose(state.sel) : finish('cancel');
 }
 
 function onKeyUp(e) {
@@ -4647,9 +4449,9 @@ function onKeyUp(e) {
   if (state.modal) return;
   if (!MODIFIERS.has(e.key)) return;
   e.preventDefault();
-  const commit = state.holding && state.cycled && !el.search.value && state.entries.length;
-  state.holding = false;
-  if (commit) keysAllowed() ? choose(state.sel) : finish('cancel');
+  if (e.key !== 'Alt' && e.altKey) return; // only Ctrl, Cmd let go: Alt is still held
+  if (!state.booted) { state.released = true; return; } // before the first draw: handled right after it
+  onRelease();
 }
 
 // ------------------------------------------------------ clickjacking guard
@@ -4744,11 +4546,10 @@ function listen() {
     if (b && pointerAllowed()) setSort(b.dataset.sort);
   });
   const on = (node, fn) => node.addEventListener('click', (e) => { e.stopPropagation(); if (pointerAllowed()) fn(e); });
-  on(el.helpBtn, () => openUrl(HELP_URL));
+  on(el.helpBtn, () => openHelp('help'));
   on(el.feedbackBtn, () => openUrl(feedbackUrl()));
-  on(el.tourBtn, () => startTour('arrows', { replay: true }));
-  on(el.saleGo, () => goPro('banner'));
-  on(el.saleX, saleHide);
+  on(el.saleGo, () => (el.sale.dataset.kind === 'news' ? openHelp('news') : goPro('banner')));
+  on(el.saleX, () => (el.sale.dataset.kind === 'news' ? newsHide() : saleHide()));
   on($('settings-btn'), (e) => openSettings(e.currentTarget));
   on(el.groupsBtn, enableGroups);
   on(el.dupesBtn, closeDupes);
@@ -4764,8 +4565,9 @@ function listen() {
   });
   window.addEventListener('mousemove', (e) => {
     state.mouseReady = true;
-    if (!e.altKey && !e.ctrlKey && !e.metaKey) state.holding = false;
+    if (!e.altKey && !e.ctrlKey && !e.metaKey && state.holding) onRelease(); // Alt already up (its key-up never came here)
   });
+  window.addEventListener('pointerdown', stayOpen, true); // a click while holding: Tabatha stays
   // Focus left the switcher (address bar, another app...): close quietly.
   // Only once we actually had focus, so a window that opens unfocused (or a
   // focus hiccup while it opens) doesn't make the switcher vanish instantly.
@@ -4779,6 +4581,7 @@ function listen() {
   window.addEventListener('resize', () => { if (!state.done) render(); });
   // In the overlay, a wheel over anything that can't scroll would scroll the web page underneath.
   window.addEventListener('wheel', (e) => {
+    stayOpen();
     if (!(e.target instanceof Element) || !e.target.closest('#scroller, .pane, .wins, .modal-back')) e.preventDefault();
   }, { passive: false });
 
@@ -4801,13 +4604,20 @@ function listen() {
       return;
     }
     if (!msg || msg.type !== MSG.CYCLE) return;
+    if (msg.quick) { // Alt+Shift+Q while open: the tour's played step takes it; otherwise the worker switches from our tab
+      if (tapPress()) return void respond({ ok: true });
+      respond({ ok: false, src: CTX.srcTab });
+      if (CTX.via !== 'restore') finish('quick'); // (the restore card waits for its answer)
+      return;
+    }
     if (CTX.via === 'restore') { // Alt+Q while the restore card waits for an answer: bring it to the front
       chrome.windows.getCurrent().then((w) => chrome.windows.update(w.id, { focused: true })).catch(() => {});
       return void respond({ ok: true });
     }
     const dir = msg.dir === -1 ? -1 : 1;
     const facts = { hasFocus: document.hasFocus(), hadFocus, ageMs: performance.now() - bootedAt, overlay: CTX.mode === 'overlay', visible: visibleSince > 0, asking };
-    const yes = () => { qPress(dir); respond({ ok: true }); };
+    // Alt+S through Chrome's shortcut while Tabatha is open: star the selected card (what Alt+S does inside Tabatha).
+    const yes = () => { if (msg.search) { stayOpen(); star(state.entries[state.sel]); } else qPress(dir); respond({ ok: true }); };
     const verdict = cycleVerdict({ ...facts, activeInFocusedWindow: false });
     if (verdict !== 'stale') return void yes();
     if (!facts.overlay || !facts.visible) return void finish('stale');
@@ -4889,17 +4699,36 @@ function getLaunch() {
       if (e.source !== window.parent || !d || d.tabatha !== FRAME_MSG.LAUNCH || typeof d.token !== 'string') return;
       if (++attempts > 5) return done(null); // someone is guessing
       const c = await consumeLaunch(d.token);
-      if (c && c.mode === 'overlay') done(c);
+      if (c && c.mode === 'overlay') { launchToken = d.token; done(c); }
     };
     const timer = setTimeout(() => done(null), LIMITS.LAUNCH_WAIT_MS);
     window.addEventListener('message', onMsg);
   });
 }
 
+// The page under the overlay heard the keys before this frame had the keyboard (it is often still loading): Alt let go (a
+// quick Alt+Q: same as a key-up here) or another key while Alt was held (Tabatha stays). Listened to from the start: the
+// page passes them on right after the launch message, before the rest of this page has loaded.
+// They carry the launch token: the page itself (its own scripts) can post to this frame too, and must not be able to make
+// Tabatha switch tabs or stay open. Kept until the launch is known, then checked against its token.
+let launchToken = null; // the token of the launch this copy took (overlay only)
+const keyNotes = []; // STAY / RELEASE that came before it
+function keyNote(kind, token) {
+  if (launchToken === null) { if (keyNotes.length < 8) keyNotes.push([kind, token]); return; }
+  if (token !== launchToken) return;
+  if (kind === FRAME_MSG.STAY) stayOpen();
+  else if (!state.booted) state.released = true; else onRelease();
+}
+window.addEventListener('message', (e) => {
+  if (window.parent === window || e.source !== window.parent || !e.data || typeof e.data.token !== 'string') return;
+  if (e.data.tabatha === FRAME_MSG.STAY || e.data.tabatha === FRAME_MSG.RELEASE) keyNote(e.data.tabatha, e.data.token);
+});
+
 (async () => {
   // Anything that loads this page without the token the background just
   // issued (e.g. a website framing it) gets an empty page and no listeners.
   CTX = await getLaunch();
+  for (const [kind, token] of keyNotes.splice(0)) keyNote(kind, token);
   if (!CTX) {
     // Tabatha's own window brought back without a launch (Ctrl+Shift+T reopens it from Chrome's recently closed): it
     // closes, and the worker reopens what the user meant to (the closed tab before it). Never inside a frame.
@@ -4907,7 +4736,7 @@ function getLaunch() {
     if (window.parent === window) chrome.runtime.sendMessage({ type: MSG.STALE_PAGE, reload: (performance.getEntriesByType('navigation')[0] || {}).type === 'reload' }).catch(() => {});
     return;
   }
-  if (CTX.via === 'resume' || CTX.via === 'restore' || CTX.via === 'tour') state.holding = false; // opened by Tabatha itself: no shortcut is held
+  if (CTX.via !== 'key') { state.holding = false; state.stay = true; } // the toolbar icon, start-up, or Tabatha itself: no shortcut is held
   document.documentElement.classList.add(CTX.mode);
   await loadLang();
   localizePage();
@@ -4926,7 +4755,9 @@ function getLaunch() {
   }
   derive();
   const mru = state.mruOrder;
-  const first = resume && typeof resume.key === 'string' ? resume.key : mru.length > 1 ? mru[CTX.dir < 0 ? mru.length - 1 : 1].key : null;
+  // Opened over a page that isn't in the list (Tabatha's own welcome page, 1.3.11): the tab used before it is the first one.
+  const skip = state.tabs.some((x) => x.id === CTX.srcTab) ? 1 : 0;
+  const first = resume && typeof resume.key === 'string' ? resume.key : mru.length > skip ? mru[CTX.dir < 0 ? mru.length - 1 : skip].key : null;
   const at = first ? state.entries.findIndex((e) => e.key === first) : -1;
   if (first && at < 0) { const e = mru.find((x) => x.key === first); if (e && e.sec) { state.peek.add(e.sec); derive(); } }
   state.sel = Math.max(0, first ? state.entries.findIndex((e) => e.key === first) : 0);
@@ -4934,6 +4765,7 @@ function getLaunch() {
   document.documentElement.classList.add('intro'); // cards pop in on the first draw only, not on every redraw
   setTimeout(() => document.documentElement.classList.remove('intro'), 500);
   render();
+  state.booted = true;
   if (CTX.mode === 'overlay') {
     parent.postMessage({ tabatha: FRAME_MSG.READY }, '*');
     // Chrome never confirmed the overlay as visible (the page filters or covers it): use a window instead.
@@ -4951,17 +4783,16 @@ function getLaunch() {
   if (resume) getOnboard().then((o) => { el.pro.hidden = !SHOW_PRO || !o.tour; }).catch(() => {});
   if (CTX.via === 'restore') showRestoreCard(); // only the restore card, over the page
   else if (CTX.via === 'tour' && CTX.tour) whenTapMode(() => startTour(CTX.tour.step, { replay: CTX.tour.replay })); // the tour's double tap jumped here
-  else if (!resume) firstRun();
+  else if (!resume) state.firstRunP = firstRun();
   // Back from the tour's capture task: the tour goes on.
   else if (resume.tour && TOUR_STEPS.includes(resume.tour.step)) whenTapMode(() => startTour(resume.tour.step, { replay: resume.tour.replay === true }));
   // Back from the capture card's run: the walkthrough it was in front of comes next.
   else if (resume.walk === '' || (typeof resume.walk === 'string' && /^\d+(\.\d+){0,3}$/.test(resume.walk))) whenTapMode(() => startUpdate(resume.walk));
+  if (state.released) onRelease(); // Alt was let go while this copy was loading
   healthCheck();
   el.feedbackBtn.hidden = false;
   try {
     const r = await chrome.runtime.sendMessage({ type: MSG.READY });
-    if (r && r.close) return finish('switch'); // a double tap flipped while this was loading
-    if (r && r.lesson && r.lesson.replay && r.lesson.step === 'end') whenTapMode(() => startTour('end', { replay: true })); // (a first run picks up from onb.step)
     const extra = r && Number.isInteger(r.extra) ? r.extra : 0;
     for (let i = 0; i < Math.abs(extra); i++) qPress(Math.sign(extra));
   } catch {}

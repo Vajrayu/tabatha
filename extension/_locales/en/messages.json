@@ -9,13 +9,16 @@
   "message": "Tabatha"
  },
  "extDesc": {
-  "message": "Alt+Tab for Chrome tabs with live previews: find any tab in a second, reopen what you closed, see how you got there. Private."
+  "message": "Alt+Tab for Chrome tabs with live previews: find any tab in a second, jump back to the last one, reopen what you closed. Private."
  },
  "cmdOpen": {
   "message": "Open Tabatha / move to next tab"
  },
  "cmdReverse": {
-  "message": "Open Tabatha / move to previous tab"
+  "message": "Go back to the tab you were just on"
+ },
+ "cmdSearch": {
+  "message": "Open Tabatha to search"
  },
  "actionTitle": {
   "message": "Tabatha (Alt+Q)"
@@ -552,7 +555,7 @@
   "message": "Move to new window"
  },
  "actGroup": {
-  "message": "Group"
+  "message": "Make tab group"
  },
  "actSleep": {
   "message": "Sleep"
@@ -735,7 +738,7 @@
   "message": "Help"
  },
  "helpTitle": {
-  "message": "The Tabatha manual, on the website"
+  "message": "How to use Tabatha: the shortcuts, search, and what to do when a key doesn't work"
  },
  "feedback": {
   "message": "Feedback"
@@ -1484,6 +1487,12 @@
  "priceSub": {
   "message": "Pay once, keep it forever. For the first 100 people."
  },
+ "priceBadgeOnce": {
+  "message": "ONE-TIME"
+ },
+ "priceSubOnce": {
+  "message": "Pay once, keep it forever. No subscription."
+ },
  "freeNoteHead": {
   "message": "Not ready yet? That's fine."
  },
@@ -1698,7 +1707,7 @@
   "message": "Show recently closed tabs (a search still finds them)"
  },
  "setKeys": {
-  "message": "Keyboard shortcut"
+  "message": "Open Tabatha"
  },
  "setKeysNone": {
   "message": "Not set"
@@ -1922,159 +1931,6 @@
  "wsProLink": {
   "message": "As many as you like with Pro →"
  },
- "mapTitle": {
-  "message": "Trails"
- },
- "mapLoading": {
-  "message": "Finding your trails…"
- },
- "modeAria": {
-  "message": "Show tabs or trails"
- },
- "modeTabs": {
-  "message": "Tabs"
- },
- "modeTrails": {
-  "message": "Trails"
- },
- "modeTrailsTitle": {
-  "message": "How you got to each page: the pages you moved through, and the tabs they opened"
- },
- "trRangeAria": {
-  "message": "Trails from"
- },
- "trRangePro": {
-  "message": "30 days of trails come with Pro"
- },
- "trMenu": {
-  "message": "Trail options"
- },
- "trProTitle": {
-  "message": "Do more with a trail"
- },
- "trProText": {
-  "message": "With Pro: see every page of a trail, open them as tabs, make a tab group, bookmark them, remove pages."
- },
- "trOpenTabs": {
-  "message": "Open its $1 pages as tabs"
- },
- "trMakeGroup": {
-  "message": "Make it a tab group"
- },
- "trWorkspace": {
-  "message": "Save as a workspace"
- },
- "trCloseTabs_one": {
-  "message": "Close its open tab"
- },
- "trCloseTabs_other": {
-  "message": "Close its $1 open tabs"
- },
- "trForget": {
-  "message": "Remove this trail"
- },
- "trForgetSure": {
-  "message": "Click again to remove it"
- },
- "trGrouped": {
-  "message": "Tab group “$1” made."
- },
- "trOpened_one": {
-  "message": "$1 page opened."
- },
- "trOpened_other": {
-  "message": "$1 pages opened."
- },
- "trForgot_one": {
-  "message": "$1 page removed from your trails."
- },
- "trForgot_other": {
-  "message": "$1 pages removed from your trails."
- },
- "trOpenN_one": {
-  "message": "$1 open"
- },
- "trOpenN_other": {
-  "message": "$1 open"
- },
- "trLocked_one": {
-  "message": "$1 more page"
- },
- "trLocked_other": {
-  "message": "$1 more pages"
- },
- "trLockedBody": {
-  "message": "The pages in between are kept for you."
- },
- "trRemovePage": {
-  "message": "Remove from trail"
- },
- "trEarlier": {
-  "message": "Visited"
- },
- "trNewTab": {
-  "message": "new tab"
- },
- "trNone": {
-  "message": "No trails yet. As you move from page to page, each tab’s path shows up here."
- },
- "setTrails": {
-  "message": "Keep trails"
- },
- "setTrailsNote": {
-  "message": "How you got to each page, kept on this computer for 7 days. Off deletes them."
- },
- "setTrailsNotePro": {
-  "message": "How you got to each page, kept on this computer for 90 days. Off deletes them."
- },
- "trHere": {
-  "message": "You are here"
- },
- "trHint": {
-  "message": "Each row is one path: the pages you went through, in order →. “↳ new tab” is a page a site opened in a new tab."
- },
- "trSortAria": {
-  "message": "Order trails by"
- },
- "trSortRecent": {
-  "message": "Recent"
- },
- "trSortLongest": {
-  "message": "Longest"
- },
- "trSortOpen": {
-  "message": "Most open"
- },
- "trSortName": {
-  "message": "A–Z"
- },
- "trShowAria": {
-  "message": "Which trails"
- },
- "trShowAll": {
-  "message": "All"
- },
- "trShowOpen": {
-  "message": "Open"
- },
- "trShowClosed": {
-  "message": "Closed"
- },
- "mapCopy": {
-  "message": "COPY"
- },
- "mapProLink": {
-  "message": "Get trails with Pro →"
- },
- "flipTitle": {
-  "message": "Going back and forth?"
- },
- "flipBody": {
-  "message": "$1 (tap Q twice) jumps straight back to the tab you were on before."
- },
- "setFlip": {
-  "message": "Now and then, a tip for Alt+Q Q (back to the previous tab)"
- },
  "usageTitle": {
   "message": "Help Tabatha improve?"
  },
@@ -2127,7 +1983,7 @@
   "message": "Pick exactly which tabs come back"
  },
  "pcMore": {
-  "message": "…plus full trails and unlimited search inside pages →"
+  "message": "…plus unlimited search inside pages →"
  },
  "pcFine": {
   "message": "Not ready yet? Everything free stays free, forever."
@@ -2343,37 +2199,31 @@
   "message": "One more trick: back in a blink."
  },
  "onbTapBody": {
-  "message": "Hold $1 and tap Q twice, fast. You jump to the tab you were on before."
- },
- "onbTapAgain": {
-  "message": "And again, quickly!"
- },
- "onbTapFaster": {
-  "message": "A bit faster: hold $1, then Q Q."
+  "message": "From any page, press $1+Shift+Q: you’re on the tab you were on before. Try it now."
  },
  "onbTapGot": {
   "message": "That’s it!"
  },
  "onbBackTitle": {
-  "message": "Now do it again to come straight back."
+  "message": "Now once more to come straight back."
  },
  "onbBackBody": {
-  "message": "Same keys: hold $1 and tap Q twice."
+  "message": "Same keys: $1+Shift+Q."
  },
  "onbEndTitle": {
-  "message": "That’s the double tap."
+  "message": "That’s Alt+Shift+Q: there and back."
  },
  "onbEndBody": {
-  "message": "From any page, hold $1 and tap Q twice: you’re back on the tab you just left, and Tabatha doesn’t even show. That’s the tour."
+  "message": "From any page, $1+Shift+Q takes you to the tab you just left, and pressing it again brings you back. $1+Q opens Tabatha to look through all your tabs, and $1+S opens it to search. That’s the tour."
  },
  "onbEndSay": {
   "message": "You’re set."
  },
  "walkTapTitle": {
-  "message": "Jump back in a blink."
+  "message": "Alt+Shift+Q jumps back."
  },
  "walkTapBody": {
-  "message": "Hold $1 and tap Q twice, fast: you’re back on the tab you just left. Tap Q slowly and Tabatha cycles, as always."
+  "message": "$1+Q now opens Tabatha and it stays open. To jump straight back to the tab you just left, press $1+Shift+Q. Press it again and you’re back where you started."
  },
  "walkTapGot": {
   "message": "That’s it. From any page, it takes you straight back."
@@ -2402,6 +2252,9 @@
  "psTitle": {
   "message": "Never lose a tab again."
  },
+ "psKickerUpd": {
+  "message": "UPDATED TO $1 · TABATHA PRO"
+ },
  "psLead": {
   "message": "Chrome forgets what you closed. Pro remembers it for 90 days, and keeps getting better."
  },
@@ -2423,6 +2276,12 @@
  "psBinS": {
   "message": "Park tabs you might need. They clear themselves away when you don’t. Coming in November."
  },
+ "psPagesT": {
+  "message": "Search inside every page"
+ },
+ "psPagesS": {
+  "message": "Find a tab by any word written on it, as often as you like. Free has 3 page searches a day."
+ },
  "psSpaceT": {
   "message": "One browser per project"
  },
@@ -2430,10 +2289,10 @@
   "message": "Work, research, the weekend trip: swap your whole set of tabs in a moment. Coming soon."
  },
  "psMoreT": {
-  "message": "And it keeps growing →"
+  "message": "And a bit more →"
  },
  "psMoreS": {
-  "message": "Search inside pages, tidy-up rules, focus mode and more. See everything on viewtabatha.com"
+  "message": "Window names that stay after Chrome restarts. See everything on viewtabatha.com"
  },
  "psLater": {
   "message": "Not right now"
@@ -2444,43 +2303,349 @@
  "onbTypeTry": {
   "message": "No need to click the box: just type part of a tab’s name. Try one of these:"
  },
- "onbTapPage": {
-  "message": "It works on any page, so let’s try it on this one. Tabatha steps aside; a small card on the page shows you what to press."
- },
- "onbTapGo": {
-  "message": "Show me"
- },
- "onbTapChrome": {
-  "message": "Chrome doesn’t let Tabatha draw on its own pages, like this one. Open “$1” (highlighted) and try it there."
- },
- "onbTapChromeAny": {
-  "message": "Chrome doesn’t let Tabatha draw on its own pages, like this one. Open any web page (one is highlighted) and try it there."
- },
- "onbTapTakeMe": {
-  "message": "Take me there"
- },
- "lsnTitle1": {
-  "message": "Hold $1 and tap Q twice, fast."
- },
- "lsnBody1": {
-  "message": "You jump to the tab you were on before. Then do it again to come back here."
- },
- "lsnTitle2": {
-  "message": "Now again: $1 + Q Q."
- },
- "lsnBody2": {
-  "message": "Back to where you started."
- },
- "lsnTitle3": {
-  "message": "That’s the double tap."
- },
- "lsnBody3": {
-  "message": "Now press $1+Q once to carry on with the tour."
- },
- "lsnClose": {
-  "message": "Close"
- },
  "psClose": {
   "message": "Close"
+ },
+ "walkDatesBody": {
+  "message": "With Pro, two more: Opened on and Closed on, to find tabs by the day you opened or closed them."
+ },
+ "walkSitesBody": {
+  "message": "Sites: list a site to keep it out of previews and out of search inside pages."
+ },
+ "walkWinNamesBody": {
+  "message": "Names you give your windows now come back after Chrome restarts."
+ },
+ "fix1310Battery": {
+  "message": "Tabatha uses far less battery: no screenshot on every tab switch, and much less written to disk in the background."
+ },
+ "fix1310Slow": {
+  "message": "With hundreds of tabs, Tabatha opens quickly again right after Chrome starts (it could take several seconds)."
+ },
+ "fix1310MoveWin": {
+  "message": "Move to new window moves every tab you ticked, not just the first."
+ },
+ "fix1310Quiet": {
+  "message": "Fewer pop-ups: the card offering to bring back windows, the “already open” note and the Alt+Q tip on pages are off unless you turn them on in Settings."
+ },
+ "fix1310PageTry": {
+  "message": "A search inside pages that finds nothing no longer uses one of the day’s free searches."
+ },
+ "welPageTitle": {
+  "message": "How to use Tabatha"
+ },
+ "welJumpAria": {
+  "message": "On this page"
+ },
+ "welNavSwitch": {
+  "message": "$1+Q"
+ },
+ "welNavBack": {
+  "message": "$1+Shift+Q"
+ },
+ "welNavSearch": {
+  "message": "$1+S"
+ },
+ "welNavFix": {
+  "message": "Fixes"
+ },
+ "welKickerNew": {
+  "message": "Tabatha is installed"
+ },
+ "welKickerHelp": {
+  "message": "Help"
+ },
+ "welH1": {
+  "message": "Three shortcuts do most of the work"
+ },
+ "welLead": {
+  "message": "$1+Q opens Tabatha: every tab you have open, with previews. $1+Shift+Q takes you straight back to the tab you were just on, the way Alt+Tab does with windows. $1+S opens Tabatha with the cursor already in the search box. If a shortcut doesn't respond, the fixes are further down this page."
+ },
+ "welPickSwitch": {
+  "message": "See your tabs"
+ },
+ "welPickSwitchS": {
+  "message": "All of them, with previews"
+ },
+ "welPickBack": {
+  "message": "Jump back"
+ },
+ "welPickBackS": {
+  "message": "To the tab you were just on"
+ },
+ "welPickSearch": {
+  "message": "Find a tab"
+ },
+ "welPickSearchS": {
+  "message": "Opens Tabatha with the cursor in search"
+ },
+ "welKeysH": {
+  "message": "Your shortcuts in this Chrome"
+ },
+ "welKeySwitch": {
+  "message": "Open Tabatha"
+ },
+ "welKeySearch": {
+  "message": "Open Tabatha to search"
+ },
+ "welKeyBack": {
+  "message": "Back to the tab you were just on"
+ },
+ "welNotSet": {
+  "message": "Not set"
+ },
+ "welNotSetNote": {
+  "message": "Chrome hasn't given Tabatha this shortcut, usually because another extension asked for the same keys first. Press Change shortcuts and pick one."
+ },
+ "welChange": {
+  "message": "Change shortcuts"
+ },
+ "welChangeNote": {
+  "message": "This opens chrome://extensions/shortcuts, the page where Chrome keeps the shortcuts of all your extensions."
+ },
+ "welSetupT": {
+  "message": "$1 isn't set in this Chrome yet."
+ },
+ "welSetupB": {
+  "message": "Another extension probably took the same keys first. Pick free keys on Chrome's shortcuts page. This page comes back by itself once you've set one."
+ },
+ "welSetupBtn": {
+  "message": "Set a shortcut"
+ },
+ "welSetDone": {
+  "message": "Done. $1 now opens Tabatha. Try it on this page."
+ },
+ "welSetDoneS": {
+  "message": "Done. $1 now opens Tabatha to search. Try it on this page."
+ },
+ "welQH": {
+  "message": "$1+Q: all your tabs at once"
+ },
+ "welQ1": {
+  "message": "Press $1+Q. Tabatha opens over the page and stays open, with the tab you used before this one already selected."
+ },
+ "welQ2": {
+  "message": "Pick a tab with the arrow keys and press Enter, or click it. Esc closes Tabatha."
+ },
+ "welQ3": {
+  "message": "If you know where you're going, keep holding $1 and press Q again. Each press moves one tab further back, and letting go of $1 takes you there."
+ },
+ "welQOrder": {
+  "message": "Tabs are listed in the order you last used them, so the tab you want is usually one or two presses away."
+ },
+ "welQTry": {
+  "message": "Try it here: press $1+Q."
+ },
+ "welBH": {
+  "message": "$1+Shift+Q: back to the tab you were just on"
+ },
+ "welB1": {
+  "message": "Press $1+Shift+Q and you're on the tab you used before this one. Tabatha doesn't open: you just switch."
+ },
+ "welB2": {
+  "message": "Press it again to come back. Going between two tabs, like an article and your notes, takes one key."
+ },
+ "welBTry": {
+  "message": "Try it here: press $1+Shift+Q, then press it again to come back to this page."
+ },
+ "welSH": {
+  "message": "$1+S: find a tab by typing"
+ },
+ "welS1": {
+  "message": "Press $1+S on any tab. Tabatha opens and stays open, with the cursor in the search box."
+ },
+ "welS2": {
+  "message": "Type a few letters of the page title or the site's name. Enter opens the first match."
+ },
+ "welS3": {
+  "message": "It searches your open tabs and the tabs you closed in the last 7 days (90 with Pro). To find words written on the page itself, turn on \"Search inside pages you visit\" in Tabatha's Settings."
+ },
+ "welS4": {
+  "message": "Once Tabatha is open you can just start typing. Inside Tabatha, $1+S stars the selected tab instead."
+ },
+ "welSTry": {
+  "message": "Try it here: press $1+S."
+ },
+ "welFixH": {
+  "message": "If something doesn't work"
+ },
+ "welFixKeyT": {
+  "message": "The shortcut does nothing"
+ },
+ "welFixKeyB": {
+  "message": "Chrome gives each shortcut to one extension only. If another extension took it first, the list at the top of this page says Not set. Pick other keys on Chrome's shortcuts page. Until you do, the keys still work on ordinary websites, but not on Chrome's own pages. Clicking Tabatha's icon in the toolbar opens it too (pin it from the puzzle-piece menu)."
+ },
+ "welFixWinT": {
+  "message": "Tabatha opened in its own window"
+ },
+ "welFixWinB": {
+  "message": "Chrome doesn't let extensions draw on its own pages, such as a new tab, Settings or the Web Store. On those, Tabatha opens as a small window instead, and the same happens on pages with a dark-mode filter. The window closes as soon as you pick a tab or press Esc."
+ },
+ "welFixStayT": {
+  "message": "$1+Q no longer switches tabs straight away"
+ },
+ "welFixStayB": {
+  "message": "Since version 1.3.11, $1+Q opens Tabatha and it stays open, so you can look before you pick. The quick jump back to the last tab is now $1+Shift+Q."
+ },
+ "welFixClashT": {
+  "message": "The shortcut does something else"
+ },
+ "welFixClashB": {
+  "message": "Another app on your computer may use the same keys. Give Tabatha keys that nothing else uses, on Chrome's shortcuts page. On a Mac, Option+S usually types ß, and Tabatha takes it on web pages: if you need that letter, pick a different search shortcut."
+ },
+ "welFixSlowT": {
+  "message": "Is Tabatha slowing Chrome down?"
+ },
+ "welFixSlowB1": {
+  "message": "To show previews, Tabatha keeps a small picture of each tab. It takes one when you look at a tab, and skips it when that page already has a picture from the last two minutes. The pictures are kept on this computer."
+ },
+ "welFixSlowB2": {
+  "message": "Tabatha reads the text of pages only if you turn on \"Search inside pages you visit\" in Settings. Under Sites, also in Settings, you can switch off previews for any site."
+ },
+ "welFixSlowB3": {
+  "message": "In our tests with 500 tabs open, Tabatha opens in under a second. If it's slower for you, tell me roughly how many tabs you have and what you were doing."
+ },
+ "welTellMe": {
+  "message": "Tell me"
+ },
+ "welInH": {
+  "message": "Keys inside Tabatha"
+ },
+ "welInMove": {
+  "message": "Move between tabs"
+ },
+ "welInOpen": {
+  "message": "Go to the selected tab"
+ },
+ "welInClose": {
+  "message": "Close the selected tab"
+ },
+ "welInEsc": {
+  "message": "Close Tabatha and stay where you were"
+ },
+ "welInWin": {
+  "message": "Show one window's tabs at a time (press again for the next)"
+ },
+ "welInStar": {
+  "message": "Star the selected page (the Starred filter shows them all)"
+ },
+ "welInFind": {
+  "message": "Jump to the search box"
+ },
+ "welInMore": {
+  "message": "Tab groups, closed windows and Settings are in the bars around the tabs. The full manual is on the website."
+ },
+ "welProH": {
+  "message": "Tabatha Pro"
+ },
+ "welProLead": {
+  "message": "Everything above is free and stays free. Pro is for when you want Tabatha to remember further back."
+ },
+ "welPro1": {
+  "message": "Search the tabs you closed up to 90 days ago. Free keeps 7 days."
+ },
+ "welPro2": {
+  "message": "Bring back any window you closed in the last 90 days, and choose which of its tabs come back. Free brings back the last 2 windows from the past 7 days."
+ },
+ "welPro3": {
+  "message": "Search inside pages as often as you like. Free has 3 page searches a day."
+ },
+ "welPro5": {
+  "message": "Window names that are still there after Chrome restarts."
+ },
+ "welProBtn": {
+  "message": "Upgrade to Pro"
+ },
+ "welProPrice": {
+  "message": "$1, paid once. No subscription."
+ },
+ "welProOn": {
+  "message": "Pro is on in this Chrome. Thank you for supporting Tabatha."
+ },
+ "welManual": {
+  "message": "Full manual"
+ },
+ "welFeedback": {
+  "message": "Send feedback"
+ },
+ "welPrivacy": {
+  "message": "Previews and page text are kept on this computer."
+ },
+ "welDemoHere": {
+  "message": "This tab"
+ },
+ "welDemoLast": {
+  "message": "The tab before"
+ },
+ "welDemoBefore": {
+  "message": "Two tabs back"
+ },
+ "welDemoOlder": {
+  "message": "Three tabs back"
+ },
+ "welDemoS0": {
+  "message": "You're reading something."
+ },
+ "welDemoS1": {
+  "message": "Hold $1, press Q: the tab before is selected."
+ },
+ "welDemoS2": {
+  "message": "Still holding $1, press Q again: one more back."
+ },
+ "welDemoS3": {
+  "message": "Let go of $1: you're there."
+ },
+ "welDemoT1": {
+  "message": "Flights to Lisbon, 12 to 19 May"
+ },
+ "welDemoT2": {
+  "message": "Lemon pasta recipe"
+ },
+ "welDemoT3": {
+  "message": "Q3 budget (shared sheet)"
+ },
+ "welDemoT4": {
+  "message": "Pasta maker reviews"
+ },
+ "welDemoT5": {
+  "message": "Team standup notes"
+ },
+ "welDemoQ": {
+  "message": "pasta"
+ },
+ "news1311": {
+  "message": "New in this version: $1+Q opens Tabatha and it stays open. $1+Shift+Q jumps straight back to the last tab, and $1+S opens Tabatha to search."
+ },
+ "newsGo": {
+  "message": "How it works"
+ },
+ "newsClose": {
+  "message": "Hide"
+ },
+ "pcNewsT": {
+  "message": "Tabatha's keys have changed"
+ },
+ "pcNewsB": {
+  "message": "$1+Q now opens Tabatha and it stays open. To jump back to the last tab, press $1+Shift+Q. $1+S opens Tabatha to search."
+ },
+ "pcTry": {
+  "message": "Try it"
+ },
+ "pcGotIt": {
+  "message": "Got it"
+ },
+ "ucTitle": {
+  "message": "Tabatha Pro, whenever you want it"
+ },
+ "ucUsed": {
+  "message": "You've used Tabatha $1 times since $2."
+ },
+ "ucPro": {
+  "message": "Pro keeps the tabs and windows you close for 90 days instead of 7, and lets you search inside pages as often as you like. $1, paid once."
+ },
+ "ucLater": {
+  "message": "Not now"
+ },
+ "ucNever": {
+  "message": "Don't mention this again"
  }
 }

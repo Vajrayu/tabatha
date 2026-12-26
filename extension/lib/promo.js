@@ -3,6 +3,7 @@
 // Public code (MIT): it only shows what Pro is and points at the website. Nothing here switches anything on.
 import { t } from './i18n.js';
 import { ybit, peek } from './ybit.js';
+import { isEarlyBird, PRICE_EARLY, PRICE_FULL } from './constants.js';
 
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const CROWN = '<svg viewBox="0 0 12 12" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#1B2A4A"><rect x="5" y="0" width="2" height="2"/><rect x="4" y="2" width="4" height="2"/><rect x="0" y="4" width="12" height="2"/><rect x="2" y="6" width="8" height="2"/><rect x="2" y="8" width="3" height="2"/><rect x="7" y="8" width="3" height="2"/><rect x="1" y="10" width="2" height="2"/><rect x="9" y="10" width="2" height="2"/></g></svg>';
@@ -29,13 +30,16 @@ export function upgradeBtn(label, onClick, size = '') {
   return b;
 }
 
-/** EARLY BIRD · $12 ~~$19~~ · "Pay once, keep it forever. For the first 100 people." with an action (a button or a link) inside. */
+/** EARLY BIRD · $12 ~~$19~~ · "Pay once, keep it forever. For the first 100 people." until EARLY_BIRD_UNTIL, then
+ * ONE-TIME · $19 · "Pay once, keep it forever. No subscription.", with an action (a button or a link) inside. */
 export function priceTag({ big = false, action = null } = {}) {
   const p = h('div', 'pricetag' + (big ? ' big' : '') + (action ? ' withbtn' : ''));
   const l = h('div', 'pt-l');
   const top = h('div', 'pt-top');
-  top.append(h('span', 'pt-badge', t('priceBadge')), h('b', '', '$12'), h('s', '', '$19'));
-  l.append(top, h('span', 'pt-sub', t('priceSub')));
+  const early = isEarlyBird();
+  top.append(h('span', 'pt-badge', t(early ? 'priceBadge' : 'priceBadgeOnce')), h('b', '', early ? PRICE_EARLY : PRICE_FULL));
+  if (early) top.append(h('s', '', PRICE_FULL));
+  l.append(top, h('span', 'pt-sub', t(early ? 'priceSub' : 'priceSubOnce')));
   p.append(l);
   if (action) p.append(action);
   return p;

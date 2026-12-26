@@ -5,6 +5,7 @@ import { uiLang } from './i18n.js';
 
 export const MSG = Object.freeze({
   HOTKEY: 'tabatha:hotkey', // content script -> background: user pressed Alt+Q in a page
+  WELCOME_OVERLAY: 'tabatha:welcome-overlay', // background -> the welcome page (1.3.11): draw the switcher over yourself
   CYCLE: 'tabatha:cycle',   // background -> open switcher: move selection
   READY: 'tabatha:ready',   // switcher -> background: UI loaded, send queued moves
   CLOSED: 'tabatha:closed', // switcher -> background: UI closed (with reason)
@@ -15,7 +16,9 @@ export const MSG = Object.freeze({
   CAPTURE_ONE: 'tabatha:capture-one', // switcher -> background: show one tab for a moment and capture it
   FLYOUT_DONE: 'tabatha:flyout-done', // first-run flyout dismissed (content script -> background)
   FLIP_TIP: 'tabatha:flip-tip', // the Alt+Q Q tip answered (content script -> background): { act: 'ok'|'never' } (1.3.9)
+  PAGE_CARD: 'tabatha:page-card', // a card on the page after a switch was answered (content script -> background): { kind, act }
   NUDGE: 'tabatha:nudge',   // "use Alt+Q" toast answered (content script -> background): { act: 'try'|'ok'|'never' }
+  MOVE_WINDOW: 'tabatha:move-window', // switcher -> background: put these tabs in a new window ({ tabIds }); the worker does it, since the switcher closes as the new window takes focus
   SLEEP: 'tabatha:sleep',   // switcher -> background, as it closes: unload these tabs ({ tabIds })
   TO_WINDOW: 'tabatha:to-window', // switcher -> background: the page hides or covers the overlay, open Tabatha as a window instead
   DOUBLE_TAP: 'tabatha:double-tap', // switcher -> background: Alt+Q came again right after it opened it: flip to the previous tab ({ src })
@@ -23,10 +26,7 @@ export const MSG = Object.freeze({
   DUPE: 'tabatha:dupe',     // the duplicate note answered (content script -> background): { act: 'go'|'keep' }
   CLOSE_HERE: 'tabatha:close-here', // switcher -> background: close the tab the overlay sits on, then open Tabatha over `next`
   SPACE_OPEN: 'tabatha:space-open', // switcher -> background: open (or focus) this workspace ({ id })
-  TRAILS: 'tabatha:trails', // switcher -> background: the trails since { since } (read in the worker: an overlay frame's storage can be partitioned by the page it sits on)
-  TRAILS_FORGET: 'tabatha:trails-forget', // switcher -> background: these pages ({ steps: [{ tid, i }] }) leave their trails
   STALE_PAGE: 'tabatha:stale-page', // switcher -> background: Tabatha's window came back without a launch (Ctrl+Shift+T): close it, reopen what was meant
-  TRAIL_JUMP: 'tabatha:trail-jump', // switcher -> background: the user is going to a page of a trail from Tabatha ({ tid, i, url, tabId? })
   PAGES: 'tabatha:pages', // switcher -> background: search inside pages ({ q, exact }), read in the worker for the same reason
   PAGES_FORGET: 'tabatha:pages-forget', // switcher -> background: delete the saved page text (all, or { site }'s), in the worker for the same reason
   PAGES_COUNT: 'tabatha:pages-count', // switcher -> background: how many pages have saved text
@@ -42,7 +42,7 @@ export const MSG = Object.freeze({
 });
 
 // Messages between the overlay iframe and the content-script code that hosts it.
-export const FRAME_MSG = Object.freeze({ LAUNCH: 'launch', READY: 'ready', CLOSE: 'close' });
+export const FRAME_MSG = Object.freeze({ LAUNCH: 'launch', READY: 'ready', CLOSE: 'close', RELEASE: 'release', STAY: 'stay' });
 
 export const KEY = Object.freeze({
   MRU: 'mru',                 // number[] tab ids, most recent first
@@ -60,7 +60,6 @@ export const KEY = Object.freeze({
   SWEEP: 'sweep',             // storage.session: { running, done, total } progress of "Capture all previews"
   STARS: 'stars',             // storage.local: { [normalizedUrl]: { u, ti, t } } pages the user starred
   VIEW: 'view',               // storage.local: { sort, collapsed: string[], panel, ptab, folder } how the switcher lays tabs out
-  FLIP_NUDGE: 'flipTip',      // storage.local: { day, shown, last, never } the Alt+Q Q tip (1.3.9; never sent anywhere)
   NUDGE: 'nudge',             // storage.local: { day, runs, shown, last, never } the "use Alt+Q" nudge (never sent anywhere)
   LAST_OPEN: 'lastOpen',      // storage.session: when the switcher last opened
   OWN_OPEN: 'ownOpen',        // storage.session: { until } Tabatha itself is opening pages (restore, reopen...): the duplicate note stays quiet
@@ -97,7 +96,8 @@ export const PREVIEW_PREFIX = 'data:image/jpeg;base64,';
 
 export const WINDOW_STATES = Object.freeze(['normal', 'maximized', 'fullscreen']);
 export const MODES = Object.freeze(['overlay', 'window']);
-export const CLOSE_REASONS = Object.freeze(['cancel', 'switch', 'restore', 'blur', 'stale']); // 'stale': a copy nobody was using stepped aside (lib/stale.js)
+export const CLOSE_REASONS = Object.freeze(['cancel', 'switch', 'restore', 'blur', 'stale', 'quick']); // 'quick': Alt+Shift+Q while open (the worker makes the switch)
+// 'stale': a copy nobody was using stepped aside (lib/stale.js)
 
 export const LIMITS = Object.freeze({
   THUMB_MAX: 560,               // px, longest side of a stored thumbnail
@@ -142,6 +142,7 @@ export const LIMITS = Object.freeze({
   SWEEP_WAKE_MS: 10000,        // a tab Chrome had unloaded (asleep, or not loaded since it started) gets this long to load once told to
   SWEEP_SHOT_MS: 4000,         // a screenshot Chrome doesn't hand over by then (a sign-in or other Chrome box on the page) is skipped
   FLYOUT_WINDOW_MS: 30 * 60 * 1000, // the first-run flyout is offered for this long after install
+  PAGE_CARD_SHOW_MS: 20000,     // a card on the page after a switch (the Pro card, the Alt+S news) stays this long unless answered
   FLYOUT_SHOW_MS: 20000,        // ...and stays on a page this long unless dismissed
   WELCOME_WAIT_MS: 15000,       // a new install's welcome page that hasn't answered by then (offline) gets the flyout instead
   DOUBLE_TAP_MS: 400,           // Alt+Q twice within this long (the first press opened the switcher) flips to the previous tab
@@ -149,6 +150,9 @@ export const LIMITS = Object.freeze({
   STALE_DAYS: 7,                // "Not used in 7+ days"
   DUPE_SHOW_MS: 6000,           // the duplicate note stays this long (hover pauses it)
   OWN_OPEN_MS: 10000,           // after Tabatha opens pages itself, the duplicate note stays quiet this long
+  META_BATCH_MS: 5000,          // tab titles/addresses for the closed-tab log are written at most this often (lib/store.js rememberTab)
+  CAPTURE_FRESH_MS: 120000,     // switching to a tab whose preview is younger than this takes no new screenshot (a page that loads does)
+  PRE_CAPTURE_STALE_MS: 30000,  // Alt+Q waits (PRE_CAPTURE_MS at most) for a new screenshot of the current tab only if its own is older than this
   SNAPSHOT_MS: 3000,            // the open windows are written down at most this often (lastSession)
   SNAPSHOT_CLOSE_MS: 10000,     // ...but this long after a window closes: when Chrome quits, the worker stops before it (keeps the real session)
   SESSION_MAX_TABS: 500,        // tabs kept per window in a snapshot
@@ -221,6 +225,12 @@ export const REVIEW = Object.freeze({
 // The early-bird price ($12 for the first 100) is offered in Tabatha until this moment (local midnight, 1 Dec 2026).
 // Tabatha can't see how many spots are left (no network), so the strip promises no spot; /pro shows the real price.
 export const EARLY_BIRD_UNTIL = new Date(2026, 11, 1).getTime();
+// The price Tabatha shows: $12 with $19 struck through until EARLY_BIRD_UNTIL, then $19 (the site's checkout picks the
+// real price; from 1 Dec 2026 12:00 UTC that is $19 for everyone but the waitlist).
+export const isEarlyBird = (now = Date.now()) => now < EARLY_BIRD_UNTIL;
+export const PRICE_EARLY = '$12';
+export const PRICE_FULL = '$19';
+export const priceNow = (now = Date.now()) => (isEarlyBird(now) ? PRICE_EARLY : PRICE_FULL);
 
 export const REVIEW_URL = 'https://chromewebstore.google.com/detail/edjglhlabdmgacehahfdjjffapbkaekk/reviews?utm_source=extension';
 // The website (viewtabatha.com; the old tabatha-vert address redirects to it). Links only: the extension never sends anything there itself.
@@ -247,4 +257,8 @@ export const SHOW_PRO = true;
 
 export const SWITCHER_PAGE = 'switcher.html';
 export const SWEEP_PAGE = 'sweep.html';
+// The welcome page (1.3.11): how to use Tabatha. Opened on install and from Help in the switcher. It lives in the
+// extension, not on the website, so it can show the shortcuts Chrome really gave Tabatha and open
+// chrome://extensions/shortcuts (a website can't). The website's /welcome stays for older versions.
+export const WELCOME_PAGE = 'welcome.html';
 export const COFFEE_URL = 'https://buymeacoffee.com/vey9utb';

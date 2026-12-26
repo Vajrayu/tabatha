@@ -15,7 +15,7 @@ export const USAGE_ASK_GAP_MS = 2 * 86400e3; // never within 2 days of the ratin
 export const COUNT_KEYS = Object.freeze([
   'opens', 'opens_key', 'opens_icon', 'opens_startup', 'searches', 'page_searches', 'web_searches', 'switches', 'closes',
   'double_taps', 'reopens', 'restores', 'restore_card', 'captures', 'stars', 'dupes_closed', 'acts', 'panel', 'bookmarks',
-  'filters', 'sort_changes', 'group_changes', 'metrics', 'map', 'spaces_saved', 'spaces_opened', 'settings',
+  'filters', 'sort_changes', 'group_changes', 'metrics', 'spaces_saved', 'spaces_opened', 'settings',
   'tour_done', 'tour_skipped', 'tip_alt_q', 'tip_flip', 'dupe_note', 'review_ask',
   'rate_good', 'rate_okay', 'rate_bad', 'rate_never', 'rate_later', 'review_click', 'survey_click', 'win_named', 'site_rules',
   'pref_startup', 'pref_restore', 'pref_closed', 'pref_dupe', 'pref_nudge', 'pref_flip', 'pref_pages', 'groups_on', 'history_on',

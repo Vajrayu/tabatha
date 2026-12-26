@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="welPageTitle">How to use Tabatha</title>
+  <link rel="icon" href="icons/icon32.png">
+  <link rel="stylesheet" href="welcome.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <span class="brand"><span id="ybit-top"></span><b>Tabatha</b></span>
+      <nav class="jump" data-i18n-aria="welJumpAria">
+        <a href="#switch" data-t="welNavSwitch"></a>
+        <a href="#back" data-t="welNavBack"></a>
+        <a href="#search" data-t="welNavSearch"></a>
+        <a href="#fix" data-i18n="welNavFix">Fixes</a>
+        <a href="#pro" id="nav-pro" hidden>Pro</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <p class="kicker" id="kicker" data-i18n="welKicker">How to use Tabatha</p>
+      <h1 data-i18n="welH1">Two shortcuts do most of the work</h1>
+      <p class="lead" data-t="welLead"></p>
+      <div class="pair">
+        <a class="pick" href="#switch">
+          <span class="caps"><kbd data-alt></kbd><i>+</i><kbd>Q</kbd></span>
+          <span><b data-i18n="welPickSwitch"></b><small data-i18n="welPickSwitchS"></small></span>
+        </a>
+        <a class="pick" href="#back">
+          <span class="caps"><kbd data-alt></kbd><i>+</i><kbd>Shift</kbd><i>+</i><kbd>Q</kbd></span>
+          <span><b data-i18n="welPickBack"></b><small data-i18n="welPickBackS"></small></span>
+        </a>
+        <a class="pick" href="#search">
+          <span class="caps"><kbd data-alt></kbd><i>+</i><kbd>S</kbd></span>
+          <span><b data-i18n="welPickSearch">Find a tab</b><small data-i18n="welPickSearchS">Opens Tabatha with the cursor in search</small></span>
+        </a>
+      </div>
+      <div id="setup" class="setup" role="alert" hidden>
+        <p><b id="setup-t"></b> <span data-i18n="welSetupB"></span></p>
+        <button id="setup-go" class="pix lime" type="button" data-i18n="welSetupBtn">Set a shortcut</button>
+      </div>
+    </section>
+
+    <section id="keys" class="card status" aria-labelledby="keys-h">
+      <div class="cardhead">
+        <h2 id="keys-h" data-i18n="welKeysH">Your shortcuts in this Chrome</h2>
+        <button id="change" class="pix" type="button" data-i18n="welChange">Change shortcuts</button>
+      </div>
+      <ul id="keylist" class="keylist"></ul>
+      <p id="keys-done" class="done" role="status" hidden></p>
+      <p id="keys-missing" class="warn" data-i18n="welNotSetNote" hidden></p>
+      <p class="fine" data-i18n="welChangeNote">Opens chrome://extensions/shortcuts, where Chrome keeps the shortcuts of every extension.</p>
+    </section>
+
+    <section id="switch" class="feature" aria-labelledby="switch-h">
+      <div class="text">
+        <h2 id="switch-h" data-t="welQH"></h2>
+        <ol class="steps">
+          <li data-t="welQ1"></li>
+          <li data-t="welQ2"></li>
+          <li data-t="welQ3"></li>
+        </ol>
+        <p class="note" data-i18n="welQOrder">Tabs are listed in the order you last used them, so the tab you want is usually one or two presses away.</p>
+        <p class="try"><span data-t="welQTry"></span></p>
+      </div>
+      <div class="demo vid" aria-hidden="true"><video src="media/demo-q.webm" data-still="2.4" autoplay loop muted playsinline></video></div>
+    </section>
+
+    <section id="back" class="feature" aria-labelledby="back-h">
+      <div class="text">
+        <h2 id="back-h" data-t="welBH"></h2>
+        <ol class="steps">
+          <li data-t="welB1"></li>
+          <li data-t="welB2"></li>
+        </ol>
+        <p class="try"><span data-t="welBTry"></span></p>
+      </div>
+      <div class="demo vid" aria-hidden="true"><video src="media/demo-b.webm" data-still="1.6" autoplay loop muted playsinline></video></div>
+    </section>
+
+    <section id="search" class="feature" aria-labelledby="search-h">
+      <div class="text">
+        <h2 id="search-h" data-t="welSH"></h2>
+        <ol class="steps">
+          <li data-t="welS1"></li>
+          <li data-i18n="welS2">Type a few letters from the page title or the site's name, then press Enter to open the first match.</li>
+          <li data-i18n="welS3">It searches your open tabs and the tabs you closed in the last 7 days. To find words written on the page itself, turn on Search inside pages in Tabatha's Settings.</li>
+        </ol>
+        <p class="note" data-t="welS4"></p>
+        <p class="try"><span data-t="welSTry"></span></p>
+      </div>
+      <div class="demo vid" aria-hidden="true"><video src="media/demo-s.webm" data-still="3.6" autoplay loop muted playsinline></video></div>
+    </section>
+
+    <section id="fix" class="fixes" aria-labelledby="fix-h">
+      <h2 id="fix-h" data-i18n="welFixH">If something doesn't work</h2>
+      <details open>
+        <summary data-i18n="welFixKeyT">The shortcut does nothing</summary>
+        <p data-i18n="welFixKeyB"></p>
+        <p><button class="lnk" type="button" data-act="shortcuts" data-i18n="welChange">Change shortcuts</button></p>
+      </details>
+      <details>
+        <summary data-i18n="welFixWinT">Tabatha opened in its own window</summary>
+        <p data-i18n="welFixWinB"></p>
+      </details>
+      <details>
+        <summary data-t="welFixStayT"></summary>
+        <p data-t="welFixStayB"></p>
+      </details>
+      <details>
+        <summary data-i18n="welFixClashT">The shortcut does something else</summary>
+        <p data-t="welFixClashB"></p>
+        <p><button class="lnk" type="button" data-act="shortcuts" data-i18n="welChange">Change shortcuts</button></p>
+      </details>
+      <details>
+        <summary data-i18n="welFixSlowT">Is Tabatha slowing Chrome down?</summary>
+        <p data-i18n="welFixSlowB1"></p>
+        <p data-i18n="welFixSlowB2"></p>
+        <p><span data-i18n="welFixSlowB3"></span> <button class="lnk" type="button" data-act="feedback" data-i18n="welTellMe">Tell me</button></p>
+      </details>
+    </section>
+
+    <section id="inside" class="card inside" aria-labelledby="inside-h">
+      <h2 id="inside-h" data-i18n="welInH">Keys inside Tabatha</h2>
+      <dl class="keytable" id="keytable"></dl>
+      <p class="fine" data-i18n="welInMore">Tab groups, closed windows and Settings are in the bars around the tabs. The full manual is on the website.</p>
+    </section>
+
+    <section id="pro" class="card pro" aria-labelledby="pro-h" hidden>
+      <div class="prohead">
+        <span id="ybit-pro"></span>
+        <div>
+          <h2 id="pro-h" data-i18n="welProH">Tabatha Pro</h2>
+          <p class="lead" data-i18n="welProLead">Everything above is free and stays free. Pro is for when you want Tabatha to remember further back.</p>
+        </div>
+      </div>
+      <ul class="prolist">
+        <li data-i18n="welPro1"></li>
+        <li data-i18n="welPro2"></li>
+        <li data-i18n="welPro3"></li>
+        <li data-i18n="welPro5"></li>
+      </ul>
+      <div class="buy">
+        <button id="upgrade" class="pix lime" type="button" data-i18n="welProBtn">Upgrade to Pro</button>
+        <span id="price" class="price"></span>
+      </div>
+    </section>
+    <p id="pro-on" class="proon" data-i18n="welProOn" hidden></p>
+  </main>
+
+  <footer class="wrap foot">
+    <button class="lnk" type="button" data-act="manual" data-i18n="welManual">Full manual</button>
+    <button class="lnk" type="button" data-act="feedback" data-i18n="welFeedback">Send feedback</button>
+    <span class="grow"></span>
+    <span class="fine" data-i18n="welPrivacy">Previews and page text are kept on this computer.</span>
+  </footer>
+
+  <script src="hotkey.js"></script>
+  <script type="module" src="welcome.js"></script>
+</body>
+</html>

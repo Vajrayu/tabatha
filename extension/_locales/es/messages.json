@@ -15,7 +15,10 @@
   "message": "Abrir Tabatha / pestaña siguiente"
  },
  "cmdReverse": {
-  "message": "Abrir Tabatha / pestaña anterior"
+  "message": "Volver a la pestaña en la que acababas de estar"
+ },
+ "cmdSearch": {
+  "message": "Abrir Tabatha para buscar"
  },
  "actionTitle": {
   "message": "Tabatha (Alt+Q)"
@@ -735,7 +738,7 @@
   "message": "Ayuda"
  },
  "helpTitle": {
-  "message": "El manual de Tabatha, en la web"
+  "message": "Cómo usar Tabatha: los atajos, la búsqueda y qué hacer si una tecla no funciona"
  },
  "feedback": {
   "message": "Comentarios"
@@ -1484,6 +1487,12 @@
  "priceSub": {
   "message": "Pago único, para siempre. Para las primeras 100 personas."
  },
+ "priceBadgeOnce": {
+  "message": "PAGO ÚNICO"
+ },
+ "priceSubOnce": {
+  "message": "Pago único, para siempre. Sin suscripción."
+ },
  "freeNoteHead": {
   "message": "¿Aún no? No pasa nada."
  },
@@ -1698,7 +1707,7 @@
   "message": "Mostrar las pestañas cerradas hace poco (la búsqueda las sigue encontrando)"
  },
  "setKeys": {
-  "message": "Atajo de teclado"
+  "message": "Abrir Tabatha"
  },
  "setKeysNone": {
   "message": "Sin asignar"
@@ -1922,159 +1931,6 @@
  "wsProLink": {
   "message": "Tantos como quieras con Pro →"
  },
- "mapTitle": {
-  "message": "Rutas"
- },
- "mapLoading": {
-  "message": "Buscando tus rutas…"
- },
- "modeAria": {
-  "message": "Mostrar pestañas o rutas"
- },
- "modeTabs": {
-  "message": "Pestañas"
- },
- "modeTrails": {
-  "message": "Rutas"
- },
- "modeTrailsTitle": {
-  "message": "Cómo llegaste a cada página: las páginas por las que pasaste y las pestañas que abrieron"
- },
- "trRangeAria": {
-  "message": "Rutas de"
- },
- "trRangePro": {
-  "message": "30 días de rutas vienen con Pro"
- },
- "trMenu": {
-  "message": "Opciones de la ruta"
- },
- "trProTitle": {
-  "message": "Haz más con una ruta"
- },
- "trProText": {
-  "message": "Con Pro: ve todas las páginas de una ruta, ábrelas como pestañas, haz un grupo de pestañas, guárdalas en marcadores, quita páginas."
- },
- "trOpenTabs": {
-  "message": "Abrir sus $1 páginas como pestañas"
- },
- "trMakeGroup": {
-  "message": "Hacer un grupo de pestañas"
- },
- "trWorkspace": {
-  "message": "Guardar como espacio de trabajo"
- },
- "trCloseTabs_one": {
-  "message": "Cerrar su pestaña abierta"
- },
- "trCloseTabs_other": {
-  "message": "Cerrar sus $1 pestañas abiertas"
- },
- "trForget": {
-  "message": "Quitar esta ruta"
- },
- "trForgetSure": {
-  "message": "Haz clic otra vez para quitarla"
- },
- "trGrouped": {
-  "message": "Grupo «$1» creado."
- },
- "trOpened_one": {
-  "message": "$1 página abierta."
- },
- "trOpened_other": {
-  "message": "$1 páginas abiertas."
- },
- "trForgot_one": {
-  "message": "$1 página quitada de tus rutas."
- },
- "trForgot_other": {
-  "message": "$1 páginas quitadas de tus rutas."
- },
- "trOpenN_one": {
-  "message": "$1 abierta"
- },
- "trOpenN_other": {
-  "message": "$1 abiertas"
- },
- "trLocked_one": {
-  "message": "$1 página más"
- },
- "trLocked_other": {
-  "message": "$1 páginas más"
- },
- "trLockedBody": {
-  "message": "Las páginas intermedias se guardan para ti."
- },
- "trRemovePage": {
-  "message": "Quitar de la ruta"
- },
- "trEarlier": {
-  "message": "Visitada"
- },
- "trNewTab": {
-  "message": "pestaña nueva"
- },
- "trNone": {
-  "message": "Aún no hay rutas. Al ir de página en página, el camino de cada pestaña aparece aquí."
- },
- "setTrails": {
-  "message": "Guardar rutas"
- },
- "setTrailsNote": {
-  "message": "Cómo llegaste a cada página, guardado en este ordenador 7 días. Desactivarlo las borra."
- },
- "setTrailsNotePro": {
-  "message": "Cómo llegaste a cada página, guardado en este ordenador 90 días. Desactivarlo las borra."
- },
- "trHere": {
-  "message": "Estás aquí"
- },
- "trHint": {
-  "message": "Cada fila es un camino: las páginas que recorriste, en orden →. «↳ pestaña nueva» es una página que un sitio abrió en otra pestaña."
- },
- "trSortAria": {
-  "message": "Ordenar rutas por"
- },
- "trSortRecent": {
-  "message": "Recientes"
- },
- "trSortLongest": {
-  "message": "Más largas"
- },
- "trSortOpen": {
-  "message": "Más abiertas"
- },
- "trSortName": {
-  "message": "A–Z"
- },
- "trShowAria": {
-  "message": "Qué rutas"
- },
- "trShowAll": {
-  "message": "Todas"
- },
- "trShowOpen": {
-  "message": "Abiertas"
- },
- "trShowClosed": {
-  "message": "Cerradas"
- },
- "mapCopy": {
-  "message": "COPIA"
- },
- "mapProLink": {
-  "message": "Rutas con Pro →"
- },
- "flipTitle": {
-  "message": "¿Vas y vienes?"
- },
- "flipBody": {
-  "message": "$1 (Q dos veces) te lleva directo a la pestaña anterior."
- },
- "setFlip": {
-  "message": "De vez en cuando, un consejo sobre Alt+Q Q (volver a la pestaña anterior)"
- },
  "usageTitle": {
   "message": "¿Ayudas a mejorar Tabatha?"
  },
@@ -2127,7 +1983,7 @@
   "message": "Elige exactamente qué pestañas vuelven"
  },
  "pcMore": {
-  "message": "…y además rutas completas y búsqueda en páginas sin límite →"
+  "message": "…y además búsqueda en páginas sin límite →"
  },
  "pcFine": {
   "message": "¿Aún no? Todo lo gratis seguirá siendo gratis, para siempre."
@@ -2343,13 +2199,7 @@
   "message": "Un truco más: de vuelta en un parpadeo."
  },
  "onbTapBody": {
-  "message": "Mantén $1 y pulsa Q dos veces, rápido. Saltas a la pestaña en la que estabas antes."
- },
- "onbTapAgain": {
-  "message": "¡Otra vez, rápido!"
- },
- "onbTapFaster": {
-  "message": "Un poco más rápido: mantén $1 y luego Q Q."
+  "message": "Desde cualquier página, pulsa $1+Shift+Q: estás en la pestaña en la que estabas antes. Pruébalo."
  },
  "onbTapGot": {
   "message": "¡Eso es!"
@@ -2358,22 +2208,22 @@
   "message": "Ahora otra vez, para volver enseguida."
  },
  "onbBackBody": {
-  "message": "Las mismas teclas: mantén $1 y pulsa Q dos veces."
+  "message": "Las mismas teclas: $1+Shift+Q."
  },
  "onbEndTitle": {
-  "message": "Eso es el doble toque."
+  "message": "Eso es Alt+Shift+Q: ida y vuelta."
  },
  "onbEndBody": {
-  "message": "Desde cualquier página, mantén $1 y pulsa Q dos veces: vuelves a la pestaña que acabas de dejar, y Tabatha ni se muestra. Fin del recorrido."
+  "message": "Desde cualquier página, $1+Shift+Q te lleva a la pestaña que acabas de dejar, y otra pulsación te devuelve. $1+Q abre Tabatha para ver todas tus pestañas y $1+S la abre para buscar. Fin del recorrido."
  },
  "onbEndSay": {
   "message": "Listo."
  },
  "walkTapTitle": {
-  "message": "De vuelta en un parpadeo."
+  "message": "Alt+Shift+Q te lleva atrás."
  },
  "walkTapBody": {
-  "message": "Mantén $1 y pulsa Q dos veces, rápido: vuelves a la pestaña que acabas de dejar. Si pulsas Q despacio, Tabatha recorre las pestañas, como siempre."
+  "message": "$1+Q ahora abre Tabatha y se queda abierta. Para volver directamente a la pestaña que acabas de dejar, pulsa $1+Shift+Q. Púlsalo otra vez y vuelves a donde empezaste."
  },
  "walkTapGot": {
   "message": "Eso es. Desde cualquier página, te lleva de vuelta al instante."
@@ -2402,6 +2252,9 @@
  "psTitle": {
   "message": "Nunca más pierdas una pestaña."
  },
+ "psKickerUpd": {
+  "message": "ACTUALIZADO A $1 · TABATHA PRO"
+ },
  "psLead": {
   "message": "Chrome olvida lo que cerraste. Pro lo recuerda 90 días, y sigue mejorando."
  },
@@ -2423,6 +2276,12 @@
  "psBinS": {
   "message": "Aparta las pestañas que quizá necesites. Si no, se van solas. Llega en noviembre."
  },
+ "psPagesT": {
+  "message": "Busca dentro de cada página"
+ },
+ "psPagesS": {
+  "message": "Encuentra una pestaña por cualquier palabra escrita en ella, todas las veces que quieras. La versión gratis tiene 3 búsquedas en páginas al día."
+ },
  "psSpaceT": {
   "message": "Un navegador por proyecto"
  },
@@ -2430,10 +2289,10 @@
   "message": "Trabajo, investigación, el viaje del fin de semana: cambia todo tu conjunto de pestañas en un momento. Pronto."
  },
  "psMoreT": {
-  "message": "Y sigue creciendo →"
+  "message": "Y algo más →"
  },
  "psMoreS": {
-  "message": "Búsqueda dentro de las páginas, reglas de limpieza, modo concentración y más. Míralo todo en viewtabatha.com"
+  "message": "Nombres de ventana que siguen ahí tras reiniciar Chrome. Míralo todo en viewtabatha.com"
  },
  "psLater": {
   "message": "Ahora no"
@@ -2444,43 +2303,349 @@
  "onbTypeTry": {
   "message": "No hace falta hacer clic en el cuadro: escribe parte del nombre de una pestaña. Prueba una de estas:"
  },
- "onbTapPage": {
-  "message": "Funciona en cualquier página, así que probémoslo en esta. Tabatha se aparta; una tarjetita en la página te dice qué pulsar."
- },
- "onbTapGo": {
-  "message": "Enséñamelo"
- },
- "onbTapChrome": {
-  "message": "Chrome no deja a Tabatha dibujar en sus propias páginas, como esta. Abre «$1» (resaltada) y pruébalo allí."
- },
- "onbTapChromeAny": {
-  "message": "Chrome no deja a Tabatha dibujar en sus propias páginas, como esta. Abre cualquier página web (hay una resaltada) y pruébalo allí."
- },
- "onbTapTakeMe": {
-  "message": "Llévame allí"
- },
- "lsnTitle1": {
-  "message": "Mantén $1 y pulsa Q dos veces, rápido."
- },
- "lsnBody1": {
-  "message": "Saltas a la pestaña en la que estabas antes. Luego repítelo para volver aquí."
- },
- "lsnTitle2": {
-  "message": "Otra vez: $1 + Q Q."
- },
- "lsnBody2": {
-  "message": "De vuelta a donde empezaste."
- },
- "lsnTitle3": {
-  "message": "Eso es el doble toque."
- },
- "lsnBody3": {
-  "message": "Ahora pulsa $1+Q una vez para seguir con el recorrido."
- },
- "lsnClose": {
-  "message": "Cerrar"
- },
  "psClose": {
   "message": "Cerrar"
+ },
+ "walkDatesBody": {
+  "message": "Con Pro, dos más: Abierta el y Cerrada el, para encontrar pestañas por el día en que las abriste o cerraste."
+ },
+ "walkSitesBody": {
+  "message": "Sitios: añade un sitio para que no tenga vistas previas y sus páginas no se lean en la búsqueda dentro de páginas."
+ },
+ "walkWinNamesBody": {
+  "message": "Los nombres que das a tus ventanas ahora vuelven después de reiniciar Chrome."
+ },
+ "fix1310Battery": {
+  "message": "Tabatha gasta mucha menos batería: ya no hace una captura en cada cambio de pestaña y escribe mucho menos en el disco en segundo plano."
+ },
+ "fix1310Slow": {
+  "message": "Con cientos de pestañas, Tabatha vuelve a abrirse rápido justo después de iniciar Chrome (podía tardar varios segundos)."
+ },
+ "fix1310MoveWin": {
+  "message": "A ventana nueva mueve todas las pestañas que marcaste, no solo la primera."
+ },
+ "fix1310Quiet": {
+  "message": "Menos ventanas emergentes: la tarjeta para recuperar ventanas, el aviso de “ya abierta” y el consejo de Alt+Q en las páginas están apagados salvo que los actives en Ajustes."
+ },
+ "fix1310PageTry": {
+  "message": "Una búsqueda dentro de páginas que no encuentra nada ya no gasta una de las búsquedas gratis del día."
+ },
+ "welPageTitle": {
+  "message": "Cómo usar Tabatha"
+ },
+ "welJumpAria": {
+  "message": "En esta página"
+ },
+ "welNavSwitch": {
+  "message": "$1+Q"
+ },
+ "welNavBack": {
+  "message": "$1+Shift+Q"
+ },
+ "welNavSearch": {
+  "message": "$1+S"
+ },
+ "welNavFix": {
+  "message": "Soluciones"
+ },
+ "welKickerNew": {
+  "message": "Tabatha está instalada"
+ },
+ "welKickerHelp": {
+  "message": "Ayuda"
+ },
+ "welH1": {
+  "message": "Tres atajos hacen casi todo el trabajo"
+ },
+ "welLead": {
+  "message": "$1+Q abre Tabatha: todas tus pestañas abiertas, con vistas previas. $1+Shift+Q te devuelve directamente a la pestaña en la que acababas de estar, como Alt+Tab con las ventanas. $1+S abre Tabatha con el cursor ya en el buscador. Si un atajo no responde, las soluciones están más abajo en esta página."
+ },
+ "welPickSwitch": {
+  "message": "Ver tus pestañas"
+ },
+ "welPickSwitchS": {
+  "message": "Todas, con vistas previas"
+ },
+ "welPickBack": {
+  "message": "Volver"
+ },
+ "welPickBackS": {
+  "message": "A la pestaña en la que acababas de estar"
+ },
+ "welPickSearch": {
+  "message": "Encontrar una pestaña"
+ },
+ "welPickSearchS": {
+  "message": "Abre Tabatha con el cursor en el buscador"
+ },
+ "welKeysH": {
+  "message": "Tus atajos en este Chrome"
+ },
+ "welKeySwitch": {
+  "message": "Abrir Tabatha"
+ },
+ "welKeySearch": {
+  "message": "Abrir Tabatha para buscar"
+ },
+ "welKeyBack": {
+  "message": "Volver a la pestaña en la que acababas de estar"
+ },
+ "welNotSet": {
+  "message": "Sin asignar"
+ },
+ "welNotSetNote": {
+  "message": "Chrome no le ha dado este atajo a Tabatha, normalmente porque otra extensión pidió las mismas teclas antes. Pulsa Cambiar atajos y elige uno."
+ },
+ "welChange": {
+  "message": "Cambiar atajos"
+ },
+ "welChangeNote": {
+  "message": "Se abre chrome://extensions/shortcuts, la página donde Chrome guarda los atajos de todas tus extensiones."
+ },
+ "welSetupT": {
+  "message": "$1 todavía no está asignado en este Chrome."
+ },
+ "welSetupB": {
+  "message": "Seguramente otra extensión tomó esas teclas antes. Elige unas libres en la página de atajos de Chrome. Cuando asignes uno, esta página vuelve sola."
+ },
+ "welSetupBtn": {
+  "message": "Asignar un atajo"
+ },
+ "welSetDone": {
+  "message": "Listo. $1 ahora abre Tabatha. Pruébalo en esta página."
+ },
+ "welSetDoneS": {
+  "message": "Listo. $1 ahora abre la búsqueda de Tabatha. Pruébalo en esta página."
+ },
+ "welQH": {
+  "message": "$1+Q: todas tus pestañas a la vez"
+ },
+ "welQ1": {
+  "message": "Pulsa $1+Q. Tabatha se abre sobre la página y se queda abierta, con la pestaña que usaste antes de esta ya seleccionada."
+ },
+ "welQ2": {
+  "message": "Elige una pestaña con las flechas y pulsa Enter, o haz clic en ella. Esc cierra Tabatha."
+ },
+ "welQ3": {
+  "message": "Si ya sabes adónde vas, mantén $1 y pulsa Q otra vez. Cada pulsación retrocede una pestaña, y al soltar $1 vas a ella."
+ },
+ "welQOrder": {
+  "message": "Las pestañas aparecen en el orden en que las usaste por última vez, así que la que buscas suele estar a una o dos pulsaciones."
+ },
+ "welQTry": {
+  "message": "Pruébalo aquí: pulsa $1+Q."
+ },
+ "welBH": {
+  "message": "$1+Shift+Q: vuelve a la pestaña en la que acababas de estar"
+ },
+ "welB1": {
+  "message": "Pulsa $1+Shift+Q y estás en la pestaña que usaste antes de esta. Tabatha no se abre: solo cambias de pestaña."
+ },
+ "welB2": {
+  "message": "Púlsalo otra vez para volver. Ir y venir entre dos pestañas, como un artículo y tus notas, es una sola tecla."
+ },
+ "welBTry": {
+  "message": "Pruébalo aquí: pulsa $1+Shift+Q y luego otra vez para volver a esta página."
+ },
+ "welSH": {
+  "message": "$1+S: encuentra una pestaña escribiendo"
+ },
+ "welS1": {
+  "message": "Pulsa $1+S en cualquier pestaña. Tabatha se abre y se queda abierta, con el cursor en el buscador."
+ },
+ "welS2": {
+  "message": "Escribe unas letras del título de la página o del nombre del sitio. Enter abre el primer resultado."
+ },
+ "welS3": {
+  "message": "Busca en tus pestañas abiertas y en las que cerraste en los últimos 7 días (90 con Pro). Para encontrar palabras escritas en la propia página, activa «Buscar dentro de las páginas que visitas» en los Ajustes de Tabatha."
+ },
+ "welS4": {
+  "message": "Con Tabatha abierta puedes empezar a escribir sin más. Dentro de Tabatha, $1+S marca con estrella la pestaña seleccionada."
+ },
+ "welSTry": {
+  "message": "Pruébalo aquí: pulsa $1+S."
+ },
+ "welFixH": {
+  "message": "Si algo no funciona"
+ },
+ "welFixKeyT": {
+  "message": "El atajo no hace nada"
+ },
+ "welFixKeyB": {
+  "message": "Chrome da cada atajo a una sola extensión. Si otra extensión lo tomó antes, la lista al principio de esta página dice Sin asignar. Elige otras teclas en la página de atajos de Chrome. Mientras tanto, las teclas siguen funcionando en sitios web normales, pero no en las páginas propias de Chrome. También puedes abrir Tabatha con su icono en la barra (fíjalo desde el menú de la pieza de puzle)."
+ },
+ "welFixWinT": {
+  "message": "Tabatha se abrió en su propia ventana"
+ },
+ "welFixWinB": {
+  "message": "Chrome no deja que las extensiones dibujen sobre sus propias páginas, como una pestaña nueva, la Configuración o la Chrome Web Store. Ahí Tabatha se abre como una ventana pequeña, y lo mismo pasa en páginas con un filtro de modo oscuro. La ventana se cierra en cuanto eliges una pestaña o pulsas Esc."
+ },
+ "welFixStayT": {
+  "message": "$1+Q ya no cambia de pestaña al instante"
+ },
+ "welFixStayB": {
+  "message": "Desde la versión 1.3.11, $1+Q abre Tabatha y se queda abierta, para que mires antes de elegir. Volver rápido a la última pestaña ahora es $1+Shift+Q."
+ },
+ "welFixClashT": {
+  "message": "El atajo hace otra cosa"
+ },
+ "welFixClashB": {
+  "message": "Puede que otra aplicación de tu ordenador use las mismas teclas. Dale a Tabatha unas teclas que no use nada más, en la página de atajos de Chrome. En Mac, Option+S suele escribir ß y Tabatha lo usa en las páginas web: si necesitas esa letra, elige otro atajo para buscar."
+ },
+ "welFixSlowT": {
+  "message": "¿Tabatha hace que Chrome vaya lento?"
+ },
+ "welFixSlowB1": {
+  "message": "Para mostrar vistas previas, Tabatha guarda una imagen pequeña de cada pestaña. La toma cuando miras una pestaña, y no la toma si esa página ya tiene una de hace menos de dos minutos. Las imágenes se guardan en este ordenador."
+ },
+ "welFixSlowB2": {
+  "message": "Tabatha solo lee el texto de las páginas si activas «Buscar dentro de las páginas que visitas» en los Ajustes. En Sitios, también en los Ajustes, puedes desactivar las vistas previas de cualquier sitio."
+ },
+ "welFixSlowB3": {
+  "message": "En nuestras pruebas con 500 pestañas abiertas, Tabatha se abre en menos de un segundo. Si a ti te va más lento, cuéntame cuántas pestañas tienes más o menos y qué estabas haciendo."
+ },
+ "welTellMe": {
+  "message": "Cuéntamelo"
+ },
+ "welInH": {
+  "message": "Teclas dentro de Tabatha"
+ },
+ "welInMove": {
+  "message": "Moverte entre pestañas"
+ },
+ "welInOpen": {
+  "message": "Ir a la pestaña seleccionada"
+ },
+ "welInClose": {
+  "message": "Cerrar la pestaña seleccionada"
+ },
+ "welInEsc": {
+  "message": "Cerrar Tabatha y quedarte donde estabas"
+ },
+ "welInWin": {
+  "message": "Ver las pestañas de una ventana cada vez (otra vez: la siguiente)"
+ },
+ "welInStar": {
+  "message": "Marcar la página con estrella (el filtro Destacadas las muestra todas)"
+ },
+ "welInFind": {
+  "message": "Ir al buscador"
+ },
+ "welInMore": {
+  "message": "Los grupos de pestañas, las ventanas cerradas y los Ajustes están en las barras alrededor de las pestañas. El manual completo está en la web."
+ },
+ "welProH": {
+  "message": "Tabatha Pro"
+ },
+ "welProLead": {
+  "message": "Todo lo de arriba es gratis y seguirá siéndolo. Pro es para cuando quieres que Tabatha recuerde más atrás."
+ },
+ "welPro1": {
+  "message": "Busca en las pestañas que cerraste hasta hace 90 días. La versión gratuita guarda 7 días."
+ },
+ "welPro2": {
+  "message": "Recupera cualquier ventana que cerraste en los últimos 90 días y elige qué pestañas vuelven. La versión gratuita recupera las 2 últimas ventanas de los últimos 7 días."
+ },
+ "welPro3": {
+  "message": "Busca dentro de las páginas todas las veces que quieras. La versión gratuita tiene 3 búsquedas al día."
+ },
+ "welPro5": {
+  "message": "Nombres de ventana que siguen ahí después de reiniciar Chrome."
+ },
+ "welProBtn": {
+  "message": "Pasar a Pro"
+ },
+ "welProPrice": {
+  "message": "$1, un solo pago. Sin suscripción."
+ },
+ "welProOn": {
+  "message": "Pro está activado en este Chrome. Gracias por apoyar Tabatha."
+ },
+ "welManual": {
+  "message": "Manual completo"
+ },
+ "welFeedback": {
+  "message": "Enviar comentarios"
+ },
+ "welPrivacy": {
+  "message": "Las vistas previas y el texto de las páginas se guardan en este ordenador."
+ },
+ "welDemoHere": {
+  "message": "Esta pestaña"
+ },
+ "welDemoLast": {
+  "message": "La anterior"
+ },
+ "welDemoBefore": {
+  "message": "Dos atrás"
+ },
+ "welDemoOlder": {
+  "message": "Tres atrás"
+ },
+ "welDemoS0": {
+  "message": "Estás leyendo algo."
+ },
+ "welDemoS1": {
+  "message": "Mantén $1 y pulsa Q: queda seleccionada la anterior."
+ },
+ "welDemoS2": {
+  "message": "Sin soltar $1, pulsa Q otra vez: una más atrás."
+ },
+ "welDemoS3": {
+  "message": "Suelta $1: ya estás ahí."
+ },
+ "welDemoT1": {
+  "message": "Vuelos a Lisboa, del 12 al 19 de mayo"
+ },
+ "welDemoT2": {
+  "message": "Receta de pasta al limón"
+ },
+ "welDemoT3": {
+  "message": "Presupuesto T3 (hoja compartida)"
+ },
+ "welDemoT4": {
+  "message": "Opiniones de máquinas de pasta"
+ },
+ "welDemoT5": {
+  "message": "Notas de la reunión diaria"
+ },
+ "welDemoQ": {
+  "message": "pasta"
+ },
+ "news1311": {
+  "message": "Novedad en esta versión: $1+Q abre Tabatha y se queda abierta. $1+Shift+Q te devuelve directamente a la última pestaña, y $1+S abre Tabatha para buscar."
+ },
+ "newsGo": {
+  "message": "Cómo funciona"
+ },
+ "newsClose": {
+  "message": "Ocultar"
+ },
+ "pcNewsT": {
+  "message": "Los atajos de Tabatha han cambiado"
+ },
+ "pcNewsB": {
+  "message": "$1+Q ahora abre Tabatha y se queda abierta. Para volver a la última pestaña, pulsa $1+Shift+Q. $1+S abre Tabatha para buscar."
+ },
+ "pcTry": {
+  "message": "Probar"
+ },
+ "pcGotIt": {
+  "message": "Entendido"
+ },
+ "ucTitle": {
+  "message": "Tabatha Pro, cuando quieras"
+ },
+ "ucUsed": {
+  "message": "Has usado Tabatha $1 veces desde $2."
+ },
+ "ucPro": {
+  "message": "Pro guarda las pestañas y ventanas que cierras 90 días en vez de 7, y te deja buscar dentro de las páginas todas las veces que quieras. $1, un solo pago."
+ },
+ "ucLater": {
+  "message": "Ahora no"
+ },
+ "ucNever": {
+  "message": "No volver a mencionarlo"
  }
 }

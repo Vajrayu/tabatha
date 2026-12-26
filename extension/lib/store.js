@@ -177,6 +177,14 @@ export function savePreview(url, data) {
   return saved;
 }
 
+// When this page's preview was taken (0: none), from the index: no image is read.
+export async function getPreviewTime(url) {
+  const k = keyOf(url);
+  if (!k) return 0;
+  const e = cleanIndex((await L.get(KEY.PREVIEW_INDEX))[KEY.PREVIEW_INDEX])[k];
+  return e && Number.isFinite(e.t) ? e.t : 0;
+}
+
 // Settings → Sites: no previews for a site. Its previews already kept go at once.
 export function forgetPreviewsOn(site) {
   return serial(async () => {
@@ -297,7 +305,18 @@ export function rememberTab(tab) {
   const json = JSON.stringify(m);
   if (lastMeta.get(tab.id) === json) return Promise.resolve();
   lastMeta.set(tab.id, json);
-  return serial(() => S.set({ [tabMetaKey(tab.id)]: m }));
+  // Batched (1.3.10): a page whose title ticks (a timer, an unread count) changed it every second, one write each.
+  metaPending[tabMetaKey(tab.id)] = m;
+  if (!metaFlush) { const p = new Promise((r) => setTimeout(r, LIMITS.META_BATCH_MS)).then(() => metaFlush === p ? flushTabMeta() : null); metaFlush = p; }
+  return metaFlush;
+}
+const metaPending = {};
+let metaFlush = null; // the timed write the pending titles wait for (a closed tab's own flush may come first: then it does nothing)
+function flushTabMeta() {
+  metaFlush = null;
+  const writes = { ...metaPending };
+  for (const k of Object.keys(metaPending)) delete metaPending[k];
+  return Object.keys(writes).length ? serial(() => S.set(writes)) : Promise.resolve();
 }
 
 export function rememberTabs(tabs) {
@@ -311,6 +330,7 @@ export function rememberTabs(tabs) {
 
 export function forgetTabMeta(tabId) {
   lastMeta.delete(tabId);
+  delete metaPending[tabMetaKey(tabId)]; // a batched title still waiting would bring the key back after the remove
   return serial(() => S.remove(tabMetaKey(tabId)));
 }
 
@@ -323,6 +343,7 @@ let closedPending = []; // entries waiting to be written, oldest first
 let closedFlush = null; // the write they wait for
 export function logClosedTab(tabId, lim = FREE_LOG) {
   lastMeta.delete(tabId);
+  if (metaPending[tabMetaKey(tabId)]) flushTabMeta(); // its latest title is still waiting in the batch
   return serial(async () => {
     const k = tabMetaKey(tabId);
     const m = (await S.get(k))[k];
@@ -389,6 +410,7 @@ export async function getOnboard() {
   return {
     at: v && isTime(v.at) ? v.at : 0, flyout: !!(v && v.flyout), tour: !!(v && v.tour), cap: v && typeof v.cap === 'string' ? v.cap.slice(0, 20) : '',
     step: v && TOUR_STEPS.includes(v.step) ? v.step : '', wel: !!(v && v.wel),
+    news: v && typeof v.news === 'string' ? v.news.slice(0, 20) : '', // the version whose news card (on the page, after a switch) was shown
   };
 }
 export function updateOnboard(patch) {
@@ -494,9 +516,6 @@ export async function getView() {
     metrics: v.metrics === true, // the metrics strip (25 Oct): off until the user turns it on with its icon
     trange: ['today', '7', '30'].includes(v.trange) ? v.trange : '7', // time spent over: today, 7 or 30 days (1.3.9)
     ptExact: v.ptExact === true, // search inside pages: Match case (true) or not (the default; 1.3.9)
-    trailRange: ['today', '7', '30'].includes(v.trailRange) ? v.trailRange : '7', // the Trails view's range (1.3.9)
-    trailSort: ['recent', 'longest', 'open', 'name'].includes(v.trailSort) ? v.trailSort : 'recent', // the Trails view's order (1.3.9)
-    trailShow: ['all', 'open', 'closed'].includes(v.trailShow) ? v.trailShow : 'all', // which trails: all, with a tab open, all tabs closed
     closedFold: v.closedFold === true, // "Recently closed" folded to its header (Hide; a search still shows closed tabs)
     gorder: Array.isArray(v.gorder) ? v.gorder.filter((x) => typeof x === 'string' && x.length <= 60).slice(0, 200) : [], // order of saved groups in the panel
   };
@@ -516,13 +535,11 @@ export async function getPrefs() {
   return {
     lang: ['auto', 'en', 'ru', 'es'].includes(v.lang) ? v.lang : 'auto',
     startup: v.startup === true,
-    restoreOffer: v.restoreOffer !== false, // 1.3.7: offer to bring back windows after a restart (on unless turned off)
+    restoreOffer: v.restoreOffer === true, // 1.3.7: offer to bring back windows after a restart (1.3.10: off unless turned on)
     showClosed: v.showClosed !== false, // 1.3.8: the "Recently closed" section (off: only a search shows closed tabs)
-    dupeNote: v.dupeNote !== false, // 1.3.8: the "Already open in another tab" note on pages ("Don't show again" turns it off)
-    nudge: v.nudge !== false, // 1.3.8: the occasional "use Alt+Q" tip on pages ("Don't show again" turns it off)
-    flipTip: v.flipTip !== false, // 1.3.9: the occasional "Alt+Q Q goes back" tip on pages ("Don't show again" turns it off)
+    dupeNote: v.dupeNote === true, // 1.3.8: the "Already open in another tab" note on pages (1.3.10: off unless turned on)
+    nudge: v.nudge === true, // 1.3.8: the occasional "use Alt+Q" tip on pages (1.3.10: off unless turned on)
     pageText: v.pageText === true, // 1.3.9: search inside pages (off until the user turns it on; lib/pagetext.js)
-    trails: v.trails !== false, // 1.3.9: keep trails, how you got to each page (on; off deletes them; lib/trails.js)
     pageSkip: Array.isArray(v.pageSkip) ? v.pageSkip.filter((x) => typeof x === 'string').slice(0, 200) : [], // sites never read
     noPreview: Array.isArray(v.noPreview) ? v.noPreview.filter((x) => typeof x === 'string').slice(0, 200) : [], // 1.3.9: sites never screenshotted
   };
@@ -533,6 +550,19 @@ export function updatePrefs(patch) {
     await L.set({ [KEY.PREFS]: next });
     return next;
   });
+}
+
+// Trails is gone since 1.3.11: its settings leave the stored ones, everything else in them stays as it is.
+export async function forgetTrailSettings() {
+  for (const [lock, key, names] of [['prefs', KEY.PREFS, ['trails']], ['view', KEY.VIEW, ['trailRange', 'trailSort', 'trailShow']]]) {
+    await withLock(lock, async () => {
+      const cur = (await L.get(key))[key];
+      if (!cur || !names.some((n) => n in cur)) return;
+      const next = { ...cur };
+      for (const n of names) delete next[n];
+      await L.set({ [key]: next });
+    });
+  }
 }
 
 // ---------- the "use Alt+Q" nudge (storage.local, this device only) ----------
@@ -664,7 +694,7 @@ export function consumeLaunch(token) {
       srcState: WINDOW_STATES.includes(c.state) ? c.state : 'normal',
       dir: c.dir === -1 ? -1 : 1,
       mode: MODES.includes(c.mode) ? c.mode : 'window',
-      via: ['key', 'icon', 'startup', 'resume', 'restore', 'tour'].includes(c.via) ? c.via : 'key', // how it was opened ('resume': by Tabatha itself, after a capture run; 'restore': the restore card at start-up; 'tour': the tour's double tap, over the tab it jumped to)
+      via: ['key', 'search', 'icon', 'startup', 'resume', 'restore', 'tour'].includes(c.via) ? c.via : 'key', // how it was opened ('search': Alt+S, stays open; 'resume': by Tabatha itself, after a capture run; 'restore': the restore card at start-up; 'tour': the tour's double tap, over the tab it jumped to)
       at: isTime(c.at) ? c.at : 0, // when the key press that opened it was made (a second press soon after it is a double tap)
       tour: c.via === 'tour' && c.tour && TOUR_STEPS.includes(c.tour.step) ? Object.freeze({ step: c.tour.step, replay: c.tour.replay === true }) : null,
     });
